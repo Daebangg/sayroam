@@ -49,11 +49,14 @@ export function startRealtime(): void {
         beforeConnect: async () => {
             try {
                 const token = await accessToken(refreshBeforeConnect);
+                // 갱신을 기다리는 사이 연결이 멈추거나 새 연결로 바뀌었으면 현재 연결의 상태를 바꾸지 않는다.
+                if (client !== next) return;
                 refreshBeforeConnect = false;
                 next.connectHeaders = { Authorization: `Bearer ${token}` };
             } catch {
                 // 갱신까지 실패하면 로그인이 풀린 것이다. 공통 기반이 로그아웃을 처리한다.
-                stopRealtime();
+                // 이전 연결의 실패가 다시 로그인해 연 새 연결을 멈추지 않게 한다.
+                if (client === next) stopRealtime();
             }
         },
         onConnect: () => listeners.forEach((listener) => listener.onConnected()),
