@@ -16,6 +16,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final StompAuthInterceptor stompAuthInterceptor;
     private final StompAuthorizationInterceptor stompAuthorizationInterceptor;
     private final StompErrorHandler stompErrorHandler;
+    private final StompLoggingInterceptor stompLoggingInterceptor;
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
@@ -30,11 +31,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     }
 
     // preSend는 등록 순서대로 실행된다. 권한은 인증이 붙인 principal을 쓰므로 인증 다음에 둔다.
-    // RECEIPT는 브로커가 구독을 등록한 뒤(afterMessageHandled)에 동작하므로 위치와 무관하다.
+    // 로깅(postSend)과 RECEIPT(afterMessageHandled)는 모든 preSend를 통과한 프레임에만 동작하므로 위치와 무관하다.
     // 클라이언트는 구독 RECEIPT를 받은 뒤 명단·메시지를 조회해 그 사이의 변경을 놓치지 않는다.
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(stompAuthInterceptor, stompAuthorizationInterceptor,
+        registration.interceptors(stompAuthInterceptor, stompAuthorizationInterceptor, stompLoggingInterceptor,
                 new StompSubscribeReceiptInterceptor());
     }
 }

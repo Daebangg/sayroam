@@ -1,7 +1,10 @@
 package com.daebangg.sayroam.global.websocket;
 
 import com.daebangg.sayroam.global.exception.ErrorCode;
+import com.daebangg.sayroam.global.logging.SafeLog;
+import com.daebangg.sayroam.global.logging.WebSocketLog;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.event.Level;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.stomp.StompCommand;
@@ -34,7 +37,10 @@ public class StompSessionCloser {
         accessor.setSessionId(sessionId);
         accessor.setMessage(errorCode.getCode());
         accessor.setLeaveMutable(true);
-        clientOutboundChannel.send(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()));
+        boolean sent = clientOutboundChannel.send(MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders()));
+        WebSocketLog.event(sent ? Level.INFO : Level.WARN, sent ? "websocket_close_requested" : "websocket_close_not_sent",
+                sent ? "CLOSE" : "CLOSE_FAILED", sessionId).addKeyValue("errorCode", errorCode.getCode())
+                .log("WebSocket close requested");
     }
 
     public void closeAllSessions(Long userId, ErrorCode errorCode) {
@@ -62,7 +68,9 @@ public class StompSessionCloser {
         try {
             close(sessionId, errorCode);
         } catch (RuntimeException exception) {
-            log.warn("Failed to close STOMP session: {}", sessionId, exception);
+            SafeLog.atWarn(log, exception).addKeyValue("event", "stomp_session_close_failed")
+                    .addKeyValue("sessionId", sessionId).addKeyValue("errorCode", errorCode.getCode())
+                    .log("Failed to close STOMP session");
         }
     }
 }
