@@ -517,6 +517,8 @@ class ChatStompIntegrationTest extends DatabaseIntegrationTest {
         });
 
         // then
+        StompHeaders error = events.errorFrame.get(5, TimeUnit.SECONDS);
+        assertThat(error.getFirst("message")).isEqualTo(CommonErrorCode.UNAUTHENTICATED.getCode());
         assertThat(events.closed.get(5, TimeUnit.SECONDS)).isNotNull();
     }
 

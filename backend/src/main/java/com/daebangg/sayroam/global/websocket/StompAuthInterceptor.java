@@ -2,6 +2,8 @@ package com.daebangg.sayroam.global.websocket;
 
 import com.daebangg.sayroam.auth.application.service.AccountAuthenticationService;
 import com.daebangg.sayroam.auth.domain.AuthenticatedAccount;
+import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
+import com.daebangg.sayroam.auth.domain.error.AuthException;
 import com.daebangg.sayroam.global.security.ActiveAccountJwtConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.Message;
@@ -36,9 +38,7 @@ public class StompAuthInterceptor implements ChannelInterceptor {
         if (StompCommand.CONNECT.equals(command)) {
             accessor.setUser(authenticate(accessor));
         } else if (StompCommand.SUBSCRIBE.equals(command)) {
-            StompPrincipal principal = validPrincipalOf(accessor);
-            // 연결 뒤 비밀번호 변경·전체 로그아웃·탈퇴로 무효가 된 자격은 종료 이벤트가 오기 전이라도 막는다.
-            accountAuthenticationService.ensureActive(principal.userId(), principal.authVersion());
+            ensureActive(validPrincipalOf(accessor));
         } else if (StompCommand.SEND.equals(command)) {
             validPrincipalOf(accessor);
         }
@@ -58,6 +58,17 @@ public class StompAuthInterceptor implements ChannelInterceptor {
         } catch (AuthenticationServiceException e) {
             throw e;
         } catch (JwtException | AuthenticationException e) {
+            throw new StompAuthenticationException();
+        }
+    }
+
+    private void ensureActive(StompPrincipal principal) {
+        try {
+            accountAuthenticationService.ensureActive(principal.userId(), principal.authVersion());
+        } catch (AuthException e) {
+            if (e.getErrorCode() != AuthErrorCode.AUTHENTICATION_REVOKED) {
+                throw e;
+            }
             throw new StompAuthenticationException();
         }
     }
