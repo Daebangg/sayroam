@@ -5,8 +5,6 @@ import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
 import com.daebangg.sayroam.auth.domain.error.AuthException;
 import com.daebangg.sayroam.global.security.ActiveAccountJwtConverter;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.stomp.StompCommand;
@@ -25,15 +23,15 @@ class StompAuthInterceptorTest {
     private final StompAuthInterceptor interceptor = new StompAuthInterceptor(mock(JwtDecoder.class),
             mock(ActiveAccountJwtConverter.class), accountAuthenticationService);
 
-    // 종료 예약이 실행되기 직전에 도착한 프레임도 만료 토큰이면 거부한다.
-    @ParameterizedTest
-    @CsvSource({"SEND, /app/rooms/1/messages", "SUBSCRIBE, /topic/rooms/1"})
-    void 토큰이_만료된_연결의_프레임은_거부한다(StompCommand command, String destination) {
+    // 종료 예약이 실행되기 직전에 도착한 구독도 만료 토큰이면 거부한다.
+    @Test
+    void 토큰이_만료된_연결의_구독은_거부한다() {
         // given
         StompPrincipal expired = new StompPrincipal(7L, 0L, Instant.now().minusSeconds(1));
 
         // when & then
-        assertThatThrownBy(() -> interceptor.preSend(frame(command, destination, expired), mock(MessageChannel.class)))
+        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, "/topic/rooms/1", expired),
+                mock(MessageChannel.class)))
                 .isInstanceOf(StompAuthenticationException.class);
     }
 

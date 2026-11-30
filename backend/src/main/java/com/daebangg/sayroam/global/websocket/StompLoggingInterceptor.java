@@ -49,7 +49,7 @@ public class StompLoggingInterceptor implements ChannelInterceptor {
         StompHeaderAccessor headers = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
         if (!sent || headers == null) return;
         StompCommand command = headers.getCommand();
-        if (command != StompCommand.SUBSCRIBE && command != StompCommand.UNSUBSCRIBE && command != StompCommand.SEND) return;
+        if (command != StompCommand.SUBSCRIBE && command != StompCommand.UNSUBSCRIBE) return;
         WebSocketLog.event(Level.DEBUG, "websocket_frame_accepted", command.name(), headers.getSessionId())
                 .addKeyValue("route", routeOf(headers.getDestination())).log("WebSocket inbound frame accepted");
     }
@@ -57,7 +57,6 @@ public class StompLoggingInterceptor implements ChannelInterceptor {
     private String routeOf(String destination) {
         if (destination == null) return "UNMAPPED";
         if (destination.matches("/topic/rooms/\\d+(/members)?")) return destination.replaceFirst("/\\d+", "/{roomId}");
-        if (destination.matches("/app/rooms/\\d+/messages")) return "/app/rooms/{roomId}/messages";
         return switch (destination) {
             case "/user/queue/messages", "/user/queue/errors", "/user/queue/rooms" -> destination;
             default -> "UNMAPPED";

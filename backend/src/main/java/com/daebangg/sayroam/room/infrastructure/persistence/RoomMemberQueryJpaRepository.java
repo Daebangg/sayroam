@@ -22,6 +22,15 @@ public interface RoomMemberQueryJpaRepository extends RoomMemberQueryRepository,
 
     @Override
     @Query("""
+            select m.userId
+            from RoomMember m
+            where m.room.id = :roomId
+                and m.status = com.daebangg.sayroam.room.domain.RoomMemberStatus.JOINED
+            """)
+    List<Long> findJoinedUserIds(@Param("roomId") Long roomId);
+
+    @Override
+    @Query("""
             select m.room.id
             from RoomMember m
             where m.userId = :userId

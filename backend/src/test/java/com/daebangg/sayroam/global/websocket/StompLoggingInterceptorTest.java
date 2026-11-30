@@ -50,13 +50,12 @@ class StompLoggingInterceptorTest {
         AnsiOutput.setEnabled(AnsiOutput.Enabled.NEVER);
         try (LogCapture capture = new LogCapture(WebSocketLog.class)) {
             MessageChannel channel = mock(MessageChannel.class);
-            interceptor.postSend(frame(StompCommand.SEND, "/app/rooms/987/messages"), channel, true);
             interceptor.postSend(frame(StompCommand.SUBSCRIBE, "/topic/rooms/987/members"), channel, true);
             interceptor.postSend(frame(StompCommand.UNSUBSCRIBE, null), channel, true);
-            interceptor.postSend(frame(StompCommand.SEND, "/private-destination"), channel, true);
-            interceptor.postSend(frame(StompCommand.SEND, "/private-destination"), channel, false);
+            interceptor.postSend(frame(StompCommand.SUBSCRIBE, "/private-destination"), channel, true);
+            interceptor.postSend(frame(StompCommand.SUBSCRIBE, "/private-destination"), channel, false);
 
-            assertThat(capture.events()).hasSize(4).allSatisfy(event -> {
+            assertThat(capture.events()).hasSize(3).allSatisfy(event -> {
                 assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
                 assertThat(event.getKeyValuePairs().toString()).doesNotContain("987", "private-destination", "private-token", "private-body");
                 assertThat(event.getFormattedMessage()).doesNotContain("private-destination", "private-token", "private-body");
@@ -66,9 +65,9 @@ class StompLoggingInterceptorTest {
             });
             WebSocketLogConverter converter = new WebSocketLogConverter();
             assertThat(converter.convert(capture.events().getFirst()))
-                    .isEqualTo("WS SEND /app/rooms/{roomId}/messages · session=session-");
+                    .isEqualTo("WS SUBSCRIBE /topic/rooms/{roomId}/members · session=session-");
             assertThat(capture.events().stream().map(converter::convert).toList().toString())
-                    .contains("/topic/rooms/{roomId}/members", "UNMAPPED")
+                    .contains("UNMAPPED")
                     .doesNotContain("987", "private-destination", "private-token", "private-body");
         } finally {
             AnsiOutput.setEnabled(previous);

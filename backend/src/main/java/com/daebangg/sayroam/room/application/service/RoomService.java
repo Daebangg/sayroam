@@ -96,6 +96,10 @@ public class RoomService {
         return roomMemberQueryRepository.findProfiles(roomId);
     }
 
+    public List<Long> findJoinedUserIds(Long roomId) {
+        return roomMemberQueryRepository.findJoinedUserIds(roomId);
+    }
+
     public List<Long> findRoomIds(Long userId) {
         return roomMemberQueryRepository.findRoomIdsByUserId(userId);
     }
