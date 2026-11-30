@@ -63,7 +63,7 @@ export function TripChatPanel({
     );
     const joinedCount = members.filter((member) => member.status === "JOINED").length;
     // 참여 멤버가 나뿐이면 대화할 사람이 없어 채팅 대신 초대를 안내한다.
-    const alone = status === "ready" && joinedCount <= 1;
+    const alone = status === "ready" && joinedCount <= 1 && connection !== "left";
     // 메시지는 HTTP로 보내므로 실시간 연결이 다시 맺어지는 중에도 보낼 수 있다. 방이 닫혔을 때만 막는다.
     const canSend = connection !== "closed" && connection !== "left";
     const text = draft.trim();

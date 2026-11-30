@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/api";
 import { ApiError } from "@/api/apiError";
 import { openChatSocket, type ChatCloseReason, type ChatSocket } from "@/api/chat/chatSocket";
+import { createOutbox, type Outbox } from "./outbox";
 import { runOneAtATime } from "./runOneAtATime";
 import type {
     ChatConnection,
@@ -37,76 +38,6 @@ const PAGE_SIZE = 100;
 // 전송 요청이 응답 없이 오래 걸리는 드문 경우를 위한 안전장치. 거절은 응답을 받는 즉시 실패로 바꾼다.
 const SEND_TIMEOUT_MS = 30000;
 
-type Outbox = ReturnType<typeof createOutbox>;
-
-/** 서버 확인 전인 내 메시지와 그 시간 제한을 관리한다. 화면 상태는 publish로 내보낸다. */
-function createOutbox(publish: (messages: OutgoingMessage[]) => void) {
-    let messages: OutgoingMessage[] = [];
-    const timers = new Map<string, number>();
-
-    function update(next: OutgoingMessage[]) {
-        messages = next;
-        publish(messages);
-    }
-
-    function clearTimer(clientMessageId: string) {
-        window.clearTimeout(timers.get(clientMessageId));
-        timers.delete(clientMessageId);
-    }
-
-    function fail(clientMessageId: string) {
-        clearTimer(clientMessageId);
-        update(
-            messages.map((message) =>
-                message.clientMessageId === clientMessageId && message.status === "sending"
-                    ? { ...message, status: "failed" }
-                    : message,
-            ),
-        );
-    }
-
-    return {
-        add(clientMessageId: string, content: string) {
-            update([...messages, { clientMessageId, content, status: "sending" }]);
-        },
-        /** 보낸 뒤 확인을 기다린다. 시간 안에 확인이 없으면 실패로 바꾼다. */
-        wait(clientMessageId: string) {
-            clearTimer(clientMessageId);
-            timers.set(
-                clientMessageId,
-                window.setTimeout(() => fail(clientMessageId), SEND_TIMEOUT_MS),
-            );
-        },
-        fail,
-        failAll() {
-            timers.forEach((timer) => window.clearTimeout(timer));
-            timers.clear();
-            if (messages.some((message) => message.status === "sending"))
-                update(
-                    messages.map((message) =>
-                        message.status === "sending" ? { ...message, status: "failed" } : message,
-                    ),
-                );
-        },
-        /** 다시 보낼 내용. 실패한 메시지가 아니면 null */
-        resend(clientMessageId: string): string | null {
-            const message = messages.find((item) => item.clientMessageId === clientMessageId);
-            if (!message || message.status !== "failed") return null;
-            update(
-                messages.map((item) => (item === message ? { ...item, status: "sending" } : item)),
-            );
-            return message.content;
-        },
-        remove(clientMessageIds: ReadonlySet<string>) {
-            clientMessageIds.forEach(clearTimer);
-            if (messages.some((message) => clientMessageIds.has(message.clientMessageId)))
-                update(
-                    messages.filter((message) => !clientMessageIds.has(message.clientMessageId)),
-                );
-        },
-    };
-}
-
 function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
     const known = new Set(current.map((message) => message.messageId));
     const added = incoming.filter((message) => !known.has(message.messageId));
@@ -127,9 +58,11 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
     const [members, setMembers] = useState<RoomMember[]>([]);
     const [syncFailed, setSyncFailed] = useState(false);
     const [syncedUntil, setSyncedUntil] = useState<number | null>(null);
-    const [outbox] = useState<Outbox>(() => createOutbox(setOutgoing));
+    const [outbox] = useState<Outbox>(() => createOutbox(setOutgoing, SEND_TIMEOUT_MS));
     const socket = useRef<ChatSocket | null>(null);
-    const sendToRoom = useRef<((clientMessageId: string, content: string) => void) | null>(null);
+    const sendToRoom = useRef<
+        ((clientMessageId: string, content: string, attempt: number) => void) | null
+    >(null);
     const loadAll = useRef<() => void>(() => undefined);
     const resync = useRef<() => void>(() => undefined);
 
@@ -195,8 +128,9 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
                     setSyncFailed(false);
                     setSyncedUntil(null);
                 })
-                .catch(() => {
-                    if (!signal.aborted) setStatus("failed");
+                .catch((error: unknown) => {
+                    if (signal.aborted) return;
+                    setStatus(closeIfLeft(error) ? "ready" : "failed");
                 });
         };
 
@@ -230,7 +164,7 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
         };
 
         // 저장된 메시지를 응답으로 받아 바로 확인한다. 같은 메시지가 이벤트로도 오지만 messageId로 거른다.
-        sendToRoom.current = (clientMessageId, content) => {
+        sendToRoom.current = (clientMessageId, content, attempt) => {
             api.call("sendChatMessage", {
                 params: { path: { roomId: room } },
                 body: { clientMessageId, content },
@@ -241,7 +175,7 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
                 })
                 .catch((error: unknown) => {
                     if (signal.aborted) return;
-                    outbox.fail(clientMessageId);
+                    outbox.failAttempt(clientMessageId, attempt);
                     closeIfLeft(error);
                 });
         };
@@ -264,8 +198,8 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
             // 명단을 받지 못하면 이름 표시가 지난 상태로 남으므로 다시 맞추기 안내를 띄운다.
             // 명단 갱신이 성공해도 메시지 쪽 빠진 구간이 있을 수 있어 여기서는 안내를 지우지 않는다.
             onMembersChanged: () =>
-                void loadMembers().catch(() => {
-                    if (!signal.aborted) setSyncFailed(true);
+                void loadMembers().catch((error: unknown) => {
+                    if (!signal.aborted && !closeIfLeft(error)) setSyncFailed(true);
                 }),
             onClosed: closeRoom,
         });
@@ -284,8 +218,7 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
             outbox.fail(clientMessageId);
             return;
         }
-        outbox.wait(clientMessageId);
-        sendToRoom.current(clientMessageId, content);
+        sendToRoom.current(clientMessageId, content, outbox.wait(clientMessageId));
     }
 
     function send(content: string) {

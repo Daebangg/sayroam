@@ -8,9 +8,4 @@ export type TripChatStatus = "idle" | "loading" | "ready" | "failed";
  * closed는 로그인이 풀렸거나 연결이 거절돼 더 연결하지 않는 상태
  */
 export type ChatConnection = "connecting" | "connected" | "reconnecting" | "left" | "closed";
-/** 아직 서버 확인을 받지 못한 내 메시지 */
-export type OutgoingMessage = {
-    clientMessageId: string;
-    content: string;
-    status: "sending" | "failed";
-};
+export type { OutgoingMessage } from "./api/chat/outbox";
