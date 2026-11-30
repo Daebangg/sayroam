@@ -1,5 +1,7 @@
 package com.daebangg.sayroam.user.domain;
 
+import com.daebangg.sayroam.global.exception.BusinessException;
+import com.daebangg.sayroam.user.domain.error.UserErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -18,6 +20,7 @@ import java.util.UUID;
 @Table(name = "user_profile_image")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserProfileImage {
+    public static final int MAX_CONTENT_BYTES = 2 * 1024 * 1024;
     @Id
     @Column(name = "user_id")
     private Long userId;
@@ -40,6 +43,9 @@ public class UserProfileImage {
     }
 
     void replace(byte[] content) {
+        if (content == null || content.length == 0 || content.length > MAX_CONTENT_BYTES) {
+            throw new BusinessException(UserErrorCode.USER_PROFILE_IMAGE_INVALID);
+        }
         this.imageId = UUID.randomUUID().toString();
         this.content = content.clone();
     }

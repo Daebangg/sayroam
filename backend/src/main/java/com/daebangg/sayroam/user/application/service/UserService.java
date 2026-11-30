@@ -2,22 +2,26 @@ package com.daebangg.sayroam.user.application.service;
 
 import com.daebangg.sayroam.global.exception.BusinessException;
 import com.daebangg.sayroam.global.exception.CommonErrorCode;
+import com.daebangg.sayroam.user.application.dto.LinkSocialAccountCommand;
+import com.daebangg.sayroam.user.application.dto.RegisterSocialUserCommand;
 import com.daebangg.sayroam.user.application.dto.UpdateUserProfileCommand;
+import com.daebangg.sayroam.user.application.dto.UserAccountResult;
 import com.daebangg.sayroam.user.application.dto.UserLoginMethodsResult;
 import com.daebangg.sayroam.user.application.dto.UserProfileResult;
+import com.daebangg.sayroam.user.application.port.out.UserQueryRepository;
 import com.daebangg.sayroam.user.domain.User;
+import com.daebangg.sayroam.user.domain.UserProfileImage;
 import com.daebangg.sayroam.user.domain.UserRepository;
 import com.daebangg.sayroam.user.domain.error.UserErrorCode;
+import com.daebangg.sayroam.user.domain.event.LoginsInvalidated;
 import com.daebangg.sayroam.user.domain.event.UserProfileChanged;
+import com.daebangg.sayroam.user.domain.event.UserWithdrawn;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -26,6 +30,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.Collection;
 import java.util.Iterator;
@@ -34,17 +40,78 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 /** 회원 ID와 인증 버전은 요청 본문이 아닌 인증 결과에서 전달한다. */
 @Service
 @RequiredArgsConstructor
 public class UserService {
-    private static final int MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_IMAGE_BYTES = UserProfileImage.MAX_CONTENT_BYTES;
     private static final int PROFILE_IMAGE_SIZE = 512;
     private static final Set<String> IMAGE_FORMATS = Set.of("jpeg", "jpg", "png");
 
     private final UserRepository userRepository;
+    private final UserQueryRepository userQueryRepository;
     private final ApplicationEventPublisher eventPublisher;
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UserAccountResult registerEmailAccount(String email, String nickname, String passwordHash, LocalDateTime verifiedAt) {
+        User user = saveNewAccount(User.verifiedEmailMember(email, nickname, verifiedAt, passwordHash));
+        return new UserAccountResult(user.getId(), user.getAuthVersion());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UserAccountResult registerSocialAccount(RegisterSocialUserCommand command) {
+        User user = User.verifiedSocialMember(command.email(), command.nickname(), command.profileImageUrl(), command.verifiedAt());
+        user.linkSocialAccount(command.provider(), command.providerUserId(), command.providerEmail());
+        User saved = saveNewAccount(user);
+        return new UserAccountResult(saved.getId(), saved.getAuthVersion());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UserAccountResult linkSocialAccount(long userId, long expectedAuthVersion, LinkSocialAccountCommand command) {
+        User user = findAccountForUpdate(userId);
+        user.linkVerifiedSocialAccount(expectedAuthVersion, command.verifiedEmail(), command.provider(),
+                command.providerUserId(), command.providerEmail());
+        try {
+            userRepository.flushSocialAccount();
+        } catch (UserRepository.DuplicateSocialAccount exception) {
+            throw new BusinessException(UserErrorCode.USER_SOCIAL_ACCOUNT_CONFLICT, exception);
+        }
+        return new UserAccountResult(user.getId(), user.getAuthVersion());
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void changePassword(long userId, String verifiedEmail, long expectedAuthVersion, String passwordHash) {
+        User user = findAccountForUpdate(userId);
+        user.changePassword(verifiedEmail, expectedAuthVersion, passwordHash, LocalDateTime.now(ZoneOffset.UTC));
+        publishInvalidation(userId);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockAccountForChange(long userId, String verifiedEmail, long expectedAuthVersion) {
+        findAccountForUpdate(userId).requireAccountChange(verifiedEmail, expectedAuthVersion);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void withdrawAccount(long userId, String verifiedEmail, long expectedAuthVersion) {
+        User user = findAccountForUpdate(userId);
+        user.withdraw(verifiedEmail, expectedAuthVersion, LocalDateTime.now(ZoneOffset.UTC));
+        publishInvalidation(userId);
+        eventPublisher.publishEvent(new UserWithdrawn(userId));
+    }
+
+    @Transactional(readOnly = true)
+    public void ensureCurrentUser(long userId, long expectedAuthVersion) {
+        requireCurrentUser(userRepository.findByIdAndDeletedAtIsNull(userId), expectedAuthVersion);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockCurrentUser(long userId, long expectedAuthVersion) {
+        requireCurrentUser(userRepository.findForUpdateByIdAndDeletedAtIsNull(userId), expectedAuthVersion);
+    }
 
     /** 호출한 변경 작업의 트랜잭션 안에서 회원을 ID 순으로 잠근다. 탈퇴한 회원은 반환하지 않는다. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -59,8 +126,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserLoginMethodsResult getLoginMethods(long userId, long expectedAuthVersion) {
         User user = requireCurrentUser(userRepository.findByIdAndDeletedAtIsNull(userId), expectedAuthVersion);
-        return new UserLoginMethodsResult(userRepository.hasPassword(user.getId()),
-                userRepository.findSocialProviders(user.getId()));
+        return userQueryRepository.findLoginMethods(user.getId());
     }
 
     @Transactional(readOnly = true)
@@ -171,5 +237,25 @@ public class UserService {
             throw new BusinessException(CommonErrorCode.UNAUTHENTICATED);
         }
         return user;
+    }
+
+    private User saveNewAccount(User user) {
+        try {
+            return userRepository.saveNewAccount(user);
+        } catch (UserRepository.DuplicateEmail exception) {
+            throw new BusinessException(UserErrorCode.USER_EMAIL_ALREADY_REGISTERED, exception);
+        } catch (UserRepository.DuplicateSocialAccount exception) {
+            throw new BusinessException(UserErrorCode.USER_SOCIAL_ACCOUNT_CONFLICT, exception);
+        }
+    }
+
+    private void publishInvalidation(long userId) {
+        userRepository.flush();
+        eventPublisher.publishEvent(new LoginsInvalidated(userId));
+    }
+
+    private User findAccountForUpdate(long userId) {
+        return userRepository.findForUpdateByIdAndDeletedAtIsNull(userId)
+                .orElseThrow(() -> new BusinessException(UserErrorCode.USER_ACCOUNT_NOT_FOUND));
     }
 }

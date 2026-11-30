@@ -3,7 +3,10 @@ package com.daebangg.sayroam.auth.infrastructure.identity;
 import com.daebangg.sayroam.auth.application.dto.SocialIdentity;
 import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
 import com.daebangg.sayroam.auth.domain.error.AuthException;
+import com.daebangg.sayroam.common.domain.EmailAddress;
+import com.daebangg.sayroam.user.domain.ProfileImageUrl;
 import com.daebangg.sayroam.user.domain.SocialProvider;
+import com.daebangg.sayroam.user.domain.UserSocialAccount;
 import org.springframework.stereotype.Component;
 
 import java.util.Locale;
@@ -42,9 +45,12 @@ public class OAuth2UserInfoMapper {
     }
 
     private SocialIdentity identity(SocialProvider provider, String id, String email, boolean verified, String name, String picture) {
-        if (id == null || id.isBlank() || id.length() > 100) throw new AuthException(AuthErrorCode.SOCIAL_AUTH_FAILED);
-        if (email != null && (!com.daebangg.sayroam.auth.domain.EmailAddress.isValid(email))) email = null;
-        return new SocialIdentity(provider, id, email, verified && email != null, bounded(name, 500), bounded(picture, 500));
+        if (id == null || id.isBlank() || id.length() > UserSocialAccount.MAX_PROVIDER_USER_ID_LENGTH) {
+            throw new AuthException(AuthErrorCode.SOCIAL_AUTH_FAILED);
+        }
+        if (email != null && !EmailAddress.isValid(email)) email = null;
+        return new SocialIdentity(provider, id, email, verified && email != null,
+                bounded(name, ProfileImageUrl.MAX_LENGTH), bounded(picture, ProfileImageUrl.MAX_LENGTH));
     }
 
     private String text(Map<?, ?> values, String key) {

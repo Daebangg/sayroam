@@ -4,7 +4,7 @@ import com.daebangg.sayroam.auth.application.dto.SocialIdentity;
 import com.daebangg.sayroam.auth.application.port.out.VerificationEmailSender;
 import com.daebangg.sayroam.auth.application.service.AccountWriteService;
 import com.daebangg.sayroam.auth.domain.AccountVerificationPurpose;
-import com.daebangg.sayroam.auth.domain.OAuthSecrets;
+import com.daebangg.sayroam.auth.domain.OAuthSecret;
 import com.daebangg.sayroam.auth.domain.VerificationDigests;
 import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
 import com.daebangg.sayroam.auth.domain.error.AuthException;
@@ -305,8 +305,8 @@ class AuthIntegrationTests extends DatabaseIntegrationTest {
     @ValueSource(strings = {" \t\n　 ", "https://example.com/profile.png", " https://example.com/profile.png "})
     void socialSignupPersistsOptionalImagesAndConsumesTicketWithoutEmailProof(String imageUrl) throws Exception {
         String email = email();
-        String ticket = OAuthSecrets.create();
-        String browserBinding = OAuthSecrets.create();
+        String ticket = OAuthSecret.create().value();
+        String browserBinding = OAuthSecret.create().value();
         SocialIdentity identity = new SocialIdentity(SocialProvider.NAVER, "profile-user", email,
                 true, "공급자 닉네임", imageUrl);
         // 배포 전 발급된 티켓의 Redis 형식으로 테스트 데이터를 준비한다.

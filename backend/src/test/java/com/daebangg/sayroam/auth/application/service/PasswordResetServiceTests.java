@@ -1,5 +1,6 @@
 package com.daebangg.sayroam.auth.application.service;
 
+import com.daebangg.sayroam.auth.application.dto.AccountCredentialsResult;
 import com.daebangg.sayroam.auth.application.port.out.*;
 import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
 import com.daebangg.sayroam.auth.domain.error.AuthException;
@@ -19,7 +20,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class PasswordResetServiceTests {
-    private final AccountLookup accounts = mock(AccountLookup.class);
+    private final AuthQueryRepository accounts = mock(AuthQueryRepository.class);
     private final PasswordResetStore store = mock(PasswordResetStore.class);
     private final VerificationEmailSender mail = mock(VerificationEmailSender.class);
     private final PasswordHasher passwords = mock(PasswordHasher.class);
@@ -40,7 +41,7 @@ class PasswordResetServiceTests {
 
     @Test
     void hashesBeforeConsumingProofAndUsesItsCurrentAccountBinding() {
-        when(accounts.findActiveCredentials(EMAIL)).thenReturn(Optional.of(new AccountLookup.Credentials(55, "old-hash", 3)));
+        when(accounts.findActiveCredentials(EMAIL)).thenReturn(Optional.of(new AccountCredentialsResult(55, "old-hash", 3)));
         when(passwords.hash("NewPass1!")).thenReturn("new-hash");
         when(store.consumeProof(eq(SUBJECT), anyString())).thenReturn(PasswordResetStore.ProofStatus.CONSUMED);
         service.reset(" MEMBER@EXAMPLE.TEST ", PROOF, "NewPass1!");
@@ -52,7 +53,7 @@ class PasswordResetServiceTests {
 
     @Test
     void hashFailureDoesNotConsumeTheProofOrMutateTheAccount() {
-        when(accounts.findActiveCredentials(EMAIL)).thenReturn(Optional.of(new AccountLookup.Credentials(55, "old-hash", 3)));
+        when(accounts.findActiveCredentials(EMAIL)).thenReturn(Optional.of(new AccountCredentialsResult(55, "old-hash", 3)));
         when(passwords.hash(anyString())).thenThrow(new IllegalStateException("test hasher failure"));
         assertThatThrownBy(() -> service.reset(EMAIL, PROOF, "Replacement-pass1!")).isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(store, changes);
@@ -60,7 +61,7 @@ class PasswordResetServiceTests {
 
     @Test
     void failedProofConsumptionDoesNotAttemptDatabaseMutation() {
-        when(accounts.findActiveCredentials(EMAIL)).thenReturn(Optional.of(new AccountLookup.Credentials(55, "old-hash", 3)));
+        when(accounts.findActiveCredentials(EMAIL)).thenReturn(Optional.of(new AccountCredentialsResult(55, "old-hash", 3)));
         when(passwords.hash(anyString())).thenReturn("new-hash");
         when(store.consumeProof(eq(SUBJECT), anyString())).thenThrow(new AuthException(AuthErrorCode.EMAIL_VERIFICATION_UNAVAILABLE));
         assertThatThrownBy(() -> service.reset(EMAIL, PROOF, "Replacement-pass1!"))

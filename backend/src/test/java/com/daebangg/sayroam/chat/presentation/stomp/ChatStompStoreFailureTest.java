@@ -3,7 +3,7 @@ package com.daebangg.sayroam.chat.presentation.stomp;
 import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
 import com.daebangg.sayroam.auth.domain.error.AuthException;
 import com.daebangg.sayroam.auth.application.port.out.AccessTokenIssuer;
-import com.daebangg.sayroam.auth.application.port.out.AccountLookup;
+import com.daebangg.sayroam.auth.application.port.out.AuthQueryRepository;
 import com.daebangg.sayroam.auth.domain.AuthenticatedAccount;
 import com.daebangg.sayroam.support.DatabaseIntegrationTest;
 import com.daebangg.sayroam.user.domain.Role;
@@ -43,7 +43,7 @@ class ChatStompStoreFailureTest extends DatabaseIntegrationTest {
     int port;
 
     @MockitoBean
-    AccountLookup accountLookup;
+    AuthQueryRepository accountLookup;
 
     @Autowired
     AccessTokenIssuer accessTokenIssuer;

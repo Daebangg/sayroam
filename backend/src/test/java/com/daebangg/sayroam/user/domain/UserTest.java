@@ -22,6 +22,56 @@ class UserTest {
     private static final LocalDateTime VERIFIED_AT = LocalDateTime.of(2026, 11, 7, 10, 0);
 
     @Test
+    void 이메일은_엔티티_생성에서도_정규화하고_잘못된_길이를_거절한다() {
+        User user = User.verifiedEmailMember(" USER@EXAMPLE.COM ", "여행자", VERIFIED_AT);
+        assertThat(user.getEmail()).isEqualTo(EMAIL);
+        String maximum = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(61);
+        assertThat(User.verifiedEmailMember(maximum, "여행자", VERIFIED_AT).getEmail()).hasSize(254);
+        assertThatThrownBy(() -> User.verifiedEmailMember(maximum + "x", "여행자", VERIFIED_AT))
+                .isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> User.builder().email("invalid-email").nickname("여행자").role(Role.USER).build())
+                .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void 소셜_식별자는_DB_길이를_넘기기_전에_도메인에서_거절한다() {
+        User user = member();
+        assertThatThrownBy(() -> user.linkSocialAccount(SocialProvider.GOOGLE, "a".repeat(101), EMAIL))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(UserErrorCode.USER_SOCIAL_ACCOUNT_INVALID));
+        assertThat(user.linkSocialAccount(SocialProvider.GOOGLE, "a".repeat(100), EMAIL))
+                .isEqualTo(SocialAccountLinkResult.LINKED);
+    }
+
+    @Test
+    void 비밀번호_변경은_현재_인증을_검증하고_이전_로그인을_함께_무효화한다() {
+        User user = User.verifiedEmailMember(EMAIL, "여행자", VERIFIED_AT, "old-hash");
+        assertThatThrownBy(() -> user.changePassword(EMAIL, 0, "x".repeat(256), VERIFIED_AT.plusDays(1)))
+                .isInstanceOf(BusinessException.class);
+        assertThat(user.getAuthVersion()).isZero();
+        user.changePassword(EMAIL, 0, "new-hash", VERIFIED_AT.plusDays(1));
+        assertThat(user.getAuthVersion()).isEqualTo(1);
+        assertThatThrownBy(() -> user.changePassword(EMAIL, 0, "another-hash", VERIFIED_AT.plusDays(2)))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(UserErrorCode.USER_ACCOUNT_CHANGE_CONFLICT));
+        assertThat(user.getAuthVersion()).isEqualTo(1);
+        assertThatThrownBy(() -> member().changePassword(EMAIL, 0, "new-hash", VERIFIED_AT))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(UserErrorCode.USER_PASSWORD_CHANGE_NOT_ALLOWED));
+    }
+
+    @Test
+    void 빈_이미지나_저장_범위를_넘는_이미지는_기존_프로필을_보존한다() {
+        User user = member();
+        user.uploadProfileImage(new byte[]{1});
+        String previousUrl = user.getProfileImageUrl();
+        assertThatThrownBy(() -> user.uploadProfileImage(new byte[0])).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> user.uploadProfileImage(new byte[UserProfileImage.MAX_CONTENT_BYTES + 1]))
+                .isInstanceOf(BusinessException.class);
+        assertThat(user.getProfileImageUrl()).isEqualTo(previousUrl);
+    }
+
+    @Test
     void 생일을_저장하면_출생연도도_맞추고_미래_날짜는_기존_값을_보존한다() {
         User user = member();
         user.changeBirthYear(1996, TODAY);

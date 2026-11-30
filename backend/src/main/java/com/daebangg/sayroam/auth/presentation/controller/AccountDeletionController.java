@@ -17,12 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class AccountDeletionController implements AccountDeletionApi {
-    private final AccountDeletionService service;
-    private final RefreshTokenCookie refreshCookie;
+    private final AccountDeletionService accountDeletionService;
+    private final RefreshTokenCookie refreshTokenCookie;
 
-    public AccountDeletionController(AccountDeletionService service, RefreshTokenCookie refreshCookie) {
-        this.service = service;
-        this.refreshCookie = refreshCookie;
+    public AccountDeletionController(AccountDeletionService accountDeletionService, RefreshTokenCookie refreshTokenCookie) {
+        this.accountDeletionService = accountDeletionService;
+        this.refreshTokenCookie = refreshTokenCookie;
     }
 
     @Override
@@ -30,8 +30,8 @@ public class AccountDeletionController implements AccountDeletionApi {
     public ResponseEntity<Void> delete(
             @AuthenticationPrincipal AuthenticatedAccount account,
             @Valid @RequestBody AccountDeletionRequest body) {
-        service.delete(account.userId(), account.authVersion(), body.accountProof());
+        accountDeletionService.delete(account.userId(), account.authVersion(), body.accountProof());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.clear().toString()).build();
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.clear().toString()).build();
     }
 }

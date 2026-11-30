@@ -1,6 +1,6 @@
 package com.daebangg.sayroam.chat.infrastructure.messaging;
 
-import com.daebangg.sayroam.auth.domain.event.LoginsInvalidated;
+import com.daebangg.sayroam.user.domain.event.LoginsInvalidated;
 import com.daebangg.sayroam.chat.presentation.stomp.ChatPrincipal;
 import com.daebangg.sayroam.global.logging.LogCapture;
 import com.daebangg.sayroam.room.domain.event.RoomMemberLeft;

@@ -1,12 +1,12 @@
 package com.daebangg.sayroam.chat.infrastructure.messaging;
 
-import com.daebangg.sayroam.auth.domain.event.LoginsInvalidated;
 import com.daebangg.sayroam.chat.application.port.out.ChatConnectionCloser;
 import com.daebangg.sayroam.global.exception.CommonErrorCode;
 import com.daebangg.sayroam.global.exception.ErrorCode;
 import com.daebangg.sayroam.global.logging.SafeLog;
 import com.daebangg.sayroam.room.domain.error.RoomErrorCode;
 import com.daebangg.sayroam.room.domain.event.RoomMemberLeft;
+import com.daebangg.sayroam.user.domain.event.LoginsInvalidated;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.user.SimpSession;
 import org.springframework.messaging.simp.user.SimpUser;
