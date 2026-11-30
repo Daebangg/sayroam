@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/api";
 import { ApiError } from "@/api/apiError";
-import { openChatSocket, type ChatSocket } from "@/api/chat/chatSocket";
+import { openChatSocket, type ChatCloseReason, type ChatSocket } from "@/api/chat/chatSocket";
 import { runOneAtATime } from "./runOneAtATime";
 import type {
     ChatConnection,
@@ -200,9 +200,9 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
                 });
         };
 
-        function closeRoom() {
+        function closeRoom(reason: ChatCloseReason) {
             socket.current?.close();
-            setConnection("closed");
+            setConnection(reason === "left" ? "left" : "closed");
             outbox.failAll();
             // 한 번도 연결되지 못하고 멈췄으면 불러오는 중으로 남지 않게 한다.
             if (!connectedBefore) setStatus("failed");
@@ -212,7 +212,7 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
         function closeIfLeft(error: unknown): boolean {
             if (!(error instanceof ApiError) || error.problem?.code !== "ROOM_ACCESS_DENIED")
                 return false;
-            closeRoom();
+            closeRoom("left");
             return true;
         }
 

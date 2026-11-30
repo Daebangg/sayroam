@@ -14,9 +14,11 @@ type ChatSocketHandlers = {
     onMessage: (message: ChatMessage) => void;
     /** 참여·나감·프로필 변경·탈퇴로 멤버 명단이 바뀌었다. 내용은 없으므로 명단을 다시 받는다. */
     onMembersChanged: () => void;
-    /** 이 방에서 나갔거나 로그인이 풀려 더 받지 않는다. */
-    onClosed: () => void;
+    /** 더 받지 않는다. left는 이 방에서 나갔을 때, stopped는 로그인이 풀렸거나 연결이 거절됐을 때다. */
+    onClosed: (reason: ChatCloseReason) => void;
 };
+
+export type ChatCloseReason = "left" | "stopped";
 
 export type ChatSocket = {
     close: () => void;
@@ -49,12 +51,13 @@ export function listenChatEvents(): void {
         },
         // 허용되지 않은 구독은 클라이언트 오류라 다시 연결해도 같으므로 모든 방을 멈춘다.
         onRejected: (code) => {
-            if (code === "ACCESS_DENIED") [...entries].forEach(closeRoom);
+            if (code === "ACCESS_DENIED")
+                [...entries].forEach((entry) => closeRoom(entry, "stopped"));
         },
         onStopped: () => {
             ready = false;
             pendingReceipt = null;
-            [...entries].forEach(closeRoom);
+            [...entries].forEach((entry) => closeRoom(entry, "stopped"));
         },
     });
 }
@@ -91,7 +94,7 @@ function dispatch(event: UserEvent): void {
             return;
         case "ROOM_LEFT":
             // 다른 탭·기기에서 나간 방. 이미 닫혔으면 아무것도 하지 않는다.
-            forRoom(event.roomId, closeRoom);
+            forRoom(event.roomId, (entry) => closeRoom(entry, "left"));
             return;
     }
 }
@@ -100,9 +103,9 @@ function forRoom(roomId: number, action: (entry: RoomEntry) => void): void {
     [...entries].filter((entry) => entry.roomId === roomId).forEach(action);
 }
 
-function closeRoom(entry: RoomEntry): void {
+function closeRoom(entry: RoomEntry, reason: ChatCloseReason): void {
     if (!entries.delete(entry)) return;
-    entry.handlers.onClosed();
+    entry.handlers.onClosed(reason);
 }
 
 /**
