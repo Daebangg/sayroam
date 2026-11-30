@@ -3,8 +3,6 @@ import type { components } from "../generated/schema.ts";
 
 export type ChatMessage = components["schemas"]["ChatMessageResponse"];
 export type RoomMember = components["schemas"]["RoomMemberProfileResponse"];
-/** 전송을 거절당한 메시지. 서버가 개인 오류 채널로 보낸다. */
-export type ChatSendError = { clientMessageId: string; code: string };
 
 const memberStatuses = new Set(["JOINED", "LEFT", "KICKED"]);
 
@@ -44,6 +42,11 @@ function roomMember(value: unknown): value is RoomMember {
     );
 }
 
+export function validateChatMessage(value: unknown, status: number): ChatMessage {
+    if (!chatMessage(value)) throw new ApiError("invalid-response", { status });
+    return value;
+}
+
 export function validateChatMessages(value: unknown, status: number): ChatMessage[] {
     if (!Array.isArray(value) || !value.every(chatMessage))
         throw new ApiError("invalid-response", { status });
@@ -72,27 +75,28 @@ export function validateRoomMembers(
     return { members: value.members };
 }
 
-/** 실시간 채널로 받은 메시지. 형식이 맞지 않으면 버리고 다음 이어 받기에서 다시 받는다. */
-export function parseChatMessage(body: string): ChatMessage | null {
-    const value = parseJson(body);
-    return chatMessage(value) ? value : null;
-}
+/** 개인 이벤트 큐(/user/queue/events)로 받은 이벤트. payload의 roomId로 화면에 나눠 준다. */
+export type UserEvent =
+    | { type: "MESSAGE_CREATED"; message: ChatMessage }
+    | { type: "MEMBER_CHANGED"; roomId: number }
+    | { type: "ROOM_LEFT"; roomId: number };
 
-export function parseChatSendError(body: string): ChatSendError | null {
+/**
+ * 모르는 type은 새로 추가된 이벤트이므로 버린다. 형식이 맞지 않는 이벤트도 버리고 다음 이어 받기에서 다시 받는다.
+ */
+export function parseUserEvent(body: string): UserEvent | null {
     const value = parseJson(body);
-    return record(value) && text(value.clientMessageId) && text(value.code)
-        ? { clientMessageId: value.clientMessageId, code: value.code }
-        : null;
-}
-
-/** 개인 방 알림. 모르는 type은 새로 추가된 알림이므로 버린다. */
-export type RoomNotice = { type: "LEFT"; roomId: number };
-
-export function parseRoomNotice(body: string): RoomNotice | null {
-    const value = parseJson(body);
-    return record(value) && value.type === "LEFT" && id(value.roomId)
-        ? { type: "LEFT", roomId: value.roomId }
-        : null;
+    if (!record(value) || !record(value.payload)) return null;
+    const payload = value.payload;
+    switch (value.type) {
+        case "MESSAGE_CREATED":
+            return chatMessage(payload) ? { type: "MESSAGE_CREATED", message: payload } : null;
+        case "MEMBER_CHANGED":
+        case "ROOM_LEFT":
+            return id(payload.roomId) ? { type: value.type, roomId: payload.roomId } : null;
+        default:
+            return null;
+    }
 }
 
 function parseJson(body: string): unknown {

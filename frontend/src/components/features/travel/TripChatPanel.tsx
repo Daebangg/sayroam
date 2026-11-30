@@ -63,8 +63,9 @@ export function TripChatPanel({
     );
     const joinedCount = members.filter((member) => member.status === "JOINED").length;
     // 참여 멤버가 나뿐이면 대화할 사람이 없어 채팅 대신 초대를 안내한다.
-    const alone = status === "ready" && joinedCount <= 1;
-    const connected = connection === "connected";
+    const alone = status === "ready" && joinedCount <= 1 && connection !== "left";
+    // 메시지는 HTTP로 보내므로 실시간 연결이 다시 맺어지는 중에도 보낼 수 있다. 방이 닫혔을 때만 막는다.
+    const canSend = connection !== "closed" && connection !== "left";
     const text = draft.trim();
 
     useLayoutEffect(() => {
@@ -111,6 +112,11 @@ export function TripChatPanel({
                     {connection === "reconnecting" && (
                         <p className="trip-chat__notice" role="status">
                             {t("tripDetail.chatReconnecting")}
+                        </p>
+                    )}
+                    {connection === "left" && (
+                        <p className="trip-chat__notice" role="status">
+                            {t("tripDetail.chatLeft")}
                         </p>
                     )}
                     {connection === "closed" && (
@@ -218,7 +224,7 @@ export function TripChatPanel({
                                                 <Button
                                                     variant="plain"
                                                     onClick={() => onRetry(message.clientMessageId)}
-                                                    disabled={!connected}
+                                                    disabled={!canSend}
                                                 >
                                                     {t("tripDetail.chatResend")}
                                                 </Button>
@@ -241,7 +247,7 @@ export function TripChatPanel({
                         className="trip-chat__form"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            if (!text || !connected) return;
+                            if (!text || !canSend) return;
                             justSent.current = true;
                             onSend(text);
                             setDraft("");
@@ -257,7 +263,7 @@ export function TripChatPanel({
                         <Button
                             type="submit"
                             aria-label={t("tripDetail.chatSend")}
-                            disabled={!text || !connected}
+                            disabled={!text || !canSend}
                         >
                             <Icon name="arrow" variant="outline" />
                         </Button>

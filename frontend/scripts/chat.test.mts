@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createOutbox } from "../src/hooks/api/chat/outbox.ts";
 import { runOneAtATime } from "../src/hooks/api/chat/runOneAtATime.ts";
 import { createReadPositionSender } from "../src/hooks/api/chat/readPositionSender.ts";
 import { createSummaryLoader, type ChatSummary } from "../src/hooks/api/chat/summaryLoader.ts";
 import { latestMessageId, unreadCount } from "../src/hooks/api/chat/unreadCount.ts";
-import { parseRoomNotice, type ChatMessage } from "../src/api/chat/chatResponse.ts";
+import { parseUserEvent, type ChatMessage } from "../src/api/chat/chatResponse.ts";
+import type { OutgoingMessage } from "../src/hooks/api/chat/outbox.ts";
 
 function deferred() {
     let resolve!: () => void;
@@ -355,13 +357,74 @@ test("정리한 뒤 도착한 요약은 반영하지 않음", async () => {
     assert.deepEqual(loaded, []);
 });
 
-test("방 나감 알림은 type과 방 ID를 읽음", () => {
-    assert.deepEqual(parseRoomNotice('{"type":"LEFT","roomId":7}'), { type: "LEFT", roomId: 7 });
+test("메시지 생성 이벤트는 payload를 메시지로 읽음", () => {
+    const payload = {
+        messageId: 101,
+        roomId: 7,
+        senderId: 1,
+        clientMessageId: "6f1c2b6e-8a57-4b7a-9d3e-2f4a1c7e9b10",
+        content: "안녕",
+        createdAt: "2026-11-07T10:00:00Z",
+    };
+
+    assert.deepEqual(parseUserEvent(JSON.stringify({ type: "MESSAGE_CREATED", payload })), {
+        type: "MESSAGE_CREATED",
+        message: payload,
+    });
 });
 
-test("모르는 type이나 형식이 맞지 않는 방 알림은 버림", () => {
-    assert.equal(parseRoomNotice('{"type":"JOINED","roomId":7}'), null);
-    assert.equal(parseRoomNotice('{"type":"LEFT","roomId":0}'), null);
-    assert.equal(parseRoomNotice('{"type":"LEFT"}'), null);
-    assert.equal(parseRoomNotice("not json"), null);
+test("멤버 변화와 방 나감 이벤트는 type과 방 ID를 읽음", () => {
+    assert.deepEqual(parseUserEvent('{"type":"MEMBER_CHANGED","payload":{"roomId":7}}'), {
+        type: "MEMBER_CHANGED",
+        roomId: 7,
+    });
+    assert.deepEqual(parseUserEvent('{"type":"ROOM_LEFT","payload":{"roomId":7}}'), {
+        type: "ROOM_LEFT",
+        roomId: 7,
+    });
+});
+
+test("모르는 type이나 형식이 맞지 않는 이벤트는 버림", () => {
+    assert.equal(parseUserEvent('{"type":"ROOM_JOINED","payload":{"roomId":7}}'), null);
+    assert.equal(parseUserEvent('{"type":"ROOM_LEFT","payload":{"roomId":0}}'), null);
+    assert.equal(parseUserEvent('{"type":"ROOM_LEFT","roomId":7}'), null);
+    assert.equal(parseUserEvent('{"type":"MESSAGE_CREATED","payload":{"messageId":1}}'), null);
+    assert.equal(parseUserEvent("not json"), null);
+});
+
+test("이전 시도의 실패는 같은 메시지의 진행 중인 재전송을 실패로 바꾸지 않음", () => {
+    let shown: OutgoingMessage[] = [];
+    const outbox = createOutbox((messages) => (shown = messages), 30000);
+    outbox.add("m1", "안녕");
+    const first = outbox.wait("m1");
+    outbox.fail("m1");
+    outbox.resend("m1");
+    outbox.wait("m1");
+
+    outbox.failAttempt("m1", first);
+
+    assert.equal(shown[0]?.status, "sending");
+    outbox.failAll();
+});
+
+test("가장 최근 시도의 실패는 메시지를 실패로 바꿈", () => {
+    let shown: OutgoingMessage[] = [];
+    const outbox = createOutbox((messages) => (shown = messages), 30000);
+    outbox.add("m1", "안녕");
+    const attempt = outbox.wait("m1");
+
+    outbox.failAttempt("m1", attempt);
+
+    assert.equal(shown[0]?.status, "failed");
+});
+
+test("응답이 시간 안에 오지 않으면 실패로 바꿈", async () => {
+    let shown: OutgoingMessage[] = [];
+    const outbox = createOutbox((messages) => (shown = messages), 5);
+    outbox.add("m1", "안녕");
+    outbox.wait("m1");
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    assert.equal(shown[0]?.status, "failed");
 });

@@ -449,6 +449,42 @@ class RoomServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 방의_참여_중인_회원_ID를_돌려준다() {
+        // given
+        Long firstId = saveUser();
+        Long secondId = saveUser();
+        Long roomId = roomService.createForTrip();
+        roomService.join(roomId, firstId);
+        roomService.join(roomId, secondId);
+
+        // when
+        List<Long> userIds = roomService.findJoinedUserIds(roomId);
+
+        // then
+        assertThat(userIds).containsExactlyInAnyOrder(firstId, secondId);
+    }
+
+    @Test
+    void 참여_중인_회원_ID에는_나간_회원과_다른_방_회원을_넣지_않는다() {
+        // given
+        Long joinedId = saveUser();
+        Long leftId = saveUser();
+        Long otherRoomUserId = saveUser();
+        Long roomId = roomService.createForTrip();
+        Long otherRoomId = roomService.createForTrip();
+        roomService.join(roomId, joinedId);
+        roomService.join(roomId, leftId);
+        roomService.leave(roomId, leftId);
+        roomService.join(otherRoomId, otherRoomUserId);
+
+        // when
+        List<Long> userIds = roomService.findJoinedUserIds(roomId);
+
+        // then
+        assertThat(userIds).containsExactly(joinedId);
+    }
+
+    @Test
     void 회원이_참여_중인_방을_모두_나간다() {
         // given
         Long userId = saveUser();

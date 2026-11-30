@@ -60,9 +60,10 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
     api/           OpenAPI 애너테이션을 분리한 인터페이스
     dto/           요청·응답 객체
     cookie/        HTTP 쿠키 발급·조회와 해당 설정
+    event/         커밋된 도메인 이벤트를 클라이언트 실시간 이벤트로 내보내는 리스너
   infrastructure/
     persistence/   리포지토리·저장 포트의 구현
-    messaging/     클라이언트·외부로 메시지를 내보내는 구현과 브로커 설정(메일 발송, 구독자 전송, 연결 종료 등)
+    messaging/     외부로 메시지를 내보내는 구현과 설정(메일 발송 등)
     identity/      외부 신원 공급자 연동과 설정
     security/      토큰 서명·비밀번호 해싱과 설정
     client/        외부 API 호출 구현과 설정(예: TourAPI 장소 검색)
@@ -77,10 +78,11 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
 - `infrastructure`의 하위 패키지는 역할로 나누고, 구현 기술은 클래스 이름의 접두사로 드러냅니다. 예: `persistence/RedisRefreshTokenStore`, `persistence/JpaAccountLookup`. `redis`, `jpa`, `smtp` 같은 기술 이름으로 패키지를 만들지 않습니다.
 - 저장 외의 역할(메일 발송, 결제 등)을 구현할 때는 역할 이름의 하위 패키지를 위 목록에 먼저 추가합니다.
 - 여러 도메인이 쓰는 값 객체는 `common/domain`, 전역 설정·예외·범용 헬퍼는 `global`에 둡니다.
-- REST 외 진입점은 `presentation` 아래 프로토콜 이름의 하위 패키지(예: `stomp/`)에 두고, 그 안은 종류별로 나누지 않습니다.
-- 도메인과 무관한 웹소켓 연결 기반은 계층을 나누지 않고 `global/websocket`에 둡니다. 엔드포인트·내장 브로커 설정(`WebSocketConfig`), 인증(`StompAuthInterceptor`)·경로 권한(`StompAuthorizationInterceptor`) 인터셉터, 구독 RECEIPT 보완, 연결 principal, 에러 프레임 변환, 서버 측 연결 종료(`StompSessionCloser`), 토큰 만료·로그인 무효화 시 종료가 대상입니다. global은 도메인 경로를 모르며, 도메인 채널의 구독 권한은 각 도메인이 `StompSubscriptionAuthorizer`를 구현해 판단합니다.
-- 도메인별 구독·전송 처리(STOMP 컨트롤러, 구독자 전송, 구독 권한, 구독 회수)는 각 도메인의 `presentation/stomp/`와 `infrastructure/messaging/`에 둡니다. 목적지·본문·종료 코드 계약은 [실시간 연결](websocket.md)을 따릅니다.
-- 서버 안에서 발행된 도메인 이벤트에 반응해 조회·판단을 거쳐 다른 서비스나 out 포트를 호출하는 리스너는 `application/listener/`에 둡니다. 판단 없이 이벤트를 그대로 내보내기만 하는 리스너(`ChatMessageBroadcaster`)는 `infrastructure/messaging/`에 둘 수 있습니다.
+- REST 외 진입점은 `presentation` 아래 역할 이름의 하위 패키지(예: `event/`, `scheduling/`)에 두고, 그 안은 종류별로 나누지 않습니다.
+- 웹소켓은 서버가 클라이언트에게 이벤트를 내보내는 수신 전용 연결입니다. 클라이언트의 쓰기(메시지 전송 등)는 HTTP API로 받습니다.
+- 도메인과 무관한 웹소켓 연결 기반은 계층을 나누지 않고 `global/websocket`에 둡니다. 엔드포인트·내장 브로커 설정(`WebSocketConfig`), 인증(`StompAuthInterceptor`)·경로 권한(`StompAuthorizationInterceptor`) 인터셉터, 구독 RECEIPT 보완, 연결 principal, 에러 프레임 변환, 서버 측 연결 종료(`StompSessionCloser`), 토큰 만료·로그인 무효화 시 종료, 회원별 이벤트 전송(`UserEventSender`)과 이벤트 형식(`UserEvent`, `EventType`, `EventPayload`)이 대상입니다. global은 도메인 규칙을 모르며, 받을 회원은 호출한 쪽이 정합니다.
+- 커밋된 도메인 이벤트를 클라이언트 실시간 이벤트로 내보내는 리스너는 각 도메인의 `presentation/event/`에 두고, payload는 `presentation/dto/`에 둡니다(예: `ChatMessagePushListener`, `RoomMemberPushListener`). 리스너는 받을 회원을 application 서비스에 묻고 `UserEventSender`로 보내며, 업무 판단은 하지 않습니다. REST 응답과 같은 표현이면 응답 DTO를 payload로 재사용합니다. 목적지·이벤트 형식·종료 코드 계약은 [실시간 연결](websocket.md)을 따릅니다.
+- 서버 안에서 발행된 도메인 이벤트에 반응해 조회·판단을 거쳐 다른 서비스나 out 포트를 호출하는 리스너는 `application/listener/`에 둡니다.
 - 주기 실행처럼 서비스를 시작시키는 백그라운드 진입점은 `presentation/scheduling/`에 둡니다. 이벤트·주기 실행을 함께 받아 작업을 돌리는 워커(`CompanionMatchingWorker`)도 여기에 둡니다. 작업 선점·재시도·트랜잭션은 application 서비스가 담당합니다.
 
 ### DTO 이름
@@ -100,12 +102,12 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
 | domain | `@Entity` 도메인 모델과 비즈니스 로직, 값 객체, 도메인 예외·에러 코드, 리포지토리 순수 인터페이스 | Spring 빈 애너테이션(`@Service`, `@Component`), `org.springframework` import, 다른 계층 참조 | 없음(JPA 애너테이션 `jakarta.persistence`와 Lombok은 허용) |
 | infrastructure | Spring Data JPA 인터페이스, QueryDSL, MyBatis Mapper, 외부 연동 어댑터, 기술 설정(Config) | 비즈니스 규칙 판단 | domain, application(포트 구현용) |
 
-- 외부에서 들어오는 요청·메시지를 받는 코드는 `presentation`, 외부로 나가는 저장·발송·호출 구현은 `infrastructure`에 둡니다. 같은 기술이라도 방향에 따라 계층이 달라집니다. 예: STOMP 메시지를 받는 컨트롤러는 `presentation`, 구독자에게 메시지를 내보내는 구현은 `infrastructure`.
+- 외부에서 들어오는 요청·메시지를 받는 코드는 `presentation`, 외부로 나가는 저장·발송·호출 구현은 `infrastructure`에 둡니다. 같은 기술이라도 방향에 따라 계층이 달라집니다. 예외로 클라이언트에게 실시간 이벤트를 내보내는 리스너는 클라이언트와의 계약이므로 `presentation/event/`에 둡니다(위 패키지 규칙).
 - 서비스는 흐름 조정(조회, 호출 순서, 트랜잭션)만 담당합니다. application에서 쓰는 스프링 기능은 `@Service`, `@Transactional`, 이벤트 발행처럼 특정 기술 구현에 묶이지 않는 것으로 한정합니다.
 - 서비스 간 호출은 허용합니다. 순환 참조가 생기면 공통 로직을 도메인이나 별도 서비스로 분리합니다.
 - presentation이 application 밖을 참조할 수 있는 예외는 다음과 같습니다.
   - 컨트롤러가 인증 주체로 받는 `auth.domain.AuthenticatedAccount`
-  - 백그라운드 진입점이 수신하는 `domain.event` 이벤트. 이벤트에는 식별자 같은 불변 값만 담고, 작업 상태는 application 서비스에서 다시 조회합니다.
+  - 백그라운드 진입점과 실시간 이벤트 리스너(`presentation/event/`)가 수신하는 `domain.event` 이벤트. 이벤트에는 식별자 같은 불변 값만 담고, 작업 상태는 application 서비스에서 다시 조회합니다.
   - 요청 DTO의 검증 애너테이션이 참조하는 domain의 규칙 상수(아래 "규칙 상수")
   - 요청·응답 DTO가 API 값으로 쓰는 domain enum(예: `PlaceCategory`, `Gender`). 값 목록을 DTO에 다시 정의하지 않고 요청 바인딩·OpenAPI 문서에 그대로 사용합니다. enum 상수 이름이 곧 API 계약 값이므로 이름을 바꾸거나 상수를 지우면 API 변경으로 다룹니다.
 

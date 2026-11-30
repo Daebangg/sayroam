@@ -7,6 +7,7 @@ import com.daebangg.sayroam.auth.domain.AccountVerificationPurpose;
 import com.daebangg.sayroam.auth.domain.OAuthSecrets;
 import com.daebangg.sayroam.auth.domain.VerificationDigests;
 import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
+import com.daebangg.sayroam.chat.domain.error.ChatErrorCode;
 import com.daebangg.sayroam.auth.domain.error.AuthException;
 import com.daebangg.sayroam.auth.presentation.cookie.OAuthBrowserCookie;
 import com.daebangg.sayroam.global.config.SwaggerAuthIndexTransformer;
@@ -793,6 +794,9 @@ class AuthIntegrationTests extends DatabaseIntegrationTest {
         assertThat(requestSchema.path("additionalProperties").asBoolean()).isFalse();
         assertThat(requestSchema.path("properties").has("providedFields")).isFalse();
         for (UserErrorCode code : UserErrorCode.values()) {
+            assertThat(schemas.path("ApiErrorCode").path("enum").toString()).contains(code.getCode());
+        }
+        for (ChatErrorCode code : ChatErrorCode.values()) {
             assertThat(schemas.path("ApiErrorCode").path("enum").toString()).contains(code.getCode());
         }
         assertThat(spec.path("paths").path("/api/rooms/{roomId}/messages").path("get")

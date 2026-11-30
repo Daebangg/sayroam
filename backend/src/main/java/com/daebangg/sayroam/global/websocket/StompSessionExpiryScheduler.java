@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 
-// 수신만 하는 연결은 인터셉터를 거치지 않으므로 토큰 만료 시각에 서버가 직접 연결을 끊는다.
+// 연결은 수신 전용이라 클라이언트가 프레임을 보낼 때 토큰을 다시 확인할 기회가 없으므로, 토큰 만료 시각에 서버가 직접 연결을 끊는다.
 @Component
 @Slf4j
 public class StompSessionExpiryScheduler {

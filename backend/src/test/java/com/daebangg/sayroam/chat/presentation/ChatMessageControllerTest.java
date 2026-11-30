@@ -37,6 +37,7 @@ import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -47,6 +48,7 @@ class ChatMessageControllerTest {
     private static final Long USER_ID = 1L;
     private static final Long ROOM_ID = 7L;
     private static final LocalDateTime CREATED_AT = LocalDateTime.of(2026, 11, 7, 10, 0);
+    private static final String CLIENT_MESSAGE_ID = "6f1c2b6e-8a57-4b7a-9d3e-2f4a1c7e9b10";
 
     @Autowired
     MockMvc mvc;
@@ -202,6 +204,74 @@ class ChatMessageControllerTest {
                 .andExpect(status().isUnauthorized());
 
         then(chatMessageService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void 메시지를_보내면_201과_저장된_메시지를_응답한다() throws Exception {
+        // given
+        ChatMessageResult message = new ChatMessageResult(101L, ROOM_ID, USER_ID, CLIENT_MESSAGE_ID, "안녕", CREATED_AT);
+        given(chatMessageService.send(ROOM_ID, USER_ID, CLIENT_MESSAGE_ID, "안녕")).willReturn(message);
+
+        // when & then
+        mvc.perform(sendRequest("{\"clientMessageId\": \"" + CLIENT_MESSAGE_ID + "\", \"content\": \"안녕\"}")
+                        .with(loggedIn()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.messageId").value(101))
+                .andExpect(jsonPath("$.roomId").value(ROOM_ID))
+                .andExpect(jsonPath("$.senderId").value(USER_ID))
+                .andExpect(jsonPath("$.clientMessageId").value(CLIENT_MESSAGE_ID))
+                .andExpect(jsonPath("$.content").value("안녕"))
+                .andExpect(jsonPath("$.createdAt").value("2026-11-07T10:00:00Z"));
+    }
+
+    @Test
+    void 방_멤버가_아니면_메시지_전송에_403과_에러_코드를_응답한다() throws Exception {
+        // given
+        given(chatMessageService.send(ROOM_ID, USER_ID, CLIENT_MESSAGE_ID, "안녕"))
+                .willThrow(new BusinessException(RoomErrorCode.ROOM_ACCESS_DENIED));
+
+        // when & then
+        mvc.perform(sendRequest("{\"clientMessageId\": \"" + CLIENT_MESSAGE_ID + "\", \"content\": \"안녕\"}")
+                        .with(loggedIn()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ROOM_ACCESS_DENIED"));
+    }
+
+    @Test
+    void 메시지_내용이_비어_있으면_400과_에러_코드를_응답한다() throws Exception {
+        // given
+        given(chatMessageService.send(ROOM_ID, USER_ID, CLIENT_MESSAGE_ID, " "))
+                .willThrow(new BusinessException(ChatErrorCode.CHAT_CONTENT_BLANK));
+
+        // when & then
+        mvc.perform(sendRequest("{\"clientMessageId\": \"" + CLIENT_MESSAGE_ID + "\", \"content\": \" \"}")
+                        .with(loggedIn()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CHAT_CONTENT_BLANK"));
+    }
+
+    @Test
+    void 요청_본문이_JSON이_아니면_400을_응답하고_저장하지_않는다() throws Exception {
+        // when & then
+        mvc.perform(sendRequest("not-json").with(loggedIn()))
+                .andExpect(status().isBadRequest());
+
+        then(chatMessageService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void 로그인하지_않으면_메시지_전송에_401을_응답하고_저장하지_않는다() throws Exception {
+        // when & then
+        mvc.perform(sendRequest("{\"clientMessageId\": \"" + CLIENT_MESSAGE_ID + "\", \"content\": \"안녕\"}"))
+                .andExpect(status().isUnauthorized());
+
+        then(chatMessageService).shouldHaveNoInteractions();
+    }
+
+    private MockHttpServletRequestBuilder sendRequest(String body) {
+        return post("/api/rooms/{roomId}/messages", ROOM_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
     }
 
     private MockHttpServletRequestBuilder findAfterRequest() {
