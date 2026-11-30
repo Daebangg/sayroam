@@ -3,6 +3,7 @@ package com.daebangg.sayroam.chat.application;
 import com.daebangg.sayroam.chat.application.dto.ChatMessageResult;
 import com.daebangg.sayroam.chat.application.dto.ChatMessageSummaryResult;
 import com.daebangg.sayroam.chat.application.service.ChatMessageService;
+import com.daebangg.sayroam.chat.application.service.ChatMessageWriter;
 import com.daebangg.sayroam.chat.domain.ChatMessage;
 import com.daebangg.sayroam.chat.domain.error.ChatErrorCode;
 import com.daebangg.sayroam.chat.domain.event.ChatMessageSent;
@@ -22,13 +23,24 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 @RecordApplicationEvents
 class ChatMessageServiceTest extends DatabaseIntegrationTest {
@@ -37,6 +49,12 @@ class ChatMessageServiceTest extends DatabaseIntegrationTest {
 
     @Autowired
     ChatMessageService chatMessageService;
+
+    @Autowired
+    ChatMessageWriter chatMessageWriter;
+
+    @Autowired
+    TransactionTemplate transactionTemplate;
 
     @Autowired
     ChatMessageJpaRepository chatMessageRepository;
@@ -110,6 +128,28 @@ class ChatMessageServiceTest extends DatabaseIntegrationTest {
 
         chatMessageService.send(roomId, ownerId, CLIENT_MESSAGE_ID, content);
 
+        assertThat(chatMessageRepository.count()).isEqualTo(1);
+    }
+
+    // 먼저 보낸 요청이 커밋되기 전에 같은 요청이 저장을 시도해 유니크 제약에 막히는 경우를 재현한다.
+    @Test
+    void 같은_클라이언트_ID로_동시에_보내면_먼저_저장된_메시지를_돌려준다() throws Exception {
+        // given
+        Long ownerId = saveUser();
+        Long roomId = createRoomJoinedBy(ownerId);
+        AtomicReference<CompletableFuture<ChatMessageResult>> resend = new AtomicReference<>();
+
+        // when
+        ChatMessageResult first = transactionTemplate.execute(status -> {
+            ChatMessageResult written = chatMessageWriter.write(roomId, ownerId, CLIENT_MESSAGE_ID, "hello");
+            resend.set(CompletableFuture.supplyAsync(
+                    () -> chatMessageService.send(roomId, ownerId, CLIENT_MESSAGE_ID, "hello")));
+            await().atMost(Duration.ofSeconds(10)).until(this::anyTransactionWaitsForLock);
+            return written;
+        });
+
+        // then
+        assertThat(resend.get().get(10, TimeUnit.SECONDS).messageId()).isEqualTo(first.messageId());
         assertThat(chatMessageRepository.count()).isEqualTo(1);
     }
 
@@ -521,6 +561,17 @@ class ChatMessageServiceTest extends DatabaseIntegrationTest {
 
     private void joinRoom(Long roomId, Long userId) {
         roomService.join(roomId, userId);
+    }
+
+    // 잠금 대기 목록은 전역 권한이 필요해 테스트 계정 대신 root로 조회한다.
+    private boolean anyTransactionWaitsForLock() throws SQLException {
+        try (Connection connection = DriverManager.getConnection(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword());
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(
+                     "SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_state = 'LOCK WAIT'")) {
+            result.next();
+            return result.getInt(1) > 0;
+        }
     }
 
     private Long saveUser() {
