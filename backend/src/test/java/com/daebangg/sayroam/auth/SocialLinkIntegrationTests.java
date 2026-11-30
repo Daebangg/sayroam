@@ -4,11 +4,11 @@ import com.daebangg.sayroam.auth.application.dto.SocialIdentity;
 import com.daebangg.sayroam.auth.application.port.out.SocialIdentityProvider;
 import com.daebangg.sayroam.auth.application.port.out.VerificationEmailSender;
 import com.daebangg.sayroam.auth.application.service.AccountWriteService;
-import com.daebangg.sayroam.auth.domain.OAuthSecrets;
+import com.daebangg.sayroam.auth.domain.OAuthSecret;
 import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
 import com.daebangg.sayroam.auth.domain.error.AuthException;
 import com.daebangg.sayroam.auth.infrastructure.identity.OAuth2UserInfoMapper;
-import com.daebangg.sayroam.auth.infrastructure.persistence.AccountLookupJpaRepository;
+import com.daebangg.sayroam.auth.infrastructure.persistence.AuthQueryJpaRepository;
 import com.daebangg.sayroam.support.DatabaseIntegrationTest;
 import com.daebangg.sayroam.user.domain.SocialProvider;
 import jakarta.servlet.http.Cookie;
@@ -67,7 +67,7 @@ class SocialLinkIntegrationTests extends DatabaseIntegrationTest {
     @Autowired OAuth2UserInfoMapper userInfos;
     @MockitoBean SocialIdentityProvider identities;
     @MockitoBean VerificationEmailSender mailSender;
-    @MockitoSpyBean AccountLookupJpaRepository accountQueries;
+    @MockitoSpyBean AuthQueryJpaRepository accountQueries;
     private Cookie csrf;
 
     @BeforeEach void prepare() throws Exception {
@@ -187,7 +187,7 @@ class SocialLinkIntegrationTests extends DatabaseIntegrationTest {
     }
 
     @Test
-    void bearerAccountLookupFailureKeepsHttp503Response() throws Exception {
+    void bearerAuthQueryRepositoryFailureKeepsHttp503Response() throws Exception {
         long userId = register();
         MvcResult login = exchange(returned());
         assertThat(login.getResponse().getStatus()).isEqualTo(200);
@@ -298,7 +298,7 @@ class SocialLinkIntegrationTests extends DatabaseIntegrationTest {
 
     @Test void wrongBrowserDoesNotConsumeTheResultAndAConsumedResultCannotLoginAgain() throws Exception {
         long id = register(); Returned result = returned();
-        assertThat(exchange(new Returned(result.code(), new Cookie(result.browser().getName(), OAuthSecrets.create()))).getResponse().getStatus()).isEqualTo(400);
+        assertThat(exchange(new Returned(result.code(), new Cookie(result.browser().getName(), OAuthSecret.create().value()))).getResponse().getStatus()).isEqualTo(400);
         assertThat(countLinks()).isZero();
         assertAuthenticatedAs(exchange(result), id);
         assertThat(exchange(result).getResponse().getStatus()).isEqualTo(400);

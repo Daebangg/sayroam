@@ -12,20 +12,20 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class LogoutController implements LogoutApi {
-    private final RefreshTokenService service;
-    private final RefreshTokenCookie refreshCookie;
+    private final RefreshTokenService refreshTokenService;
+    private final RefreshTokenCookie refreshTokenCookie;
 
-    public LogoutController(RefreshTokenService service, RefreshTokenCookie refreshCookie) {
-        this.service = service;
-        this.refreshCookie = refreshCookie;
+    public LogoutController(RefreshTokenService refreshTokenService, RefreshTokenCookie refreshTokenCookie) {
+        this.refreshTokenService = refreshTokenService;
+        this.refreshTokenCookie = refreshTokenCookie;
     }
 
     @Override
     @PostMapping("/api/auth/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
-        service.logout(refreshCookie.read(request));
+        refreshTokenService.logout(refreshTokenCookie.read(request));
         // 저장소 오류 시 성공이나 쿠키 삭제로 덮지 않아 폐기 재시도에 필요한 쿠키를 유지한다.
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.clear().toString()).build();
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.clear().toString()).build();
     }
 }

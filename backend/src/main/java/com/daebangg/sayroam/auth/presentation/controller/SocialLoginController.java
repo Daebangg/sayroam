@@ -1,5 +1,9 @@
 package com.daebangg.sayroam.auth.presentation.controller;
 
+import com.daebangg.sayroam.auth.application.dto.SocialAuthorizationResult;
+import com.daebangg.sayroam.auth.application.dto.SocialCallbackCommand;
+import com.daebangg.sayroam.auth.application.dto.SocialExchangeResult;
+import com.daebangg.sayroam.auth.application.dto.SocialSignupResult;
 import com.daebangg.sayroam.auth.application.dto.TokenPairResult;
 import com.daebangg.sayroam.auth.application.service.SocialLoginService;
 import com.daebangg.sayroam.auth.presentation.api.SocialLoginApi;
@@ -31,31 +35,31 @@ import java.net.URI;
 @RestController
 @RequestMapping("/api/auth/social")
 public class SocialLoginController implements SocialLoginApi {
-    private final SocialLoginService login;
-    private final OAuthBrowserCookie browserCookie;
-    private final RefreshTokenCookie refreshCookie;
+    private final SocialLoginService socialLoginService;
+    private final OAuthBrowserCookie oAuthBrowserCookie;
+    private final RefreshTokenCookie refreshTokenCookie;
 
-    public SocialLoginController(SocialLoginService login,
-                                 OAuthBrowserCookie browserCookie, RefreshTokenCookie refreshCookie) {
-        this.login = login;
-        this.browserCookie = browserCookie;
-        this.refreshCookie = refreshCookie;
+    public SocialLoginController(SocialLoginService socialLoginService,
+                                 OAuthBrowserCookie oAuthBrowserCookie, RefreshTokenCookie refreshTokenCookie) {
+        this.socialLoginService = socialLoginService;
+        this.oAuthBrowserCookie = oAuthBrowserCookie;
+        this.refreshTokenCookie = refreshTokenCookie;
     }
 
     @Override
     @GetMapping(value = "/providers", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<SocialProvidersResponse> providers() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new SocialProvidersResponse(login.availableProviders()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new SocialProvidersResponse(socialLoginService.availableProviders()));
     }
 
     @Override
     @PostMapping(value = "/{provider}/authorizations", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<SocialAuthStartResponse> start(@PathVariable String provider,
             @Valid @RequestBody SocialAuthStartRequest request, HttpServletRequest http) {
-        String browser = browserCookie.prepare(http);
-        SocialLoginService.Started started = login.start(login.parseProvider(provider), request.returnPath(), browser, Boolean.TRUE.equals(request.requestEmailConsent()));
+        String browser = oAuthBrowserCookie.prepare(http);
+        SocialAuthorizationResult started = socialLoginService.start(socialLoginService.parseProvider(provider), request.returnPath(), browser, Boolean.TRUE.equals(request.requestEmailConsent()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, browserCookie.issue(browser).toString())
+                .header(HttpHeaders.SET_COOKIE, oAuthBrowserCookie.issue(browser).toString())
                 .body(new SocialAuthStartResponse(started.authorizationUrl(), started.expiresInSeconds()));
     }
 
@@ -64,7 +68,7 @@ public class SocialLoginController implements SocialLoginApi {
     public ResponseEntity<Void> callback(@PathVariable String provider,
             @RequestParam(required = false) String state, @RequestParam(required = false) String code,
             @RequestParam(required = false) String error, HttpServletRequest http) {
-        URI location = login.callback(login.parseProvider(provider), state, code, error, browserCookie.require(http));
+        URI location = socialLoginService.callback(new SocialCallbackCommand(socialLoginService.parseProvider(provider), state, code, error, oAuthBrowserCookie.require(http)));
         return ResponseEntity.status(302).cacheControl(CacheControl.noStore())
                 .header("Referrer-Policy", "no-referrer").location(location).build();
     }
@@ -73,14 +77,14 @@ public class SocialLoginController implements SocialLoginApi {
     @PostMapping(value = "/results/exchange", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<SocialExchangeResponse> exchange(@Valid @RequestBody SocialResultExchangeRequest request,
             HttpServletRequest http) {
-        SocialLoginService.Exchanged exchanged = login.exchange(request.resultCode(), browserCookie.require(http));
+        SocialExchangeResult exchanged = socialLoginService.exchange(request.resultCode(), oAuthBrowserCookie.require(http));
         ResponseEntity.BodyBuilder response = ResponseEntity.ok().cacheControl(CacheControl.noStore());
         if (exchanged.tokens() != null) {
             TokenPairResult tokens = exchanged.tokens();
-            return response.header(HttpHeaders.SET_COOKIE, refreshCookie.issue(tokens.refreshToken(), tokens.refreshExpiresIn()).toString())
+            return response.header(HttpHeaders.SET_COOKIE, refreshTokenCookie.issue(tokens.refreshToken(), tokens.refreshExpiresIn()).toString())
                     .body(new SocialExchangeResponse(SocialExchangeResponse.Status.AUTHENTICATED, loginResponse(tokens), null, exchanged.newlyRegistered()));
         }
-        SocialLoginService.PendingSignup pending = exchanged.signup();
+        SocialSignupResult pending = exchanged.signup();
         return response.body(new SocialExchangeResponse(SocialExchangeResponse.Status.SIGNUP_REQUIRED, null,
                 new SocialExchangeResponse.Signup(pending.signupTicket(), pending.expiresInSeconds(),
                         pending.emailVerificationRequired(), pending.suggestedEmail()), false));
@@ -89,9 +93,9 @@ public class SocialLoginController implements SocialLoginApi {
     @Override
     @PostMapping(value = "/signup", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<LoginResponse> signup(@Valid @RequestBody SocialSignupRequest request, HttpServletRequest http) {
-        TokenPairResult tokens = login.signup(request.signupTicket(), browserCookie.require(http));
+        TokenPairResult tokens = socialLoginService.signup(request.signupTicket(), oAuthBrowserCookie.require(http));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.issue(tokens.refreshToken(), tokens.refreshExpiresIn()).toString())
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.issue(tokens.refreshToken(), tokens.refreshExpiresIn()).toString())
                 .body(loginResponse(tokens));
     }
 

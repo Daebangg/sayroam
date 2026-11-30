@@ -1,5 +1,7 @@
 package com.daebangg.sayroam.auth.presentation.controller;
 
+import com.daebangg.sayroam.auth.application.dto.EmailVerificationResult;
+import com.daebangg.sayroam.auth.application.dto.VerificationRequestResult;
 import com.daebangg.sayroam.auth.application.service.EmailVerificationService;
 import com.daebangg.sayroam.auth.presentation.api.EmailVerificationApi;
 import com.daebangg.sayroam.auth.presentation.dto.EmailRequest;
@@ -22,10 +24,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/auth/email-verifications")
 public class EmailVerificationController implements EmailVerificationApi {
-    private final EmailVerificationService service;
+    private final EmailVerificationService emailVerificationService;
 
-    public EmailVerificationController(EmailVerificationService service) {
-        this.service = service;
+    public EmailVerificationController(EmailVerificationService emailVerificationService) {
+        this.emailVerificationService = emailVerificationService;
     }
 
     @Override
@@ -34,7 +36,7 @@ public class EmailVerificationController implements EmailVerificationApi {
             @Valid @RequestBody EmailRequest body, HttpServletRequest request,
             @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
         // Forwarded/X-Forwarded-For는 신뢰하지 않는다. 프록시 구성은 별도 신뢰 경계 설정이 필요하다.
-        EmailVerificationService.IssuedRequest issued = service.request(body.email(), request.getRemoteAddr(), EmailLanguage.fromAcceptLanguage(acceptLanguage));
+        VerificationRequestResult issued = emailVerificationService.request(body.email(), request.getRemoteAddr(), EmailLanguage.fromAcceptLanguage(acceptLanguage));
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).body(EmailVerificationResponse.from(issued));
     }
 
@@ -42,7 +44,7 @@ public class EmailVerificationController implements EmailVerificationApi {
     @PostMapping(path = "/verify", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EmailVerificationConfirmResponse> confirm(
             @Valid @RequestBody EmailVerificationConfirmRequest body) {
-        EmailVerificationService.ConfirmedRequest confirmed = service.confirm(body.email(), body.verificationId().toString(), body.code());
+        EmailVerificationResult confirmed = emailVerificationService.confirm(body.email(), body.verificationId().toString(), body.code());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(EmailVerificationConfirmResponse.from(confirmed));
     }
 }

@@ -1,7 +1,7 @@
 package com.daebangg.sayroam.auth.application.service;
 
 import com.daebangg.sayroam.auth.domain.error.AuthException;
-import com.daebangg.sayroam.auth.domain.event.LoginsInvalidated;
+import com.daebangg.sayroam.user.domain.event.LoginsInvalidated;
 import com.daebangg.sayroam.support.DatabaseIntegrationTest;
 import com.daebangg.sayroam.user.domain.User;
 import jakarta.persistence.EntityManager;

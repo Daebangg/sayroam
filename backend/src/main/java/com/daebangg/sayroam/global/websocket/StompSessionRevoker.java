@@ -1,6 +1,6 @@
 package com.daebangg.sayroam.global.websocket;
 
-import com.daebangg.sayroam.auth.domain.event.LoginsInvalidated;
+import com.daebangg.sayroam.user.domain.event.LoginsInvalidated;
 import com.daebangg.sayroam.global.exception.CommonErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

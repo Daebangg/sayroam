@@ -35,6 +35,14 @@ class SignupServiceTests {
     }
 
     @Test
+    void 과도하게_긴_가입_증명은_저장소_접근_전에_거절한다() {
+        assertThatThrownBy(() -> service.signup("member@example.test", "SignUpPass1!", "member", "p".repeat(100_000)))
+                .isInstanceOfSatisfying(AuthException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(AuthErrorCode.SIGNUP_PROOF_INVALID));
+        verifyNoInteractions(verification, passwords, accounts);
+    }
+
+    @Test
     void preservesPasswordSpacesAndCaseWhenHashingAValidSignup() {
         String email = "member@example.test";
         String password = "SignUpPass1!";

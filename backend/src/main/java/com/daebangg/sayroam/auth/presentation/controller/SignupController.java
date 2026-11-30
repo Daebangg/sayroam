@@ -17,16 +17,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/auth/signup")
 public class SignupController implements SignupApi {
-    private final SignupService service;
+    private final SignupService signupService;
 
-    public SignupController(SignupService service) {
-        this.service = service;
+    public SignupController(SignupService signupService) {
+        this.signupService = signupService;
     }
 
     @Override
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<SignupResponse> signup(@Valid @RequestBody SignupRequest body) {
-        long userId = service.signup(body.email(), body.password(), body.nickname(), body.signupProof());
+        long userId = signupService.signup(body.email(), body.password(), body.nickname(), body.signupProof());
         return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore())
                 .body(new SignupResponse(userId));
     }

@@ -18,12 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class LoginController implements LoginApi {
-    private final LoginService service;
-    private final RefreshTokenCookie refreshCookie;
+    private final LoginService loginService;
+    private final RefreshTokenCookie refreshTokenCookie;
 
-    public LoginController(LoginService service, RefreshTokenCookie refreshCookie) {
-        this.service = service;
-        this.refreshCookie = refreshCookie;
+    public LoginController(LoginService loginService, RefreshTokenCookie refreshTokenCookie) {
+        this.loginService = loginService;
+        this.refreshTokenCookie = refreshTokenCookie;
     }
 
     @Override
@@ -31,9 +31,9 @@ public class LoginController implements LoginApi {
             produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest servletRequest) {
         // 신뢰한 프록시 구성이 없으므로 클라이언트가 보낸 Forwarded 계열 헤더는 사용하지 않는다.
-        TokenPairResult token = service.login(request.email(), request.password(), servletRequest.getRemoteAddr(), request.rememberMe());
+        TokenPairResult token = loginService.login(request.email(), request.password(), servletRequest.getRemoteAddr(), request.rememberMe());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.issue(token.refreshToken(), token.refreshExpiresIn(), token.rememberMe()).toString())
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.issue(token.refreshToken(), token.refreshExpiresIn(), token.rememberMe()).toString())
                 .body(new LoginResponse(token.access().accessToken(), "Bearer", token.access().expiresIn()));
     }
 }

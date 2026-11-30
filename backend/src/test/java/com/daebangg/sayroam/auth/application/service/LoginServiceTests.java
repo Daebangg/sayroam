@@ -1,6 +1,7 @@
 package com.daebangg.sayroam.auth.application.service;
 
-import com.daebangg.sayroam.auth.application.port.out.AccountLookup;
+import com.daebangg.sayroam.auth.application.dto.AccountCredentialsResult;
+import com.daebangg.sayroam.auth.application.port.out.AuthQueryRepository;
 import com.daebangg.sayroam.auth.application.port.out.LoginAttemptStore.Outcome;
 import com.daebangg.sayroam.auth.application.port.out.LoginAttemptStore;
 import com.daebangg.sayroam.auth.application.port.out.PasswordHasher;
@@ -16,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 class LoginServiceTests {
-    private final AccountLookup accounts = mock(AccountLookup.class);
+    private final AuthQueryRepository accounts = mock(AuthQueryRepository.class);
     private final PasswordHasher passwords = mock(PasswordHasher.class);
     private final LoginTokenService tokens = mock(LoginTokenService.class);
     private final LoginAttemptStore attempts = mock(LoginAttemptStore.class);
@@ -25,7 +26,7 @@ class LoginServiceTests {
     private static final String IP = "192.0.2.85";
 
     @Test
-    void blockedOrUnavailableStorageStopsBeforeAccountLookupAndPasswordHashing() {
+    void blockedOrUnavailableStorageStopsBeforeAuthQueryRepositoryAndPasswordHashing() {
         when(attempts.evaluate(EMAIL, IP, Outcome.CHECK)).thenReturn(new LoginAttemptStore.Evaluation(Duration.ofSeconds(300), 0));
         assertThatThrownBy(() -> service.login(" MEMBER@EXAMPLE.TEST ", "legacy-password", IP, true))
                 .isInstanceOfSatisfying(AuthException.class, error -> assertThat(error.getErrorCode()).isEqualTo(AuthErrorCode.LOGIN_RATE_LIMITED));
@@ -49,7 +50,7 @@ class LoginServiceTests {
     void concurrentBlockDuringCorrectPasswordVerificationPreventsTokenIssuance() {
         when(attempts.evaluate(EMAIL, IP, Outcome.CHECK)).thenReturn(new LoginAttemptStore.Evaluation(Duration.ZERO, 4));
         when(attempts.evaluate(EMAIL, IP, Outcome.SUCCESS)).thenReturn(new LoginAttemptStore.Evaluation(Duration.ofSeconds(299), 0));
-        when(accounts.findActiveCredentials(EMAIL)).thenReturn(Optional.of(new AccountLookup.Credentials(1, "hash", 0)));
+        when(accounts.findActiveCredentials(EMAIL)).thenReturn(Optional.of(new AccountCredentialsResult(1, "hash", 0)));
         when(passwords.matches("legacy-password", "hash")).thenReturn(true);
         assertThatThrownBy(() -> service.login(EMAIL, "legacy-password", IP, false))
                 .isInstanceOfSatisfying(AuthException.class, error -> assertThat(error.getErrorCode()).isEqualTo(AuthErrorCode.LOGIN_RATE_LIMITED));
