@@ -28,6 +28,9 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.ArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -49,8 +52,12 @@ class StompSubscribeReceiptIntegrationTest extends DatabaseIntegrationTest {
     @Autowired
     UserJpaRepository userRepository;
 
+    private final List<WebSocketStompClient> clients = new ArrayList<>();
+    private final List<CompletableFuture<StompSession>> connections = new ArrayList<>();
+
     @AfterEach
     void cleanUp() {
+        closeConnections();
         userRepository.deleteAllInBatch();
     }
 
@@ -96,15 +103,18 @@ class StompSubscribeReceiptIntegrationTest extends DatabaseIntegrationTest {
 
     private CompletableFuture<StompSession> connect(Long userId) {
         WebSocketStompClient client = new WebSocketStompClient(new StandardWebSocketClient());
+        clients.add(client);
         client.setMessageConverter(new JacksonJsonMessageConverter());
         // 클라이언트가 RECEIPT를 추적하려면 스케줄러가 있어야 한다. 하트비트는 끈다.
         client.setTaskScheduler(RECEIPT_SCHEDULER);
         client.setDefaultHeartbeat(new long[]{0, 0});
         StompHeaders headers = new StompHeaders();
         headers.add("Authorization", "Bearer " + accessTokenIssuer.issue(userId, 0).accessToken());
-        return client.connectAsync("ws://localhost:" + port + "/ws", new WebSocketHttpHeaders(), headers,
+        CompletableFuture<StompSession> connection = client.connectAsync("ws://localhost:" + port + "/ws", new WebSocketHttpHeaders(), headers,
                 new StompSessionHandlerAdapter() {
                 });
+        connections.add(connection);
+        return connection;
     }
 
     private Long saveUser() {
@@ -121,6 +131,28 @@ class StompSubscribeReceiptIntegrationTest extends DatabaseIntegrationTest {
     }
 
     private record SamplePayload(Long roomId) implements EventPayload {
+    }
+
+    // 테스트가 만든 연결을 모두 닫는다. 실패한 연결 시도는 닫을 세션이 없고, 아직 끝나지 않은 시도는 연결되는 대로 닫는다.
+    private void closeConnections() {
+        for (CompletableFuture<StompSession> connection : connections) {
+            try {
+                disconnect(connection.get(5, TimeUnit.SECONDS));
+            } catch (ExecutionException exception) {
+                // 연결이 거절됐다.
+            } catch (TimeoutException exception) {
+                connection.thenAccept(this::disconnect);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        clients.forEach(WebSocketStompClient::stop);
+    }
+
+    private void disconnect(StompSession session) {
+        if (session.isConnected()) {
+            session.disconnect();
+        }
     }
 
     private static class ReceivedFrames extends StompSessionHandlerAdapter {
