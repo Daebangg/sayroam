@@ -32,7 +32,7 @@ public interface RoomApi {
 
     @Operation(summary = "채팅방 나가기",
             description = "참여 중인 방에서 나갑니다. 멤버 기록은 정산을 위해 남고, 유효한 초대 코드로 다시 참여할 수 있습니다. "
-                    + "이미 열린 채팅 구독은 서버가 즉시 끊지 않으므로 클라이언트가 해제해야 합니다.",
+                    + "나간 뒤로는 이 방의 실시간 이벤트를 받지 않고, 같은 회원의 다른 화면으로 ROOM_LEFT 이벤트가 전달됩니다.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "나가기 완료"),

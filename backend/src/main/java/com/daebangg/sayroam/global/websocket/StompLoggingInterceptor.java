@@ -21,6 +21,8 @@ import java.util.concurrent.TimeUnit;
 /** 인증 뒤의 프레임과 실제 STOMP 세션 생명주기를 기록한다. */
 @Component
 public class StompLoggingInterceptor implements ChannelInterceptor {
+    private static final String EVENT_QUEUE = "/user/queue/events";
+
     private final Map<String, Long> connectedAt = new ConcurrentHashMap<>();
 
     @EventListener
@@ -54,12 +56,8 @@ public class StompLoggingInterceptor implements ChannelInterceptor {
                 .addKeyValue("route", routeOf(headers.getDestination())).log("WebSocket inbound frame accepted");
     }
 
+    // 허용하는 목적지만 그대로 남기고, 그 밖의 값은 클라이언트가 보낸 내용이라 기록하지 않는다.
     private String routeOf(String destination) {
-        if (destination == null) return "UNMAPPED";
-        if (destination.matches("/topic/rooms/\\d+(/members)?")) return destination.replaceFirst("/\\d+", "/{roomId}");
-        return switch (destination) {
-            case "/user/queue/messages", "/user/queue/errors", "/user/queue/rooms" -> destination;
-            default -> "UNMAPPED";
-        };
+        return EVENT_QUEUE.equals(destination) ? EVENT_QUEUE : "UNMAPPED";
     }
 }

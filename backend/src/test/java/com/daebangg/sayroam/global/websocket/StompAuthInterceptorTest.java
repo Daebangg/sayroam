@@ -30,7 +30,7 @@ class StompAuthInterceptorTest {
         StompPrincipal expired = new StompPrincipal(7L, 0L, Instant.now().minusSeconds(1));
 
         // when & then
-        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, "/topic/rooms/1", expired),
+        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, "/user/queue/events", expired),
                 mock(MessageChannel.class)))
                 .isInstanceOf(StompAuthenticationException.class);
     }
@@ -44,7 +44,7 @@ class StompAuthInterceptorTest {
                 .given(accountAuthenticationService).ensureActive(7L, 0L);
 
         // when & then
-        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, "/topic/rooms/1", principal),
+        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, "/user/queue/events", principal),
                 mock(MessageChannel.class)))
                 .isInstanceOf(StompAuthenticationException.class);
     }
@@ -58,7 +58,7 @@ class StompAuthInterceptorTest {
                 .given(accountAuthenticationService).ensureActive(7L, 0L);
 
         // when & then
-        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, "/topic/rooms/1", principal),
+        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.SUBSCRIBE, "/user/queue/events", principal),
                 mock(MessageChannel.class)))
                 .isInstanceOf(AuthException.class)
                 .extracting(exception -> ((AuthException) exception).getErrorCode())
