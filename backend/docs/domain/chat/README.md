@@ -21,6 +21,9 @@
 | SUBSCRIBE | `/topic/rooms/{roomId}/members` | 활성 회원·JOINED | 멤버 변화 수신 |
 | SUBSCRIBE | `/user/queue/messages` | 인증된 본인 연결 | 본인 전송 결과 수신 |
 | SUBSCRIBE | `/user/queue/errors` | 인증된 본인 연결 | 전송 오류 수신 |
+| SUBSCRIBE | `/user/queue/rooms` | 인증된 본인 연결 | 방 멤버십 알림 수신 |
+
+로그인한 동안 탭마다 웹소켓 연결 하나를 공유합니다. 개인 큐는 연결 직후 구독하고, 방 화면에서는 그 방의 메시지·멤버 채널만 추가 구독합니다. 방 화면을 떠나면 해당 방 구독을 해제하고 공용 연결은 유지합니다.
 
 ## 정책
 
@@ -40,8 +43,8 @@
 
 ### 권한과 실패
 
-- 허용한 방 채널·개인 큐만 구독하고 메시지 전송 목적지만 SEND할 수 있습니다. 토큰 만료·회원 탈퇴·인증 버전 변경을 확인합니다.
-- 만료된 연결과 계정 무효화·방 나가기 커밋은 서버의 연결 종료 대상입니다. 재연결 시 유효한 토큰으로 다시 인증합니다.
+- 공용 인증 인터셉터는 토큰 만료·회원 탈퇴·인증 버전을 확인합니다. `/user/queue/` 개인 큐와 도메인이 허용한 방 채널을 구독할 수 있고, SEND는 `/app/` 아래 등록된 핸들러가 처리합니다.
+- 토큰 만료·계정 무효화는 서버가 연결을 종료합니다. 방 나가기는 LEFT 알림으로 해당 방 구독만 해제하며, 5초 뒤에도 구독이 남은 연결만 서버가 종료합니다. 재연결 시 유효한 토큰으로 다시 인증합니다.
 - 계정 확인 저장소 장애는 토큰 무효화와 구분합니다. 전송 중 인증 저장소 장애는 연결을 유지하며 오류 큐로 전달하고, 무효화된 인증은 연결을 종료합니다.
 - 수정·삭제·첨부 파일·메시지 전송용 REST POST는 현재 제공하지 않습니다.
 
@@ -53,5 +56,6 @@
 
 - [방 참여 상태](../room/README.md)
 - [ChatMessageService](../../../src/main/java/com/daebangg/sayroam/chat/application/service/ChatMessageService.java)
-- [STOMP 인증](../../../src/main/java/com/daebangg/sayroam/chat/presentation/stomp/StompAuthInterceptor.java)
+- [실시간 연결·STOMP 계약](../../infrastructure/websocket.md)
+- [STOMP 인증](../../../src/main/java/com/daebangg/sayroam/global/websocket/StompAuthInterceptor.java)
 - [도메인 목록](../README.md)

@@ -28,6 +28,7 @@
 
 - [로그 구성과 요청 추적](infrastructure/logging.md)
 - [공통 이메일 템플릿](infrastructure/email-templates.md)
+- [실시간 연결·STOMP 계약](infrastructure/websocket.md)
 
 ## 개발 환경
 
