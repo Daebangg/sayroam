@@ -709,7 +709,14 @@ export interface paths {
          */
         get: operations["findAfter"];
         put?: never;
-        post?: never;
+        /**
+         * 메시지 전송
+         * @description 참여 중인 방에 메시지를 저장합니다. 저장되면 방에 참여 중인 회원(보낸 회원 포함)의
+         *     실시간 채널로 MESSAGE_CREATED 이벤트가 전달됩니다.
+         *     clientMessageId는 클라이언트가 만든 UUID로, 같은 값으로 다시 보내면 새로 저장하지 않고
+         *     저장된 메시지를 같은 201로 돌려줍니다. 응답을 받지 못했으면 같은 clientMessageId로 재시도합니다.
+         */
+        post: operations["sendChatMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1272,6 +1279,18 @@ export interface components {
         ChangeCompanionSearchStatusRequest: {
             /** @description ACTIVE는 모집 재개, CLOSED는 모집 종료. CONFIRMED는 요청 수락으로만 전환되며 직접 지정할 수 없습니다. 동행 확정된 모집의 상태는 변경할 수 없습니다. */
             status: components["schemas"]["CompanionSearchStatus"];
+        };
+        ChatMessageRequest: {
+            /**
+             * @description 클라이언트가 만든 UUID. 재시도할 때 같은 값을 보낸다
+             * @example 6f1c2b6e-8a57-4b7a-9d3e-2f4a1c7e9b10
+             */
+            clientMessageId: string;
+            /**
+             * @description 메시지 본문. 공백만으로는 보낼 수 없고 500자 이하
+             * @example 안녕
+             */
+            content: string;
         };
         ChatMessageResponse: {
             /**
@@ -2246,6 +2265,15 @@ export interface components {
         };
         /** @description 400: INVALID_INPUT 또는 Spring 요청 오류. 검증 실패 시 errors 포함 */
         BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ApiProblem"];
+            };
+        };
+        /** @description 400: CHAT_CLIENT_MESSAGE_ID_INVALID(UUID 형식 아님), CHAT_CONTENT_BLANK(내용 없음), CHAT_CONTENT_TOO_LONG(500자 초과) 또는 Spring 요청 오류 */
+        ChatMessageBadRequest: {
             headers: {
                 [name: string]: unknown;
             };
@@ -4055,6 +4083,41 @@ export interface operations {
             503: components["responses"]["AuthenticationUnavailable"];
         };
     };
+    sendChatMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 방 ID
+                 * @example 7
+                 */
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description 저장 성공 또는 이미 저장된 메시지 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageResponse"];
+                };
+            };
+            400: components["responses"]["ChatMessageBadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["RoomAccessDenied"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["AuthenticationUnavailable"];
+        };
+    };
     getChatMessageSummary: {
         parameters: {
             query?: never;
@@ -4924,6 +4987,13 @@ export const apiRoutes = {
         auth: "required",
         csrf: false,
         responses: { "200": true },
+    },
+    sendChatMessage: {
+        method: "post",
+        path: "/api/rooms/{roomId}/messages",
+        auth: "required",
+        csrf: false,
+        responses: { "201": true },
     },
     sendCompanionRequest: {
         method: "post",

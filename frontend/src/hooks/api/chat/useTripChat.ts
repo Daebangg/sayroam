@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/api";
+import { ApiError } from "@/api/apiError";
 import { openChatSocket, type ChatSocket } from "@/api/chat/chatSocket";
 import { runOneAtATime } from "./runOneAtATime";
 import type {
@@ -33,7 +34,7 @@ type TripChat = {
 };
 
 const PAGE_SIZE = 100;
-// 연결은 살아 있는데 확인이 오지 않는 드문 경우를 위한 안전장치. 거절과 연결 끊김은 바로 실패로 바꾼다.
+// 전송 요청이 응답 없이 오래 걸리는 드문 경우를 위한 안전장치. 거절은 응답을 받는 즉시 실패로 바꾼다.
 const SEND_TIMEOUT_MS = 30000;
 
 type Outbox = ReturnType<typeof createOutbox>;
@@ -114,9 +115,9 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMes
 }
 
 /**
- * 여행 상세에 있는 동안 혼자여도 앱 공용 연결 위에서 채팅방을 구독해 둔다.
- * 구독이 확인될 때마다 명단과 놓친 메시지를 받고, 그 뒤의 멤버 변화는 서버 신호를 받아 명단을 다시 받는다.
- * 패널을 닫아도 받은 메시지와 구독을 유지해 다시 열면 바로 보여 준다. 화면을 떠나면 이 방 구독만 해제한다.
+ * 여행 상세에 있는 동안 혼자여도 앱 공용 연결로 이 채팅방의 이벤트를 받는다.
+ * 이벤트 큐 구독이 확인될 때마다 명단과 놓친 메시지를 받고, 그 뒤의 멤버 변화는 서버 신호를 받아 명단을 다시 받는다.
+ * 패널을 닫아도 받은 메시지를 유지해 다시 열면 바로 보여 준다. 메시지는 HTTP로 보내고 응답으로 확인한다.
  */
 export function useTripChat(roomId: number | null, myUserId: number): TripChat {
     const [status, setStatus] = useState<TripChatStatus>("loading");
@@ -128,6 +129,7 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
     const [syncedUntil, setSyncedUntil] = useState<number | null>(null);
     const [outbox] = useState<Outbox>(() => createOutbox(setOutgoing));
     const socket = useRef<ChatSocket | null>(null);
+    const sendToRoom = useRef<((clientMessageId: string, content: string) => void) | null>(null);
     const loadAll = useRef<() => void>(() => undefined);
     const resync = useRef<() => void>(() => undefined);
 
@@ -198,6 +200,22 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
                 });
         };
 
+        function closeRoom() {
+            socket.current?.close();
+            setConnection("closed");
+            outbox.failAll();
+            // 한 번도 연결되지 못하고 멈췄으면 불러오는 중으로 남지 않게 한다.
+            if (!connectedBefore) setStatus("failed");
+        }
+
+        // 방 나감 알림을 받지 못한 화면도 이 방 요청이 거부되면 나간 것으로 보고 닫는다.
+        function closeIfLeft(error: unknown): boolean {
+            if (!(error instanceof ApiError) || error.problem?.code !== "ROOM_ACCESS_DENIED")
+                return false;
+            closeRoom();
+            return true;
+        }
+
         // 다시 연결된 뒤 명단이나 놓친 메시지를 받지 못하면 받은 것은 그대로 두고 빠진 내용이 있다고 알린다.
         resync.current = () => {
             Promise.all([loadMembers(), catchUp()])
@@ -206,8 +224,25 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
                     setSyncFailed(false);
                     setSyncedUntil(null);
                 })
-                .catch(() => {
-                    if (!signal.aborted) setSyncFailed(true);
+                .catch((error: unknown) => {
+                    if (!signal.aborted && !closeIfLeft(error)) setSyncFailed(true);
+                });
+        };
+
+        // 저장된 메시지를 응답으로 받아 바로 확인한다. 같은 메시지가 이벤트로도 오지만 messageId로 거른다.
+        sendToRoom.current = (clientMessageId, content) => {
+            api.call("sendChatMessage", {
+                params: { path: { roomId: room } },
+                body: { clientMessageId, content },
+                signal,
+            })
+                .then((message) => {
+                    if (!signal.aborted) receive([message]);
+                })
+                .catch((error: unknown) => {
+                    if (signal.aborted) return;
+                    outbox.fail(clientMessageId);
+                    closeIfLeft(error);
                 });
         };
 
@@ -219,11 +254,11 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
                 else loadAll.current();
                 connectedBefore = true;
             },
+            // 전송은 HTTP라 연결이 끊겨도 보내는 중인 메시지는 그대로 응답을 기다린다.
             onDisconnected: () => {
                 const until = receivedUntil;
                 setSyncedUntil((current) => current ?? until);
                 setConnection("reconnecting");
-                outbox.failAll();
             },
             onMessage: (message) => receive([message]),
             // 명단을 받지 못하면 이름 표시가 지난 상태로 남으므로 다시 맞추기 안내를 띄운다.
@@ -232,26 +267,25 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
                 void loadMembers().catch(() => {
                     if (!signal.aborted) setSyncFailed(true);
                 }),
-            onSendError: (error) => outbox.fail(error.clientMessageId),
-            onClosed: () => {
-                setConnection("closed");
-                outbox.failAll();
-                // 한 번도 연결되지 못하고 멈췄으면 불러오는 중으로 남지 않게 한다.
-                if (!connectedBefore) setStatus("failed");
-            },
+            onClosed: closeRoom,
         });
 
         return () => {
             controller.abort();
             socket.current?.close();
             socket.current = null;
+            sendToRoom.current = null;
             outbox.failAll();
         };
     }, [roomId, myUserId, outbox]);
 
     function dispatch(clientMessageId: string, content: string) {
-        if (socket.current?.send(clientMessageId, content)) outbox.wait(clientMessageId);
-        else outbox.fail(clientMessageId);
+        if (!sendToRoom.current) {
+            outbox.fail(clientMessageId);
+            return;
+        }
+        outbox.wait(clientMessageId);
+        sendToRoom.current(clientMessageId, content);
     }
 
     function send(content: string) {

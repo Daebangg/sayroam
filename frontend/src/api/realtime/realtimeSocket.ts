@@ -3,7 +3,7 @@ import { api } from "../api.ts";
 import { refreshAccessToken } from "../auth/refreshSession.ts";
 import { getAccessTokenSnapshot } from "../auth/tokenStore.ts";
 
-/** 연결 상태를 받는 쪽. 기능별 채널(채팅 등)이 연결 위에서 구독을 관리할 때 쓴다. */
+/** 연결 상태를 받는 쪽. 연결은 수신 전용이고, 기능(채팅 등)이 연결 위에서 구독을 관리할 때 쓴다. */
 export type RealtimeListener = {
     /** 연결될 때마다 불린다. 끊긴 뒤 다시 연결되면 구독이 모두 사라졌으므로 여기서 다시 구독한다. */
     onConnected: () => void;
@@ -19,7 +19,7 @@ const HEARTBEAT_MS = 10000;
 // 연결 중 만료되지 않도록 남은 시간이 이보다 짧으면 연결 전에 갱신한다.
 const TOKEN_REFRESH_MARGIN_MS = 30000;
 // 권한 거절은 토큰 문제가 아니므로 다음 연결 전에 토큰을 갱신하지 않는다.
-const ACCESS_DENIED_CODES = new Set(["ACCESS_DENIED", "ROOM_ACCESS_DENIED"]);
+const ACCESS_DENIED_CODES = new Set(["ACCESS_DENIED"]);
 
 const listeners = new Set<RealtimeListener>();
 let client: Client | null = null;
@@ -106,11 +106,4 @@ export function subscribeRealtime(
     if (!receipt) return client.subscribe(destination, onMessage);
     client.watchForReceipt(receipt.id, receipt.onReceived);
     return client.subscribe(destination, onMessage, { receipt: receipt.id });
-}
-
-/** 연결되어 있지 않으면 보내지 않고 false를 돌려준다. */
-export function publishRealtime(destination: string, body: string): boolean {
-    if (!client?.connected) return false;
-    client.publish({ destination, body });
-    return true;
 }

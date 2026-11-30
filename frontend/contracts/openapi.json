@@ -87,6 +87,14 @@
                 },
                 "description": "400: INVALID_INPUT 또는 Spring 요청 오류. 검증 실패 시 errors 포함"
             },
+            "ChatMessageBadRequest": {
+                "content": {
+                    "application/problem+json": {
+                        "schema": { "$ref": "#/components/schemas/ApiProblem" }
+                    }
+                },
+                "description": "400: CHAT_CLIENT_MESSAGE_ID_INVALID(UUID 형식 아님), CHAT_CONTENT_BLANK(내용 없음), CHAT_CONTENT_TOO_LONG(500자 초과) 또는 Spring 요청 오류"
+            },
             "ChatMessageNotFound": {
                 "content": {
                     "application/problem+json": {
@@ -1014,6 +1022,23 @@
                     }
                 },
                 "required": ["status"],
+                "type": "object"
+            },
+            "ChatMessageRequest": {
+                "properties": {
+                    "clientMessageId": {
+                        "description": "클라이언트가 만든 UUID. 재시도할 때 같은 값을 보낸다",
+                        "example": "6f1c2b6e-8a57-4b7a-9d3e-2f4a1c7e9b10",
+                        "type": "string"
+                    },
+                    "content": {
+                        "description": "메시지 본문. 공백만으로는 보낼 수 없고 500자 이하",
+                        "example": "안녕",
+                        "maxLength": 500,
+                        "type": "string"
+                    }
+                },
+                "required": ["clientMessageId", "content"],
                 "type": "object"
             },
             "ChatMessageResponse": {
@@ -4113,6 +4138,46 @@
                 },
                 "security": [{ "bearerAuth": [] }],
                 "summary": "놓친 메시지 조회",
+                "tags": ["Chat"]
+            },
+            "post": {
+                "description": "참여 중인 방에 메시지를 저장합니다. 저장되면 방에 참여 중인 회원(보낸 회원 포함)의\n실시간 채널로 MESSAGE_CREATED 이벤트가 전달됩니다.\nclientMessageId는 클라이언트가 만든 UUID로, 같은 값으로 다시 보내면 새로 저장하지 않고\n저장된 메시지를 같은 201로 돌려줍니다. 응답을 받지 못했으면 같은 clientMessageId로 재시도합니다.\n",
+                "operationId": "sendChatMessage",
+                "parameters": [
+                    {
+                        "description": "방 ID",
+                        "example": 7,
+                        "in": "path",
+                        "name": "roomId",
+                        "required": true,
+                        "schema": { "format": "int64", "type": "integer" }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": { "$ref": "#/components/schemas/ChatMessageRequest" }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": { "$ref": "#/components/schemas/ChatMessageResponse" }
+                            }
+                        },
+                        "description": "저장 성공 또는 이미 저장된 메시지"
+                    },
+                    "400": { "$ref": "#/components/responses/ChatMessageBadRequest" },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "403": { "$ref": "#/components/responses/RoomAccessDenied" },
+                    "500": { "$ref": "#/components/responses/InternalServerError" },
+                    "503": { "$ref": "#/components/responses/AuthenticationUnavailable" }
+                },
+                "security": [{ "bearerAuth": [] }],
+                "summary": "메시지 전송",
                 "tags": ["Chat"]
             }
         },

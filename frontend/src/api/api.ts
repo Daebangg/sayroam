@@ -5,6 +5,7 @@ import {
 } from "./auth/socialResponse.ts";
 import { refreshAccessToken } from "./auth/refreshSession.ts";
 import {
+    validateChatMessage,
     validateChatMessages,
     validateChatMessageSummary,
     validateRoomMembers,
@@ -61,6 +62,7 @@ export const api = createApiRouter(apiRoutes, {
         joinTrip: { parseResponse: validateJoinedTrip },
         findMembers: { parseResponse: validateRoomMembers },
         findAfter: { parseResponse: validateChatMessages },
+        sendChatMessage: { parseResponse: validateChatMessage },
         getChatMessageSummary: { parseResponse: validateChatMessageSummary },
         listSocialProviders: { parseResponse: validateProviders },
         startSocialLogin: { cookieAction: "oauth", parseResponse: validateAuthorization },
