@@ -2,6 +2,9 @@
 
 `backend/`의 모든 도메인 패키지에 적용하는 구조 규칙입니다. 새 코드는 이 규약을 따르고, 기존 코드는 리팩터링할 때 이 규약에 맞춥니다.
 
+도메인별 구현은 [라우터·정책 목록](../domain/README.md), 실행·환경 설정은 [개발 환경](../development/README.md)에서 확인합니다.
+문서 배치와 작성 형식은 [문서 목록](../README.md)을 따릅니다.
+
 ## 목적
 
 클린 아키텍처의 **의존성 방향과 간소화 DDD를 따르고, 포트는 효과가 큰 곳에만 둡니다.** 도메인 객체가 업무 규칙을 책임지고 서비스가 유스케이스의 흐름을 조정합니다. 유스케이스마다 in/out 포트를 모두 만드는 방식은 인터페이스와 매핑 코드가 늘어 구조 파악과 변경 비용이 커지므로 쓰지 않습니다.
@@ -74,7 +77,7 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
 - `domain`은 엔티티, enum, 값 객체, 리포지토리 인터페이스를 종류별로 나누지 않고 `domain` 바로 아래에 둡니다. 함께 바뀌는 엔티티와 enum을 한 패키지에 모으고, 엔티티끼리 package-private으로 협력할 수 있게 하기 위해서입니다.
 - `domain`의 하위 패키지는 다른 계층과 도메인에 공개하는 계약인 `error/`(API 응답으로 나가는 에러 코드)와 `event/`(다른 도메인이 구독하는 이벤트)만 둡니다.
 - `application`, `presentation`, `infrastructure`는 계층 안의 파일이 적으면 하위 패키지 없이 계층 바로 아래에 둘 수 있습니다. 나눌 때는 위 목록의 이름을 사용합니다.
-- `infrastructure`의 하위 패키지는 역할로 나누고, 구현 기술은 클래스 이름의 접두사로 드러냅니다. 예: `persistence/RedisRefreshTokenStore`, `persistence/JpaAccountLookup`. `redis`, `jpa`, `smtp` 같은 기술 이름으로 패키지를 만들지 않습니다.
+- `infrastructure`의 하위 패키지는 역할로 나누고, 구현 기술은 클래스 이름의 접두사로 드러냅니다. 예: `persistence/RedisRefreshTokenStore`, `persistence/AuthQueryRepositoryImpl`. `redis`, `jpa`, `smtp` 같은 기술 이름으로 패키지를 만들지 않습니다.
 - 저장 외의 역할(메일 발송, 결제 등)을 구현할 때는 역할 이름의 하위 패키지를 위 목록에 먼저 추가합니다.
 - 여러 도메인이 쓰는 값 객체는 `common/domain`, 전역 설정·예외·범용 헬퍼는 `global`에 둡니다.
 - REST 외 진입점은 `presentation` 아래 프로토콜 이름의 하위 패키지(예: `stomp/`)에 두고, 그 안은 종류별로 나누지 않습니다.
@@ -90,6 +93,57 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
 - `presentation/dto`의 클래스는 `XxxRequest`, `XxxResponse`로 이름 짓습니다.
 - 서비스는 `Request`·`Response` 타입을 받거나 반환하지 않습니다. 컨트롤러가 `Request`를 `Command`로, `Result`를 `Response`로 변환합니다.
 
+## 코드 작성 규칙
+
+### Java 타입 선언
+
+- Java 21을 사용합니다. 운영·테스트 코드 모두 `var`를 사용하지 않습니다. 지역 변수, 향상된 for문, try-with-resources도 실제 타입을 명시합니다. Lombok의 `var`·`val`로 우회하지 않습니다.
+- 반환 타입과 제네릭 인자를 확인하고 `Optional<AccountCredentialsResult>`, `List<Locale.LanguageRange>`, `ResponseEntity.BodyBuilder`처럼 선언만으로 타입을 알 수 있게 작성합니다.
+- 타입을 숨기기 위해 `Object`나 raw type으로 바꾸지 않습니다. 외부 API가 실제로 반환하는 `Object`, 와일드카드, 기존 라이브러리의 raw type 제약은 해당 계약에 맞게 유지합니다.
+- 중첩 타입은 `AccountVerificationStore.Subject`처럼 소유 타입을 드러내는 표기를 우선합니다. 필요한 import를 추가하고 타입 이름 충돌이 없으면 선언에 전체 패키지 경로를 반복하지 않습니다.
+- 타입 선언만 정리하는 작업에서는 초기화식·분기·예외·null 처리·트랜잭션·외부 계약을 함께 바꾸지 않습니다.
+
+### 엔티티 getter
+
+- 필드를 그대로 반환하는 getter는 직접 구현하지 않고 Lombok `@Getter`로 생성합니다.
+- `@Getter`는 협력에 필요한 필드에만 붙입니다. 엔티티 클래스 전체에 붙이면 이후 추가되는 필드까지 자동으로 공개되므로 사용하지 않습니다. 엔티티에는 `@Setter`, `@Data`를 사용하지 않습니다.
+- 예외로 감사 시각처럼 읽기 전용 메타데이터만 가진 클래스(`BaseTimeEntity`)는 클래스 전체에 `@Getter`를 붙일 수 있습니다.
+- 값을 계산하거나 연관 객체에서 꺼내는 메서드(`RoomMember.isOwner`, `RoomInvitation.getRoomId`)는 직접 구현합니다.
+
+### 클래스 멤버 배치
+
+- 상수 → 필드 → 생성자·정적 팩터리 → 메서드 순으로 둡니다.
+- 메서드는 접근 제한자 순서가 아니라 읽는 흐름대로 둡니다. public 메서드끼리는 기능 흐름(예: 생성 → 변경 → 조회)이나 기능별 묶음 순서로 둡니다.
+- private 메서드는 처음 호출하는 메서드 바로 아래에 둡니다(내려가기 규칙). 여러 메서드가 함께 쓰는 private 메서드는 클래스 맨 아래에 모읍니다.
+- 오버로드한 메서드는 사이에 다른 메서드를 두지 않고 붙여 둡니다.
+- 새 메서드를 추가할 때 클래스 맨 끝에 붙이지 않고 위 기준에 맞는 위치에 넣습니다.
+
+### API URL
+
+- 도메인 API(room, chat, users, trip, 이후 매칭 등)는 명사형 리소스 URL만 사용하고 경로에 동사를 넣지 않습니다. 좋은 예 `DELETE /api/rooms/{roomId}/members/me`, 피할 예 `POST /api/rooms/{roomId}/leave`.
+- 새로 생기는 것은 컬렉션에 `POST`, 상태 전환은 그 리소스에 `PATCH`와 `{status}`, 제거·탈퇴는 `DELETE`를 사용합니다. 좋은 예 `PATCH /api/applications/{id}` + `{status}`, 피할 예 `POST /api/applications/{id}/approve`.
+- 현재 사용자의 것은 `me`로 표현하고 userId를 경로나 본문으로 받지 않습니다. 좋은 예 `PATCH /api/users/me`, 피할 예 `PATCH /api/users/{userId}`.
+- Path는 대상 리소스 식별, Query는 조회 필터·정렬·페이지, Body는 생성·수정 데이터에 사용합니다. 초대 코드 같은 비밀값은 Path에 두지 않습니다. 좋은 예 `POST /api/room-members` + `{invitationCode}`, 피할 예 `POST /api/room-invitations/{code}/join`.
+- 중첩은 한 단계로 얕게 유지합니다. 컬렉션은 클라이언트가 부모 ID를 알 때만 부모 아래에 두고, 개별 항목은 평평하게 둡니다. 단, `me`처럼 부모 없이는 대상을 특정할 수 없는 항목은 부모 아래에 둡니다(`DELETE /api/rooms/{roomId}/members/me`). 부모 ID를 모르면 평평한 컬렉션과 Body를 사용합니다(`POST /api/room-members` + `{invitationCode}`). 좋은 예 `GET /api/posts/{postId}/applications`와 `GET /api/applications/{id}`, 피할 예 `GET /api/posts/{postId}/applications/{id}`.
+- 예외로 `/api/auth/**`의 인증 엔드포인트(logout, refresh, verify 등)는 기존 관용 동사를 허용합니다. 이 예외를 도메인 API로 넓히지 않습니다. 허용 예 `POST /api/auth/refresh`, 피할 예 `POST /api/trips/{tripId}/refresh`.
+
+### 변수·메서드 이름
+
+의존성 필드는 대상과 역할을 함께 드러냅니다. 지역 변수는 문맥이 명확하면 `search`, `request`처럼 간단히 쓰되,
+서로 다른 회원·모집을 다루는 경우 `userId`, `searchId`, `candidateSearchId`, `requestId`, `roomId`처럼 구분합니다.
+
+| 대상 | 사용 예 | 피할 예 |
+| --- | --- | --- |
+| 소유 도메인 Repository | `companionSearchRepository`, `companionRequestRepository` | `searches`, `requests` |
+| 조회 조합 Repository | `companionQueryRepository`, `tripQueryRepository` | `queries`, `queryRepo` |
+| 다른 도메인 Service | `userService`, `roomService`, `destinationService` | `users`, `rooms`, `service` |
+| 공통 협력 객체 | `eventPublisher` | `publisher`처럼 역할이 불명확한 축약 |
+| 권한 조건 조회 | `findAccessible(userId, searchId)` | 사용자와 대상 ID 순서 혼용 |
+| 잠금 조회 | `findByIdForUpdate`, `findAccessibleForUpdate`, `findBySearchPairForUpdate` | 이름에서 잠금을 알 수 없는 조회 |
+
+동일 역할은 Trip·Chat과 같은 용어를 사용합니다. `ForUpdate`는 실제 쓰기 잠금 조회에만 붙이고,
+사용자 조건이 있는 Repository 메서드는 사용자 ID를 먼저 받습니다.
+
 ## 계층별 규칙
 
 | 계층 | 둘 수 있는 것 | 두면 안 되는 것 | 의존 가능 대상 |
@@ -101,7 +155,11 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
 
 - 외부에서 들어오는 요청·메시지를 받는 코드는 `presentation`, 외부로 나가는 저장·발송·호출 구현은 `infrastructure`에 둡니다. 같은 기술이라도 방향에 따라 계층이 달라집니다. 예: STOMP 메시지를 받는 컨트롤러는 `presentation`, 구독자에게 메시지를 내보내는 구현은 `infrastructure`.
 - 서비스는 흐름 조정(조회, 호출 순서, 트랜잭션)만 담당합니다. application에서 쓰는 스프링 기능은 `@Service`, `@Transactional`, 이벤트 발행처럼 특정 기술 구현에 묶이지 않는 것으로 한정합니다.
-- 서비스 간 호출은 허용합니다. 순환 참조가 생기면 공통 로직을 도메인이나 별도 서비스로 분리합니다.
+- 서비스는 **자기 도메인의 Repository와 Query Repository만 직접 주입받습니다. 다른 도메인의 Repository를 직접 참조하지 않습니다.** 읽기 전용 `find`·`exists`·잠금 조회도 예외가 아닙니다.
+- 다른 도메인의 규칙 실행·상태 변경·이용 가능 판단은 해당 도메인의 Service를 호출합니다. 예: `DestinationService.isAvailable`, `UserService.lockActiveUsers`, `RoomService.join`.
+- 다른 도메인의 데이터가 포함된 목록·상세·존재 여부의 조합 조회는 호출 도메인의 Query Repository에서 필요한 값만 DTO로 반환합니다. SQL에서 다른 도메인 테이블을 조인하는 것과 그 Repository를 서비스에 주입하는 것은 구분합니다.
+- 서비스 사이에는 필요한 결과·ID·DTO만 전달합니다. 다른 도메인의 엔티티를 받아 상태를 직접 바꾸지 않습니다. 순환 참조가 생기면 소유 책임을 다시 정리하거나 공통 로직을 도메인·별도 서비스로 분리합니다.
+- 기존 코드에 직접 Repository 참조가 남아 있더라도 허용 패턴으로 간주하지 않습니다. 해당 기능을 정리할 때 위 Service 경계에 맞춥니다.
 - 하나의 서비스에서 도메인 Repository와 Query Repository를 함께 주입받습니다. 조회·변경만을 이유로 서비스를 나누지 않으며, 기본 구현은 `TripService`를 따릅니다. 배치 작업의 선점·재시도처럼 실행 흐름과 트랜잭션 경계가 다르면 별도 서비스를 유지할 수 있습니다.
 - 의존성 필드는 타입의 대상과 역할을 드러냅니다. 예: `tripRepository`, `tripQueryRepository`, `companionRequestRepository`, `roomService`, `eventPublisher`. `users`, `requests`, `service` 같은 축약명은 사용하지 않습니다.
 - presentation이 application 밖을 참조할 수 있는 예외는 다음과 같습니다.
@@ -120,7 +178,7 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
 - 소유권·상태 검증을 별도 호출해야만 안전한 변경 API를 만들지 않습니다. 공개 업무 메서드가 필요한 검증을 내부에서 반드시 수행하고, 해당 메서드만 사용하는 검증은 private으로 둡니다. 도메인 내부 협력을 위한 생성자·메서드는 package-private으로 제한할 수 있습니다.
 - 서비스와 컨트롤러는 엔티티의 값을 꺼내 비교하거나 문자열 형식을 검사해 도메인 규칙을 판단하지 않습니다. 객체에게 일을 시킵니다.
 - 서비스에 `if (x.getStatus() == ...)` 같은 분기나 `a.getB().getC()` 체인이 생기면 그 책임을 해당 객체로 옮깁니다.
-- getter는 협력에 필요한 것만 엽니다. 작성 방식은 [백엔드 지침의 엔티티 getter](../AGENTS.md#엔티티-getter)를 따릅니다.
+- getter는 협력에 필요한 것만 엽니다. 작성 방식은 [엔티티 getter 규칙](#엔티티-getter)을 따릅니다.
 
 ```java
 // 피할 예: 서비스가 Order의 상태를 꺼내 취소 가능 여부를 판단한다
@@ -159,6 +217,51 @@ public record UpdateNicknameRequest(@Size(max = Nickname.MAX_LENGTH) String nick
 }
 ```
 
+### DTO 값 검증과 변환
+
+| 위치 | 책임 | 예시 |
+| --- | --- | --- |
+| Request | HTTP 필수 값·JSON 타입·날짜/enum 바인딩·허용 필드·생략과 null 구분 | `@Valid`, `@NotNull`, `@ModelAttribute`, 엄격한 역직렬화 |
+| Command·Query | HTTP와 분리된 유스케이스 입력 구성. 조회 페이지·검색 조건 같은 입력 자체의 검증을 DTO 또는 유스케이스 입력 검증에서 처리 | `FindCompanionCandidatesQuery`, `PreviewCompanionCandidatesQuery` |
+| 엔티티·값 객체 | 길이·범위·필수 값·소유권·상태 전환 등 업무 불변식. HTTP 밖의 생성·변경 경로에서도 보장 | `TravelPeriod`, `AgeRange`, `CompanionSearch.requestTo`, `CompanionRequest.respond` |
+| Result·Response | 필요한 값의 변환과 공개 범위 적용. 저장 상태를 바꾸지 않음 | `CompanionSearchResult.from`, `CompanionSearchResponse.from` |
+
+- 컨트롤러는 Request를 서비스에 넘기지 않고 `request.toCommand()`·`request.toQuery()`로 변환합니다. 간단한 유스케이스는 기존 DTO 인자 수 기준에 따라 값을 직접 전달할 수 있습니다.
+- DTO의 검증 애너테이션만 믿고 엔티티 검증을 생략하지 않습니다. 문자열 길이는 정책이 UTF-16 길이인지 코드 포인트 수인지 구분하고, Request와 엔티티에서 서로 다른 기준으로 차단하지 않습니다.
+- 길이·점수·범위 상수는 소유 도메인 객체에서 관리하고 DTO·저장 매핑·비교 계산이 공유합니다. 조회 페이지 상한처럼 엔티티의 상태와 무관한 값은 조회 입력 쪽에서 관리합니다.
+- 생략·null·빈 값의 의미와 기본값은 변환 시 명시합니다. 여러 입력을 묶는다는 이유로 다른 상태로 자동 보정하거나 기존 오류·기본값을 바꾸지 않습니다.
+
+### 공개 업무 메서드와 캡슐화
+
+외부 호출자는 `requestTo`·`respond`처럼 업무 동작을 호출합니다. 그 동작에 필수인 검증은 내부에서 반드시 실행합니다.
+`validate()`를 먼저 호출해야만 안전한 `change()`를 만들지 않습니다.
+
+```java
+public CompanionRequest requestTo(long userId, CompanionSearch other, LocalDate today) {
+    requireOwnedBy(userId);
+    ensureRequestableWith(other, today);
+    return new CompanionRequest(this, other);
+}
+
+private void requireOwnedBy(long userId) {
+    if (this.userId != userId) {
+        throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_NOT_FOUND);
+    }
+}
+```
+
+- 해당 업무 메서드에서만 사용하는 소유권·상태 검증은 `private`으로 둡니다. 같은 도메인 내부 협력만 필요한 생성자·메서드는 package-private으로 제한합니다.
+- `CompanionRequest`의 생성과 `CompanionSearch.confirm`처럼 검증을 우회하면 안 되는 경로를 서비스에 공개하지 않습니다.
+- 외부 작업을 시작하기 전의 사전 확인처럼 협력에 필요한 도메인 검증은 공개할 수 있습니다. 공개 검증 메서드가 있다는 이유로 실제 생성·변경의 내부 검증을 제거하지 않습니다.
+- 서비스의 private 헬퍼는 조회·호출 순서·예외 변환을 묶습니다. 엔티티의 getter로 상태를 비교하는 코드를 private 헬퍼로 감추는 것만으로 도메인 캡슐화가 되지는 않습니다.
+- `findAccessibleForUpdate(...).orElseThrow(...)`처럼 조회 실패를 유스케이스 오류로 만드는 것은 서비스 책임입니다. 로딩한 엔티티의 상태·소유권 불변식은 도메인 업무 메서드가 책임집니다.
+
+### 엔티티 참조
+
+- 독립된 다른 도메인의 엔티티는 객체 대신 `Long userId`, `Long roomId` 같은 식별자로 참조합니다. DB FK 제약은 마이그레이션에 유지합니다.
+- 같은 도메인에서 생명주기를 함께 관리하는 관계는 객체 참조를 사용할 수 있습니다. 예: `TripPlace.trip`, `CompanionRequest`의 양쪽 모집, `ExpenseShare.expense`.
+- 같은 도메인 객체의 상태 변경도 공개 업무 메서드 또는 도메인 내부 협력 경로로 제한합니다. 다른 도메인의 변경은 Service 경계를 거칩니다.
+
 ### 현재 시각
 
 - 도메인 객체는 `LocalDateTime.now()`, `Year.now()`처럼 현재 시각을 직접 구하지 않고 파라미터로 받습니다. 테스트에서 시각을 고정할 수 있고, 한 유스케이스 안의 모든 판단이 같은 시각을 기준으로 하게 됩니다.
@@ -186,7 +289,7 @@ Swagger 애너테이션(`io.swagger.v3.oas.annotations.*`)은 `presentation/api`
 
 ## 로그 규약
 
-새 기능과 오류 경로의 로그는 아래 기준을 따릅니다. 환경별 설정·이벤트 필드·검증 방법은 [로그 구성과 요청 추적](logging.md)을 참고합니다.
+새 기능과 오류 경로의 로그는 아래 기준을 따릅니다. 환경별 설정·이벤트 필드·검증 방법은 [로그 구성과 요청 추적](../infrastructure/logging.md)을 참고합니다.
 
 - 일반 로그는 SLF4J `log`를 사용하고, 고정된 메시지와 `event` 이름에 검색 필드를 `addKeyValue`로 추가합니다. 색상·출력 형식은 공통 Logback 설정에서 관리합니다.
 - INFO는 주요 처리 결과, WARN은 외부 연동 실패·재시도 등 복구 가능한 실패, ERROR는 예상하지 못한 서버 장애, DEBUG는 정상 반복 조회·구독·작업 완료에 사용합니다.
@@ -270,6 +373,36 @@ public interface OrderJpaRepository extends OrderRepository, JpaRepository<Order
 - 다른 도메인의 데이터가 포함된 조합 조회도 필요한 필드만 Query Repository로 조회합니다. 다른 도메인의 규칙을 실행하거나 상태를 바꿀 때는 해당 Service를 호출합니다. 예: 후보의 공개 프로필은 Query Repository, 채팅방 생성·참여는 `RoomService`, 알림 생성은 `NotificationService`.
 - 여행지 이용 가능 여부처럼 다른 도메인이 관리하는 공통 판단은 해당 Service에 맡깁니다. Trip·Companion은 `DestinationService.isAvailable`을 사용하고, 기능별 오류 응답과 후속 처리는 각 호출자가 담당합니다. 서비스 호출은 기존 트랜잭션에 참여하며 잠금·재검증 시점을 유지합니다.
 - 조회는 업무 상태를 저장하거나 쓰기 잠금을 획득하지 않습니다. 시각에 따라 달라지는 표시 상태는 도메인에서 계산하고, 실제 상태 전환은 변경 작업 안에서 검증·저장합니다.
+
+### Query Repository를 선택하는 기준
+
+Query Repository는 화면 조회라는 이유로 만드는 별도 서비스가 아닙니다. **조합해서 읽을 데이터와 변경할 도메인 엔티티를 구분**하는 경계입니다.
+
+| 필요한 작업 | 선택 | 예시 |
+| --- | --- | --- |
+| 소유 엔티티 조회·저장·변경·잠금 | 소유 도메인 Repository | 본인 모집 조회, 요청 수락 대상 잠금 |
+| 여러 테이블의 값을 조합한 결과·집계·매칭 조건 조회 | 소유 도메인의 Query Repository | Trip의 여행·여행지·멤버십 상세, Companion 후보·공개 프로필·상호 조건 |
+| 다른 도메인이 관리하는 규칙이나 상태 변경 | 대상 도메인 Service | 여행지 활성 판단, 회원 잠금, 채팅방 생성·참여, 알림 생성 |
+| 변경 대상 엔티티의 권한 조건·연관 로딩 | 도메인 Repository에 유지 | `findAccessibleForUpdate`의 멤버십 조건, 같은 도메인 연관의 fetch join |
+
+- 단순 GET·화면 조회라는 이유로 엔티티 조회를 Query Repository로 옮기지 않습니다. 반대로 변경 유스케이스 안에서도 조합된 읽기 결과가 필요하면 Query Repository를 사용할 수 있습니다.
+- SQL에 JOIN·서브쿼리가 있다는 사실만으로 분리하지 않습니다. 엔티티를 받아 업무를 수행하는지, 읽기 전용 조합 결과가 필요한지로 판단합니다.
+- Query Repository는 업무 상태를 저장하거나 쓰기 잠금을 획득하지 않습니다. 존재 여부를 조회해도 도메인 정책을 대신 실행하지 않습니다.
+- 입력은 ID 또는 필요한 값만 담은 application Query DTO, 출력은 DTO·스칼라로 제한합니다. 엔티티와 지연 로딩 연관을 Query Repository의 입력·출력으로 전달하지 않습니다.
+- `CompanionCandidateMatchQuery.from(...)`처럼 엔티티를 조회 조건으로 변환하는 매핑은 application에서 수행할 수 있습니다. DTO에는 엔티티를 보관하지 않고 ID·불변 값 객체·기준일만 담습니다. 변환은 도메인 상태를 바꾸지 않습니다.
+
+```java
+// 자기 도메인의 업무 엔티티는 소유 Repository에서 조회한다.
+CompanionSearch search = companionSearchRepository.findAccessible(userId, searchId)
+        .orElseThrow(this::searchNotFound);
+
+// 다른 도메인의 정책은 해당 Service가 판단한다.
+boolean destinationAvailable = destinationService.isAvailable(search.getDestinationId());
+
+// 사용자 프로필을 조합하는 읽기는 자기 Query Repository에 불변 조건을 전달한다.
+boolean candidateMatches = companionQueryRepository.isMatchingCandidate(
+        CompanionCandidateMatchQuery.from(search, today, candidateSearchId));
+```
 
 ### 일부 메서드를 직접 구현할 때
 

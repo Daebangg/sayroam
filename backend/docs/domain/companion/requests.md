@@ -1,27 +1,43 @@
 # 롬 메이트 요청
 
-본인 모집의 후보 카드와 상세는 같은 요청 API를 사용한다. 요청의 기준은 두 모집글의 조합이다. 같은 회원이 올린 다른 모집에는 별도로 요청할 수 있다. 기존 후보 발견 이력과 알림은 [백그라운드 매칭](companion-background-matching.md)에서 다룬다.
+본인 모집의 후보 카드와 상세는 같은 요청 API를 사용한다. 요청의 기준은 두 모집글의 조합이다. 같은 회원이 올린 다른 모집에는 별도로 요청할 수 있다. 기존 후보 발견 이력과 알림은 [백그라운드 매칭](background-matching.md)에서 다룬다.
 
-| 동작 | API | 결과 |
-| --- | --- | --- |
-| 요청 보내기 | `POST /api/companion-searches/{searchId}/requests` + `{"candidateSearchId":205}` | 최신 요청을 200으로 반환한다. 양방향 동시 요청의 두 번째 호출에는 최초 요청 기준으로 RECEIVED가 반환된다. |
-| 내 모집의 요청 | `GET /api/companion-searches/{searchId}/requests` | 양쪽 방향의 요청을 최신순으로 반환한다. `?status=REJECTED`는 거절된 매칭 목록이다. |
-| 알림에서 상세 열기 | `GET /api/companion-requests/{requestId}` | 내 모집과 상대 모집 ID, 나를 기준으로 한 방향, 최신 상태, 상대의 일정·공개 프로필·여행 스타일 비교를 반환한다. 상대가 탈퇴하면 candidate는 null이다. |
-| 받은 요청에 응답 | `PATCH /api/companion-requests/{requestId}` + `{"status":"ACCEPTED"}` 또는 `{"status":"REJECTED"}` | 같은 응답을 반복해도 같은 결과를 반환한다. 결정을 뒤집으면 409, 발신자가 응답하면 403, 제삼자가 조회·응답하면 404다. |
+## 라우터
+
+| 메서드 | 경로 | 인증·검증 | 역할 |
+| --- | --- | --- | --- |
+| `POST` | `/api/companion-searches/{searchId}/requests` | Bearer | 요청 보내기: + `{"candidateSearchId":205}` 최신 요청을 200으로 반환한다. 양방향 동시 요청의 두 번째 호출에는 최초 요청 기준으로 RECEIVED가 반환된다. |
+| `GET` | `/api/companion-searches/{searchId}/requests` | Bearer | 내 모집의 요청: 양쪽 방향의 요청을 최신순으로 반환한다. `?status=REJECTED`는 거절된 매칭 목록이다. |
+| `GET` | `/api/companion-requests/{requestId}` | Bearer | 알림에서 상세 열기: 내 모집과 상대 모집 ID, 나를 기준으로 한 방향, 최신 상태, 상대의 일정·공개 프로필·여행 스타일 비교를 반환한다. 상대가 탈퇴하면 candidate는 null이다. |
+| `PATCH` | `/api/companion-requests/{requestId}` | Bearer | 받은 요청에 응답: + `{"status":"ACCEPTED"}` 또는 `{"status":"REJECTED"}` 같은 응답을 반복해도 같은 결과를 반환한다. 결정을 뒤집으면 409, 발신자가 응답하면 403, 제삼자가 조회·응답하면 404다. |
+
+## 정책
+
+### 요청 가능 조건
 
 후보 카드의 `canRequest`가 true이면 **롬 메이트 요청하기**를 표시한다. 대기 중이면 `requestStatus=PENDING`이며 SENT는 **응답 기다리는 중**, RECEIVED는 **받은 요청**이다. 대표 후보가 바뀌어도 요청 목록과 알림은 원래 모집 조합으로 연결된다. 거절된 조합은 후보의 회원별 순위와 페이지를 계산하기 전에 제외한다. 기간이 지난 기존 모집의 겹치는 일정은 조회할 수 있고 새 요청은 보낼 수 없다.
 
+### 만료·재시도
+
 모집 종료·수정 시 유효성을 잃은 대기 요청을 만료시킨다. 요청 상세·목록은 읽기 전용이며 현재 조건으로 `EXPIRED`를 계산해 반환하고 DB 상태를 변경하지 않는다. 상태 필터도 계산된 결과에 적용한다. 응답·재발신 시 유효성을 다시 검증해 만료 상태를 저장한다. 저장된 만료 상태는 조건을 복구해도 되돌리지 않는다. 만료 후 수락을 시도하면 EXPIRED가 반환되며, 종료·거절·만료된 요청을 다시 보내도 새 요청이 만들어지지 않는다.
+
+### 수락·채팅 생성
 
 최초 수락 시 요청은 `ACCEPTED`, 양쪽 모집은 `CONFIRMED`로 변경하고, 발신자와 수신자 두 명이 참여한 `COMPANION` 채팅방을 만들어 요청의 `roomId`에 연결한다. 두 모집에 남은 다른 대기 요청은 `EXPIRED`로 변경한다. 수락·모집 확정·방 생성·두 사람 참여·대기 요청 만료·알림은 같은 트랜잭션에서 저장하며, 같은 수락을 반복해도 방이나 알림을 다시 만들지 않는다. 회원 ID, 모집 ID, 관련 대기 요청 ID 순으로 잠가 동시 수락과 모집 변경을 직렬화한다.
 
+### 모집 종료와 동행 확정
+
 일반 종료는 `CLOSED`, 동행 확정 종료는 `CONFIRMED`로 구분한다. 확정된 모집은 후보 탐색·노출, 추가 요청 발신·수신, 조건 수정과 종료·재개가 불가능하다. `CONFIRMED`는 일반 모집 상태 변경 API에서 직접 지정할 수 없다. 요청 생성·조회·응답·목록 응답은 nullable `roomId`를 제공하므로 양쪽 회원이 다시 접속해도 같은 방을 찾을 수 있다. 수락 전 요청과 채팅 연결 전의 과거 요청은 `roomId=null`이며, 과거 수락 건에 채팅방을 소급 생성하지 않는다. 수락 파기와 이후 모집 재개·채팅 보존 정책은 후속 작업이다.
+
+### 알림·중복 방지
 
 요청 생성과 응답은 알림과 같은 트랜잭션에서 저장한다. 수신자는 COMPANION_REQUEST를, 최초 발신자는 COMPANION_ACCEPTED 또는 COMPANION_REJECTED를 받는다. targetType은 COMPANION_REQUEST이며 targetId는 요청 ID다. 사건 키는 요청 ID와 사건 종류로 고정해 같은 사건을 다시 처리해도 한 건만 전달한다.
 
+### 기존 데이터와 배포
+
 V25는 기존 수신 모집에 발신 모집을 추가하고 두 ID의 최솟값·최댓값에 유일 제약을 둔다. 발신 모집이 기록되지 않은 과거 행과 기존 방 연결은 보존하며, 해당 행은 두 모집 기반 API에서 제외한다. 새 알림 유형을 처리하고 요청 상세로 연결하는 화면은 [#186](https://github.com/Daebangg/sayroam/issues/186)에서 배포한다. 기존 프론트는 새 알림 유형을 거부하므로 호환 화면을 먼저 또는 서버와 함께 배포한다.
 
-## 서비스와 트랜잭션
+### 서비스와 트랜잭션
 
 모집·후보 탐색·요청 API의 HTTP 진입점은 `CompanionController`, Swagger 선언은 `CompanionApi`로 모은다.
 URL·operationId·응답 형식과 모집·요청별 문서 태그는 유지한다.
@@ -60,3 +76,12 @@ Query Repository에는 엔티티나 지연 로딩 연관을 전달하지 않는�
 MySQL `REPEATABLE_READ`의 일반 조회는 첫 스냅샷을 재사용하고 `READ_COMMITTED`는 조회마다 새 스냅샷을 사용한다.
 격리 수준만으로 처리 순서가 보장되지는 않으므로 회원 ID → 모집 ID → 요청 ID 순서를 함께 지킨다.
 격리 동작은 [MySQL 일관 읽기 문서](https://dev.mysql.com/doc/refman/8.4/en/innodb-consistent-read.html)를 따른다.
+
+## 검증
+
+`CompanionRequestIntegrationTest`와 Companion 도메인 테스트에서 요청 방향·수락·반복 응답·만료·채팅 연결·양쪽 나이 조건 변경을 확인합니다.
+
+## 관련 문서
+
+- [도메인 라우터·정책 목록](README.md)
+- [도메인 문서 목록](../README.md)

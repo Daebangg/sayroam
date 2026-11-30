@@ -4,7 +4,13 @@
 변경 완료 후 모든 기기의 기존 Access Token과 Refresh Token은 이후 인증·갱신에 사용할 수 없습니다.
 회원 탈퇴는 별도 목적의 증명을 사용하는 [회원 탈퇴·계정 정리](account-deletion.md)를 따릅니다.
 
-## API와 브라우저 흐름
+## 라우터
+
+| 메서드 | 경로 | 인증·검증 | 역할 |
+| --- | --- | --- | --- |
+| `PATCH` | `/api/auth/password` | Bearer·CSRF | 비밀번호 변경·기존 로그인 무효화 |
+
+### API와 브라우저 흐름
 
 1. `GET /api/auth/csrf`로 CSRF 쿠키를 준비합니다.
 2. Bearer 인증과 CSRF 쿠키·헤더를 사용해
@@ -29,7 +35,7 @@ Cookie: XSRF-TOKEN=<같은 원문>
 
 새 비밀번호는 가입과 같은 **8~24자·대문자·숫자·특수문자 각 1개 이상·공백/제어/숨김 문자 금지**입니다.
 공백 제거·대소문자 변환을 하지 않습니다. 기존 8~128자 비밀번호로 로그인한 뒤 본인 확인을 거쳐
-새 조건으로 변경할 수 있습니다. [공통 입력 정책](auth-input-policy.md)을 참고합니다.
+새 조건으로 변경할 수 있습니다. [공통 입력 정책](input-policy.md)을 참고합니다.
 도메인 값 객체 `Password`가 새 비밀번호를 검증하고, DTO의 길이 제약은 같은 상수를 사용합니다.
 `PasswordChangeService`도 첫 단계에서 정책을 검사하므로 HTTP를 거치지 않는 호출도 증명 소비 전에 거절합니다.
 현재 비밀번호 대신 이메일 일회성 증명으로 본인 확인합니다. 같은 비밀번호로 바꾸는 요청도
@@ -44,9 +50,11 @@ XSRF-TOKEN 쿠키는 유지하며 새 Access/Refresh Token은 발급하지 않�
 프론트는 성공 후 Access Token·회원 정보·남은 accountProof를 메모리에서 지우고 자동 갱신을 중단합니다.
 같은 쿠키를 공유하는 탭에도 로그인 종료를 알리고, 변경 전에 시작한 로그인·갱신 응답이 늦게 도착해도
 현재 로그인 상태를 되살리지 않아야 합니다. 로그인/갱신/비밀번호 변경을 직렬화하고 새 비밀번호로 재로그인을 안내합니다.
-이 문서는 프론트 전달 계약이며 프론트 구현을 포함하지 않습니다.
+화면은 이 응답 계약에 따라 계정 상태를 정리합니다. 입력 길이와 안내 범위는 [공통 입력 정책](input-policy.md#화면-입력-범위)을 따릅니다.
 
-## 실행 순서와 책임
+## 정책
+
+### 실행 순서와 책임
 
 1. `SecurityConfig`가 CSRF와 Bearer 인증을 검사합니다. `ActiveAccountJwtConverter`가 토큰의
    인증 버전과 DB의 현재 회원 버전을 비교하고 현재 회원 정보를 principal로 연결합니다.
@@ -55,15 +63,16 @@ XSRF-TOKEN 쿠키는 유지하며 새 Access/Refresh Token은 발급하지 않�
    비밀번호가 없는 소셜 전용 계정은 증명 소비 전에 거절합니다. 계정 연결이나 비밀번호 신규 등록을 하지 않습니다.
 4. 기존 `PasswordHasher`로 PBKDF2 해시를 만든 후 `AccountVerificationService.consumeProof`를 호출합니다.
    목적은 서버의 `PASSWORD_CHANGE` 상수이며, 회원·현재 이메일·목적·인증 버전·만료·다이제스트를 확인해 한 번만 소비합니다.
-5. `AccountWriteService`가 새 트랜잭션에서 회원 → 자격 정보 순서로 쓰기 잠금을 획득합니다.
-   현재 이메일·활성/이메일 인증 상태·예상 인증 버전·기존 자격 정보를 다시 확인합니다.
-6. 비밀번호 해시와 UTC 변경 시각을 저장하고 `users.auth_version`을 1 증가시켜 **같은 MySQL 트랜잭션으로 커밋**합니다.
+5. `AccountWriteService`가 `REQUIRES_NEW` 트랜잭션을 열고 `UserService.changePassword`를 호출합니다.
+   UserService가 회원 행을 먼저 잠그고, `User.changePassword`가 현재 이메일·활성/이메일 인증 상태·예상 인증 버전·기존 자격 정보를 다시 확인합니다.
+6. User가 내부 자격 정보의 해시·UTC 변경 시각과 `users.auth_version` 증가를 함께 수행합니다. 자격 정보 변경 메서드는 도메인 패키지 내부에만 공개하며, 회원 행 잠금으로 계정 변경을 직렬화합니다.
+   UserService가 `LoginsInvalidated`를 발행하고 **같은 MySQL 트랜잭션으로 커밋**합니다.
 7. 커밋 성공 후에만 컨트롤러가 204와 쿠키 만료를 반환합니다. 커밋 뒤 Redis 정리 호출은 없습니다.
 
-Application은 포트와 도메인 값만 사용합니다. JPA·잠금·트랜잭션은 Infrastructure,
-HTTP·쿠키·입력 검증과 오류 명세는 Presentation에 둡니다.
+Application은 인증 조회·검증 포트와 UserService를 사용하며 트랜잭션·잠금 시점을 조정합니다.
+실제 JPA 조회·잠금 쿼리는 Infrastructure, HTTP·쿠키·입력 검증과 오류 명세는 Presentation에 둡니다.
 
-## 모든 기존 로그인 차단
+### 모든 기존 로그인 차단
 
 Flyway `V2__add_user_auth_version.sql`이 `users.auth_version BIGINT NOT NULL DEFAULT 0`을 추가합니다.
 Access Token은 `auth_ver` 문자열 클레임, Redis Refresh 상태는 `authVersion` 문자열로 발급 시점 버전을 보관합니다.
@@ -87,7 +96,7 @@ Access Token은 `auth_ver` 문자열 클레임, Redis Refresh 상태는 `authVer
 새 비밀번호로 변경 이후 시작한 로그인은 새 버전으로 발급됩니다.
 일반 로그아웃은 인증 버전을 증가시키지 않아 기존의 [Access Token 잔여 수명 정책](logout.md)을 유지합니다.
 
-## 실패·중복·동시 요청·응답 유실
+### 실패·중복·동시 요청·응답 유실
 
 | 단계/상황 | 결과와 재시도 |
 | --- | --- |
@@ -105,7 +114,7 @@ DB 오류·응답 유실 후 새 비밀번호로 로그인되면 변경된 상�
 별도의 작업 결과 조회·멱등 응답 재생 API는 없습니다. 서비스에서 자동 재시도하지 않습니다.
 Redis 연결 단절/드라이버 재전송이 정확히 한 번 실행을 보장한다는 뜻도 아닙니다.
 
-## 오류 명세
+### 오류 명세
 
 공통 `application/problem+json`, `code`, `Cache-Control: no-store` 형식을 사용합니다.
 
@@ -123,12 +132,16 @@ Redis 연결 단절/드라이버 재전송이 정확히 한 번 실행을 보장
 그 이전 조회/증명 단계의 503은 쿠키를 지우지 않습니다. 401은 WWW-Authenticate: Bearer를 포함합니다.
 필터 순서상 CSRF가 먼저 실패하면 인증 실패 대신 403이 반환될 수 있습니다.
 
-## 적용·확인 범위
+## 검증
+
+### 적용·확인 범위
 
 새 앱 실행 전에 기존 절차대로 `flywayInfo` → `flywayMigrate` → `flywayValidate`를 실행합니다.
 이미 적용한 V1은 수정하지 않습니다. 버전 없는 기존 Access/Refresh Token은 재로그인이 필요하고,
 이전 형식의 본인 확인 코드/증명도 새로 발급받아야 합니다. 이전·새 앱을 함께 제공하는 혼합 배포는 지원하지 않으므로
 트래픽을 새 버전으로 일괄 전환해야 모든 인스턴스가 버전 검사를 적용합니다.
 
-테스트 전용 MySQL·Redis를 사용하는 API 통합 검증을 추가했습니다.
-실행 방법, 확인한 흐름과 남은 검증 범위는 [인증 테스트 안내](auth-testing.md)를 참고하세요.
+## 관련 문서
+
+- [도메인 라우터·정책 목록](README.md)
+- [도메인 문서 목록](../README.md)

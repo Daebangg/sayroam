@@ -8,32 +8,13 @@ Refresh Token의 교체·재사용 탐지·동시 요청 기준은 [갱신 문�
 이메일 로그인은 자격 정보를 확인한 뒤 공통 `LoginTokenService`로 신규 토큰을 발급합니다.
 소셜 로그인도 회원 확인·가입 정책을 처리한 뒤 같은 발급 서비스를 사용하도록 기반을 분리했습니다.
 
-## 실행 설정
+## 라우터
 
-로그인과 갱신에는 MySQL과 Redis가 필요합니다. 보호 API의 Access Token 검증은 MySQL을 사용하며 Redis나 SMTP를 호출하지 않습니다.
-가입과 이메일 인증에는 기존의 Redis·SMTP 조건이 별도로 적용됩니다.
+| 메서드 | 경로 | 인증·검증 | 역할 |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/login` | 인증 없음·CSRF | Access Token·Refresh 쿠키 발급 |
 
-`backend/config/application-local.properties`에 아래 키를 추가합니다. 이 개인 파일은 Git에서 제외됩니다.
-
-```properties
-app.auth.access-token.secret-base64=<openssl rand -base64 32 로 생성한 값>
-app.auth.access-token.issuer=sayroam
-app.auth.access-token.audience=sayroam-api
-app.auth.access-token.ttl-seconds=900
-```
-
-`secret-base64`는 Base64로 인코딩한 최소 32바이트의 암호학적 난수입니다. 문자열 비밀번호를 사용하지 않습니다.
-누락·잘못된 Base64·32바이트 미만이면 시작을 거부합니다. 저장소의 공용 기본 키나 자동 임시 키는 없습니다.
-키 생성 결과는 개인 파일·운영 비밀 저장소에만 보관하고 로그·문서·Git에 넣지 않습니다.
-Spring Boot 환경변수 이름은 `APP_AUTH_ACCESSTOKEN_SECRETBASE64`, `APP_AUTH_ACCESSTOKEN_ISSUER`,
-`APP_AUTH_ACCESSTOKEN_AUDIENCE`, `APP_AUTH_ACCESSTOKEN_TTLSECONDS`입니다.
-
-TTL은 60~900초이며 기본 900초입니다. 모든 앱 인스턴스에서 같은 키·issuer·audience를 사용합니다.
-현재는 단일 HS256 키만 지원합니다. 키 교체 후 기존 키로 발급한 Access Token은 인증되지 않습니다.
-유효한 Refresh 쿠키·Redis 상태가 있으면 새 키로 서명한 Access Token을 갱신받을 수 있습니다.
-이전 키를 함께 유지하는 무중단 키 회전은 이번 단계에 포함하지 않습니다.
-
-## 로그인
+### 로그인
 
 1. `GET /api/auth/csrf`를 호출해 `XSRF-TOKEN` 쿠키를 받습니다.
 2. 같은 쿠키와 원문 값을 복사한 `X-XSRF-TOKEN` 헤더로 로그인합니다. Authorization 헤더는 보내지 않습니다.
@@ -61,7 +42,7 @@ Cookie: XSRF-TOKEN=<같은 원문>
 남은 횟수는 해당 이메일 기준으로 기본 정책에서 4·3·2·1입니다. 성공하면 이메일 횟수만 초기화합니다.
 없는 계정도 실제 계정과 같은 인코더의 더미 해시를 검증합니다. 정확한 응답 시간의 동일함을 보장하지는 않습니다.
 300초 동안 동일 이메일에서 5회 또는 접속 IP에서 여러 이메일에 걸쳐 100회 실패하면 300초 차단합니다. 각 임계 실패부터
-**429 LOGIN_RATE_LIMITED**와 대기 시간을 반환합니다. [로그인 제한·공통 입력 정책](auth-input-policy.md)을 따릅니다.
+**429 LOGIN_RATE_LIMITED**와 대기 시간을 반환합니다. [로그인 제한·공통 입력 정책](input-policy.md)을 따릅니다.
 
 성공하면 **200 OK**, `Cache-Control: no-store`와 아래 필드를 반환합니다.
 
@@ -83,7 +64,7 @@ Redis에는 로그인별 회원 ID·토큰 해시·절대 만료·교체 횟수�
 Redis 저장이 실패하면 로그인 성공 응답과 Refresh 쿠키를 반환하지 않습니다.
 요청·응답·포트 결과 객체의 문자열 표현은 비밀번호·토큰을 가립니다.
 
-## 보호 API와 내 정보
+### 보호 API와 내 정보
 
 브라우저에서는 Access Token을 JavaScript 메모리에 보관하고 아래 헤더로만 전달합니다.
 쿠키·URL 쿼리·요청 본문은 Access Token 인증 수단으로 사용하지 않습니다.
@@ -109,7 +90,7 @@ Authorization: Bearer <accessToken>
 }
 ```
 
-선택 정보의 null과 `PATCH /api/users/me` 부분 수정 계약은 [프로필 문서](user-profile.md)를 따릅니다.
+선택 정보의 null과 `PATCH /api/users/me` 부분 수정 계약은 [프로필 문서](../user/README.md)를 따릅니다.
 
 요청에서 다른 회원의 ID를 받지 않습니다. Spring 표준 Bearer 필터와 Nimbus 구현으로 HS256 서명을 검증하고,
 `typ=at+jwt`, `token_use=access`, `iss`, `aud`, 필수 `exp`·`iat`·`jti`·양수 회원 ID `sub`를 확인합니다.
@@ -135,7 +116,34 @@ Redis에서 개별 차단하지는 않으므로 만료(+최대 30초 허용 오�
 [회원 탈퇴](account-deletion.md)는 같은 본인 확인 기반에서 탈퇴 상태와 프로필·로그인 수단을 정리하고,
 재가입하더라도 기존 회원의 토큰이나 공유 기록을 새 회원에게 이어 붙이지 않습니다.
 
-## CSRF 범위
+## 정책
+
+### 실행 설정
+
+로그인과 갱신에는 MySQL과 Redis가 필요합니다. 보호 API의 Access Token 검증은 MySQL을 사용하며 Redis나 SMTP를 호출하지 않습니다.
+가입과 이메일 인증에는 기존의 Redis·SMTP 조건이 별도로 적용됩니다.
+
+`backend/config/application-local.properties`에 아래 키를 추가합니다. 이 개인 파일은 Git에서 제외됩니다.
+
+```properties
+app.auth.access-token.secret-base64=<openssl rand -base64 32 로 생성한 값>
+app.auth.access-token.issuer=sayroam
+app.auth.access-token.audience=sayroam-api
+app.auth.access-token.ttl-seconds=900
+```
+
+`secret-base64`는 Base64로 인코딩한 최소 32바이트의 암호학적 난수입니다. 문자열 비밀번호를 사용하지 않습니다.
+누락·잘못된 Base64·32바이트 미만이면 시작을 거부합니다. 저장소의 공용 기본 키나 자동 임시 키는 없습니다.
+키 생성 결과는 개인 파일·운영 비밀 저장소에만 보관하고 로그·문서·Git에 넣지 않습니다.
+Spring Boot 환경변수 이름은 `APP_AUTH_ACCESSTOKEN_SECRETBASE64`, `APP_AUTH_ACCESSTOKEN_ISSUER`,
+`APP_AUTH_ACCESSTOKEN_AUDIENCE`, `APP_AUTH_ACCESSTOKEN_TTLSECONDS`입니다.
+
+TTL은 60~900초이며 기본 900초입니다. 모든 앱 인스턴스에서 같은 키·issuer·audience를 사용합니다.
+현재는 단일 HS256 키만 지원합니다. 키 교체 후 기존 키로 발급한 Access Token은 인증되지 않습니다.
+유효한 Refresh 쿠키·Redis 상태가 있으면 새 키로 서명한 Access Token을 갱신받을 수 있습니다.
+이전 키를 함께 유지하는 무중단 키 회전은 이번 단계에 포함하지 않습니다.
+
+### CSRF 범위
 
 `/api/auth`와 하위 경로의 POST·PUT·PATCH·DELETE 등 안전하지 않은 메서드는
 `XSRF-TOKEN` 쿠키와 `X-XSRF-TOKEN` 헤더가 필요합니다. 로그인·이메일 인증·가입·갱신·로그아웃 경로를 포함합니다.
@@ -151,7 +159,7 @@ Bearer 헤더를 추가해도 이 경로의 CSRF 검사는 생략하지 않습�
 Swagger Authorize에는 Access Token 원문만 입력합니다. 로그인 호출 전에는 Authorize를 해제하고
 CSRF 쿠키·헤더를 준비합니다. Swagger의 인증 입력은 CSRF 헤더를 대신하지 않습니다.
 
-## 오류
+### 오류
 
 | HTTP | code | 의미 |
 | --- | --- | --- |
@@ -169,7 +177,9 @@ CSRF 쿠키·헤더를 준비합니다. Swagger의 인증 입력은 CSRF 헤더�
 응답은 기존 `application/problem+json` 형식입니다. 비밀번호 실패와 토큰 실패는 서로 다른 코드이며
 없는 이메일과 잘못된 비밀번호 사이에서는 동일한 상태·코드·문구를 반환합니다.
 
-## 코드 의존성과 확인 범위
+## 검증
+
+### 코드 의존성과 확인 범위
 
 | 위치 | 책임 |
 | --- | --- |
@@ -177,9 +187,9 @@ CSRF 쿠키·헤더를 준비합니다. Swagger의 인증 입력은 CSRF 헤더�
 | auth/application/LoginService | 정규화 → 계정 조회 → 비밀번호 검증 → 토큰 발급 |
 | auth/application/service/RefreshTokenService·dto/TokenPairResult | 갱신 확인·회원 상태 조회·서명·원자적 교체, 전송 방식과 독립적인 결과 |
 | auth/application/service/RefreshTokenService·auth/presentation/controller/LogoutController | 현재 로그인 폐기 포트 호출과 HTTP 204·쿠키 만료 |
-| auth/application/port/out/AccountLookup·PasswordHasher·AccessTokenIssuer·RefreshTokenStore | 외부 조회·검증·발급·갱신 상태 계약 |
-| auth/infrastructure/persistence/AccountLookupJpaRepository | 이메일 존재 확인과 인증에 필요한 필드 조회, 읽기 트랜잭션 |
-| auth/infrastructure/persistence/JpaAccountLookup | 일반·소셜 인증 조회 연결과 알려진 DB 장애 변환 |
+| auth/application/port/out/AuthQueryRepository·PasswordHasher·AccessTokenIssuer·RefreshTokenStore | 외부 조회·검증·발급·갱신 상태 계약 |
+| auth/infrastructure/persistence/AuthQueryJpaRepository | 이메일 존재 확인과 인증에 필요한 필드의 읽기 전용 조합 조회 |
+| auth/infrastructure/persistence/AuthQueryRepositoryImpl | 일반·소셜 인증 조회 연결과 알려진 DB 장애 변환 |
 | auth/infrastructure/security/SpringPasswordHasher·JwtAccessTokenIssuer | 기존 인코더의 검증과 JWT 서명 |
 | auth/infrastructure/security/AccessTokenConfig·AccessTokenProperties | 외부 키 검증·JWT 검증 정책 |
 | auth/infrastructure/persistence/RedisRefreshTokenStore·redis/refresh-token-*.lua | 로그인별 상태·절대 만료·교체·재사용 탐지 |
@@ -190,8 +200,10 @@ CSRF 쿠키·헤더를 준비합니다. Swagger의 인증 입력은 CSRF 헤더�
 Application은 JPA·Spring Security·JWT 라이브러리·HTTP 타입을 직접 참조하지 않습니다.
 기존 user 엔티티와 스키마를 유지하며 auth에 별도 회원 엔티티를 만들지 않습니다.
 
-테스트 전용 MySQL·Redis를 사용하는 API 통합 검증을 추가했습니다.
-실행 방법, 확인한 흐름과 남은 검증 범위는 [인증 테스트 안내](auth-testing.md)를 참고하세요.
-
 참고: [Spring JWT Resource Server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html),
 [Spring CSRF](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html).
+
+## 관련 문서
+
+- [도메인 라우터·정책 목록](README.md)
+- [도메인 문서 목록](../README.md)

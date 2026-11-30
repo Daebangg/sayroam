@@ -1,9 +1,19 @@
-# 내 정보 조회·프로필 부분 수정 (#42)
+# 회원 (`user`)
 
-회원 생성은 [회원가입](signup.md), 개인정보 정리·익명화는 [회원 탈퇴](account-deletion.md)를 재사용합니다.
+회원 생성은 [회원가입](../auth/signup.md), 개인정보 정리·익명화는 [회원 탈퇴](../auth/account-deletion.md)를 재사용합니다.
 회원가입 시 성별·출생연도·이미지 URL은 필수가 아닙니다. 프로필 사진 업로드는 아래 전용 API를 사용합니다.
 
-## 요청·응답
+## 라우터
+
+| 메서드 | 경로 | 인증·검증 | 역할 |
+| --- | --- | --- | --- |
+| `GET` | `/api/users/me` | Bearer | 본인 프로필 조회 |
+| `PATCH` | `/api/users/me` | Bearer | 프로필 부분 수정 |
+| `GET` | `/api/users/me/login-methods` | Bearer | 본인의 로그인 수단 조회 |
+| `POST` | `/api/users/me/profile-image` | Bearer | 본인 프로필 사진 업로드 |
+| `GET` | `/images/profiles/{imageId}.jpg` | 인증 없음 | 프로필 공개 이미지 조회 |
+
+### 요청·응답
 
 `GET /api/users/me`와 `PATCH /api/users/me`는 `Authorization: Bearer <accessToken>`으로 본인만 접근합니다.
 회원 ID는 인증 결과에서 가져오며 요청 본문·쿼리의 ID로 조회 대상을 바꾸지 않습니다.
@@ -24,6 +34,17 @@
   "profileSetupSeen": false
 }
 ```
+
+### 프로필 사진 업로드 (#98)
+
+`POST /api/users/me/profile-image`는 Bearer 인증으로 본인의 사진만 저장합니다.
+본문은 `{ "dataUrl": "data:image/jpeg;base64,..." }`이며 JPEG·PNG만 허용합니다.
+
+## 정책
+
+회원 ID는 인증 주체에서 가져옵니다. 프로필 부분 수정은 생략과 null을 구분하고, 사진 업로드·공개 조회는 별도 라우터를 사용합니다. 로그인 수단 조회는 본인의 계정 정보만 반환합니다.
+
+### 프로필 부분 수정
 
 모든 응답 필드가 존재하며 `email`·`profileImageUrl`·`gender`·`birthYear`·`birthDate`는 null일 수 있습니다.
 `createdAt`은 수정할 수 없는 가입 시각이며 UTC ISO 8601 형식입니다.
@@ -64,10 +85,8 @@ Content-Type: application/json
 하나라도 잘못된 값이면 요청 전체를 롤백합니다. 변경은 회원 행 잠금 안에서 처리해 서로 다른 필드의
 동시 PATCH가 기존 값을 덮어쓰지 않도록 합니다. 프로필 변경은 인증 버전을 증가시키지 않습니다.
 
-## 프로필 사진 업로드 (#98)
+### 프로필 사진
 
-`POST /api/users/me/profile-image`는 Bearer 인증으로 본인의 사진만 저장합니다.
-본문은 `{ "dataUrl": "data:image/jpeg;base64,..." }`이며 JPEG·PNG만 허용합니다.
 디코딩한 원본 최대 2MB, 가로·세로 최대 4096px를 검사하고 가운데를 잘라
 512×512 JPEG로 다시 인코딩합니다. 원본 메타데이터는 보관하지 않습니다.
 프론트엔드는 최대 5MB JPG·PNG 파일을 선택받아 미리보기용 512px JPEG로 줄인 후 전송합니다.
@@ -79,7 +98,7 @@ Content-Type: application/json
 기본 프로필로 변경하거나 탈퇴하면 업로드 사진을 삭제하며, 이전 URL은 404가 됩니다.
 다른 회원의 업로드 URL을 PATCH로 지정할 수 없습니다. V8 마이그레이션을 적용해야 합니다.
 
-## 실패·명세
+### 실패·명세
 
 실패는 공통 `application/problem+json` 구조입니다. 400 응답의 `code`로 아래 업무 오류를 구분합니다.
 
@@ -103,6 +122,18 @@ OpenAPI는 `UserApi`·요청/응답 DTO·공통 `OpenApiConfig`에서 생성합�
 `pnpm api:pull --url http://localhost:8080/v3/api-docs`로 갱신합니다.
 `api:generate`는 저장된 계약에서 타입만 다시 생성하므로 새 API를 받아오지 않습니다.
 
-`AuthIntegrationTests`에서 가입 → 조회 → 부분 수정 → 재조회 → 탈퇴, null·생략 구분,
-입력 오류의 롤백·본인 접근·인증 폐기·동시 PATCH·OpenAPI를 검증합니다.
-실제 메일·프론트엔드 브라우저 검증 범위는 [인증 테스트 안내](auth-testing.md)를 참고합니다.
+### 계정 변경과 조회 경계
+
+- Auth는 인증 증명 소비와 DB 쓰기 트랜잭션을 조정하며, 회원 생성·소셜 연결·비밀번호 변경·탈퇴는 `UserService`를 호출합니다. User 엔티티나 Repository를 직접 조작하지 않습니다.
+- `User.changePassword`는 현재 계정의 이메일·인증 버전과 비밀번호 등록 여부를 확인하고, 자격 정보 변경과 인증 버전 증가를 함께 수행합니다. 내부 자격 정보의 변경 메서드는 외부에 공개하지 않습니다.
+- 로그인 수단 목록은 `UserQueryRepository`가 회원·자격 정보·소셜 계정을 조합해 `UserLoginMethodsResult`로 반환합니다. 업무 엔티티 조회와 잠금은 `UserRepository`에 유지합니다.
+- 비밀번호 변경·탈퇴의 `LoginsInvalidated` 이벤트는 User 도메인에서 발행하며, 기존 로그인 종료 처리는 커밋 뒤 수행합니다.
+- 이미지 디코딩·크롭·리사이징은 기존 `UserService` 구조를 유지합니다. 저장하는 이미지의 빈 값·최대 크기 검증은 `UserProfileImage`가 보장합니다.
+
+## 검증
+
+관련 인증 회귀 검사는 `backend/src/test`에서 관리합니다.
+
+## 관련 문서
+
+- [도메인 문서 목록](../README.md)

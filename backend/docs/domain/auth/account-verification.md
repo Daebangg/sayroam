@@ -5,14 +5,21 @@
 [비밀번호 변경·모든 기존 로그인 무효화](password-change.md)와
 [회원 탈퇴·계정 정리](account-deletion.md)에서 목적에 맞는 증명을 소비합니다.
 
-## API와 브라우저 전달
+## 라우터
+
+| 메서드 | 경로 | 인증·검증 | 역할 |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/account-verifications` | Bearer·CSRF | 계정 관리용 본인 확인 코드 발급 |
+| `POST` | `/api/auth/account-verifications/verify` | Bearer·CSRF | 코드 확인·목적별 일회성 증명 발급 |
+
+### API와 브라우저 전달
 
 두 POST API 모두 `Authorization: Bearer <accessToken>`과 `XSRF-TOKEN` 쿠키,
 그 원문을 복사한 `X-XSRF-TOKEN` 헤더가 필요합니다. 먼저 `GET /api/auth/csrf`로
 CSRF 쿠키를 준비합니다. Refresh 쿠키만으로는 인증되지 않습니다.
 기존 `SecurityConfig`의 보호 경로와 `/api/auth/**` CSRF 범위가 그대로 적용됩니다.
 
-### 코드 발급·재발송
+#### 코드 발급·재발송
 
 `POST /api/auth/account-verifications`
 
@@ -37,7 +44,7 @@ SMTP 서버에 발송 요청을 마치고 코드가 활성화되면 `202`, `Cach
 }
 ```
 
-### 코드 확인·증명 발급
+#### 코드 확인·증명 발급
 
 `POST /api/auth/account-verifications/verify`
 
@@ -62,12 +69,14 @@ SMTP 서버에 발송 요청을 마치고 코드가 활성화되면 `202`, `Cach
 URL·로그·장기 브라우저 저장소에 넣지 않습니다. 이 문서는 전달 계약이며 프론트 구현은 포함하지 않습니다.
 코드 확인 응답을 잃으면 원문 증명을 다시 조회할 수 없으므로 새 코드를 요청합니다.
 
-## 실행 흐름과 책임
+## 정책
+
+### 실행 흐름과 책임
 
 1. Security 필터가 Access Token과 현재 회원을 확인하고 CSRF를 검사합니다.
 2. `AccountVerificationController`가 인증된 회원 ID와 검증된 요청을 서비스에 전달합니다.
    IP는 `getRemoteAddr()`를 사용하며 신뢰 프록시 설정 없이 `X-Forwarded-For`를 사용하지 않습니다.
-3. `AccountVerificationService`가 `AccountLookup.findActiveVerifiedAccount`로 현재 이메일과 인증 버전을 조회합니다.
+3. `AccountVerificationService`가 `AuthQueryRepository.findActiveVerifiedAccount`로 현재 이메일과 인증 버전을 조회합니다.
    발급·코드 확인·후속 증명 소비마다 다시 조회합니다.
 4. 발급은 `AccountVerificationStore.reserve` → 목적별 SMTP 발송 → `activate` 순서입니다.
    SMTP 성공 전에는 코드가 `pending`이므로 확인할 수 없습니다.
@@ -78,7 +87,7 @@ URL·로그·장기 브라우저 저장소에 넣지 않습니다. 이 문서는
 Application은 조회·저장·메일 포트에만 의존합니다. JPA/Redis/SMTP는 Infrastructure,
 HTTP·인증 principal·DTO·상태 코드는 Presentation에서 처리합니다. DB 스키마 변경은 없습니다.
 
-## 저장·바인딩·제한
+### 저장·바인딩·제한
 
 가입용 `sayroam:auth:{email-verification}:`와 별개로
 `sayroam:auth:{account-verification}:` namespace를 사용합니다.
@@ -105,7 +114,7 @@ HTTP·인증 principal·DTO·상태 코드는 Presentation에서 처리합니다
 SMTP는 기존 `app.mail.enabled` 설정을 공유합니다. 비활성화면 Redis 예약 전에 실패하고,
 기존 코드 확인·증명 소비에는 SMTP가 필요하지 않습니다.
 
-## 오류·동시 요청·재시도
+### 오류·동시 요청·재시도
 
 응답은 공통 `application/problem+json`, `code`, `Cache-Control: no-store` 형식입니다.
 
@@ -140,7 +149,11 @@ SMTP는 기존 `app.mail.enabled` 설정을 공유합니다. 비활성화면 Red
   DB 트랜잭션에서도 현재 회원·이메일·상태·인증 버전을 확인해야 합니다.
   비밀번호 변경은 해시 변경과 버전 증가, 탈퇴는 프로필 정리·로그인 수단 삭제·탈퇴 상태를 각각 한 DB 트랜잭션으로 처리합니다.
 
-## 확인 범위
+## 검증
 
-테스트 전용 MySQL·Redis를 사용하는 API 통합 검증을 추가했습니다.
-실행 방법, 확인한 흐름과 남은 검증 범위는 [인증 테스트 안내](auth-testing.md)를 참고하세요.
+### 확인 범위
+
+## 관련 문서
+
+- [도메인 라우터·정책 목록](README.md)
+- [도메인 문서 목록](../README.md)

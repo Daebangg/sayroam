@@ -4,7 +4,42 @@
 [로그인](login.md)의 Access Token 발급·회원 인증에 Refresh 쿠키와 갱신을 연결합니다.
 현재 로그인 종료는 [로그아웃 문서](logout.md)를 참고합니다. 코드 구현과 실제 시나리오 검증 완료를 구분합니다.
 
-## 실행 설정과 토큰 전달
+## 라우터
+
+| 메서드 | 경로 | 인증·검증 | 역할 |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/refresh` | Refresh 쿠키·CSRF | 토큰 갱신·Refresh 교체 |
+
+### POST /api/auth/refresh
+
+1. 같은 브라우저의 `GET /api/auth/csrf`로 CSRF 쿠키를 준비합니다. 유효한 쿠키가 이미 있으면 재사용합니다.
+2. `sayroam_refresh`, `XSRF-TOKEN` 쿠키와 `X-XSRF-TOKEN` 헤더로 호출합니다.
+3. 새 Access Token은 메모리에서 교체하고 Refresh 쿠키 교체는 브라우저에 맡깁니다.
+
+```http
+POST /api/auth/refresh
+X-XSRF-TOKEN: <동일한 브라우저의 XSRF-TOKEN 쿠키 원문>
+Cookie: XSRF-TOKEN=<같은 원문>; sayroam_refresh=<로그인 응답으로 받은 쿠키>
+```
+
+본문과 Access Token은 필요하지 않습니다. 갱신·로그아웃 경로는 Authorization 헤더를 인증에 사용하지 않으므로
+만료·변조된 Access Token이 함께 전달되어도 쿠키·CSRF 검증 결과로 처리합니다.
+Refresh 원문을 헤더·JSON·쿼리로 대신 전달할 수 없습니다. 같은 이름의 Refresh 쿠키가 여러 개면 거절합니다.
+POST·쿠키 경로의 CSRF 검사는 Bearer 헤더가 있더라도 생략하지 않습니다.
+
+성공은 **200 OK**, `Cache-Control: no-store`, 새 Access Token 본문과 교체된 `Set-Cookie`입니다.
+응답 본문 스키마는 로그인과 같은 `LoginResponse`입니다.
+Refresh 쿠키의 Max-Age는 Redis에 남은 절대 유효기간의 초 단위 내림값이며, 갱신으로 만료를 연장하지 않습니다.
+남은 시간이 1초 미만이거나 교체 한도에 도달하면 갱신하지 않고 재로그인이 필요합니다.
+로그인·갱신·로그아웃은 현재 CSRF 쿠키를 유지하며, 삭제·만료됐다면 `/api/auth/csrf`로 다시 준비합니다.
+
+Swagger에서는 같은 호스트에서 로그인해 브라우저가 Refresh 쿠키를 저장한 다음 CSRF 헤더를 입력합니다.
+`refreshCookie` 보안 명세는 자동 전송 쿠키를 설명하는 용도이며 Authorize에 원문을 수동 입력하는 방식이 아닙니다.
+Swagger의 인증 입력은 CSRF 헤더를 대신하지 않습니다.
+
+## 정책
+
+### 실행 설정과 토큰 전달
 
 로그인·갱신은 MySQL과 Redis를 모두 사용합니다. Access Token으로 보호 API에 접근할 때는 Redis를 사용하지 않습니다.
 새 비밀값·DB 테이블은 추가하지 않고 기존 서명 키와 Redis 연결 설정을 사용합니다.
@@ -39,34 +74,7 @@ Access Token은 JavaScript 메모리에 보관하고 보호 API에 Authorization
 동일 출처 브라우저 사용이 기준이며 교차 출처 CORS·교차 사이트 쿠키 정책은 이번 단계에서 추가하지 않습니다.
 `localhost`, `127.0.0.1`, `[::1]`은 쿠키 호스트가 다르므로 로그인·CSRF·갱신에 같은 주소를 사용합니다.
 
-## POST /api/auth/refresh
-
-1. 같은 브라우저의 `GET /api/auth/csrf`로 CSRF 쿠키를 준비합니다. 유효한 쿠키가 이미 있으면 재사용합니다.
-2. `sayroam_refresh`, `XSRF-TOKEN` 쿠키와 `X-XSRF-TOKEN` 헤더로 호출합니다.
-3. 새 Access Token은 메모리에서 교체하고 Refresh 쿠키 교체는 브라우저에 맡깁니다.
-
-```http
-POST /api/auth/refresh
-X-XSRF-TOKEN: <동일한 브라우저의 XSRF-TOKEN 쿠키 원문>
-Cookie: XSRF-TOKEN=<같은 원문>; sayroam_refresh=<로그인 응답으로 받은 쿠키>
-```
-
-본문과 Access Token은 필요하지 않습니다. 갱신·로그아웃 경로는 Authorization 헤더를 인증에 사용하지 않으므로
-만료·변조된 Access Token이 함께 전달되어도 쿠키·CSRF 검증 결과로 처리합니다.
-Refresh 원문을 헤더·JSON·쿼리로 대신 전달할 수 없습니다. 같은 이름의 Refresh 쿠키가 여러 개면 거절합니다.
-POST·쿠키 경로의 CSRF 검사는 Bearer 헤더가 있더라도 생략하지 않습니다.
-
-성공은 **200 OK**, `Cache-Control: no-store`, 새 Access Token 본문과 교체된 `Set-Cookie`입니다.
-응답 본문 스키마는 로그인과 같은 `LoginResponse`입니다.
-Refresh 쿠키의 Max-Age는 Redis에 남은 절대 유효기간의 초 단위 내림값이며, 갱신으로 만료를 연장하지 않습니다.
-남은 시간이 1초 미만이거나 교체 한도에 도달하면 갱신하지 않고 재로그인이 필요합니다.
-로그인·갱신·로그아웃은 현재 CSRF 쿠키를 유지하며, 삭제·만료됐다면 `/api/auth/csrf`로 다시 준비합니다.
-
-Swagger에서는 같은 호스트에서 로그인해 브라우저가 Refresh 쿠키를 저장한 다음 CSRF 헤더를 입력합니다.
-`refreshCookie` 보안 명세는 자동 전송 쿠키를 설명하는 용도이며 Authorize에 원문을 수동 입력하는 방식이 아닙니다.
-Swagger의 인증 입력은 CSRF 헤더를 대신하지 않습니다.
-
-## 저장·교체와 재사용 탐지
+### 저장·교체와 재사용 탐지
 
 로그인마다 독립적인 UUID를 만듭니다. Redis 키는 `sayroam:auth:refresh:{UUID}`이며 다음을 저장합니다.
 
@@ -109,7 +117,7 @@ UUID만 알거나 임의 난수를 보낸 요청은 유효한 다른 로그인�
 사용할 수 있습니다. 회원 삭제·탈퇴는 기존 DB 상태 조회에 의해 다음 인증부터 차단됩니다.
 DB 상태 조회 직후 탈퇴가 커밋되는 진행 중 요청을 소급 취소하지는 않으며, 뒤의 인증·갱신에서 거절합니다.
 
-## 실패와 재시도
+### 실패와 재시도
 
 | 상황 | HTTP·code | 상태·다음 행동 |
 | --- | --- | --- |
@@ -130,7 +138,9 @@ Redis 교체 실행·응답 유실, HTTP 성공 응답 유실에서는 이전 �
 소비된 이전 값을 복구하거나 원문을 Redis에서 꺼내지 않으며 자동 보상·재시도를 하지 않습니다.
 세 저장소 작업과 HTTP 응답은 하나의 분산 트랜잭션이 아닙니다.
 
-## 코드 의존성과 확인 범위
+## 검증
+
+### 코드 의존성과 확인 범위
 
 | 위치 | 책임 |
 | --- | --- |
@@ -146,9 +156,11 @@ Redis 교체 실행·응답 유실, HTTP 성공 응답 유실에서는 이전 �
 Application은 Redis·JPA·JWT·Spring Security·Servlet·HTTP 타입이나 Infrastructure/Presentation을 참조하지 않습니다.
 쿠키 설정도 Presentation에 두며 Application이나 Redis 어댑터에 전달하지 않습니다.
 
-테스트 전용 MySQL·Redis를 사용하는 API 통합 검증을 추가했습니다.
-실행 방법, 확인한 흐름과 남은 검증 범위는 [인증 테스트 안내](auth-testing.md)를 참고하세요.
-
 참고: [Refresh Token 회전·재사용 탐지](https://datatracker.ietf.org/doc/html/rfc9700#section-4.14.2),
 [Redis Lua 원자적 실행](https://redis.io/docs/latest/develop/programmability/eval-intro/),
 [Spring ResponseCookie](https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/http/ResponseCookie.ResponseCookieBuilder.html).
+
+## 관련 문서
+
+- [도메인 라우터·정책 목록](README.md)
+- [도메인 문서 목록](../README.md)

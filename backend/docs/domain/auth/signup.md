@@ -1,9 +1,15 @@
 # 이메일 인증 후 회원가입 (#28)
 
 현재 흐름은 CSRF 쿠키 준비 → 이메일 코드 발급 → 코드 검증 → 가입용 증명 발급 → 회원가입입니다.
-가입 성공은 계정 생성만 의미하며 로그인·JWT·Refresh 처리는 #30 범위입니다.
+이 API의 가입 성공은 계정 생성을 의미합니다. 이메일 로그인·JWT·Refresh 발급은 별도 [로그인 API](login.md)에서 처리합니다.
 
-## 실행 조건과 요청
+## 라우터
+
+| 메서드 | 경로 | 인증·검증 | 역할 |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/signup` | 인증 없음·CSRF | 이메일 증명을 소비하고 회원 생성 |
+
+### 실행 조건과 요청
 
 회원가입에는 MySQL과 Redis가 모두 필요합니다. 이미 받은 유효한 증명이 있다면 SMTP가 꺼져 있어도
 가입할 수 있습니다. 새 증명을 얻으려면 실제 SMTP를 통한 [이메일 인증](email-verification.md)이 필요합니다.
@@ -51,7 +57,9 @@ Cookie: XSRF-TOKEN=<동일한 값>
 
 로그인 토큰·비밀번호·증명은 반환하지 않으며 Location 헤더도 생성하지 않습니다. 로그인 후 `GET /api/users/me`로 본인 정보를 조회할 수 있습니다.
 
-## 증명 소비와 DB 저장
+## 정책
+
+### 증명 소비와 DB 저장
 
 1. Presentation에서 입력을 검증합니다. 형식 오류·CSRF 실패는 증명을 소비하지 않습니다.
 2. Application이 도메인 값 객체 `Password`를 만들어 비밀번호를 먼저 검사한 뒤 이메일을 정규화하고 증명 원문의 SHA-256 다이제스트를 만듭니다.
@@ -67,7 +75,7 @@ Cookie: XSRF-TOKEN=<동일한 값>
 `emailVerifiedAt`에는 가입 시각이 아니라 코드 검증 Lua가 기록한 Redis 서버의 인증 시각을 UTC로 변환해 저장합니다.
 회원·비밀번호 저장 뒤에는 Redis를 다시 호출하지 않아 후속 Redis 정리 실패가 DB 가입 성공을 실패로 바꾸지 않습니다.
 
-## 실패 시 복구·재시도 정책
+### 실패 시 복구·재시도 정책
 
 Redis 소비와 MySQL 저장은 하나의 분산 트랜잭션이 아닙니다. 이번 정책은 **증명을 먼저 소비하고 자동 복구하지 않는 것**입니다.
 예약 해제·임대 만료·보상 재시도로 증명을 되살리는 처리는 도입하지 않습니다.
@@ -89,7 +97,7 @@ Redis 소비와 MySQL 저장은 하나의 분산 트랜잭션이 아닙니다. �
 동시에 새 코드가 발급되면 Redis가 먼저 처리한 순서에 따릅니다. 재발급이 먼저면 이전 증명은 무효화되고,
 증명 소비가 먼저면 이미 승인된 가입은 계속 진행하며 DB UNIQUE 제약으로 최종 중복 저장을 방지합니다.
 
-## 오류 응답
+### 오류 응답
 
 업무·인프라 실패는 공통 `BusinessException`을 상속한 `AuthException`으로 전달합니다.
 `AuthErrorCode`가 공통 `ErrorCode` 계약으로 실패 종류·코드·공개 문구를 정의하고, `ApiProblems`가 실패 종류를 HTTP 상태로 변환합니다.
@@ -112,7 +120,7 @@ CSRF 실패는 SecurityProblemHandler가 처리합니다. 내부 SQL·접속 정
 다른 이메일의 증명을 제출했을 때 그 이메일의 증명 키 자체가 없다면 410입니다.
 DB 실패 응답에 Retry-After를 제공하지 않습니다. 일정 시간 기다린다고 소비된 증명이 복구되지는 않습니다.
 
-## 코드 구조
+### 코드 구조
 
 | 위치 | 책임 |
 | --- | --- |
@@ -120,10 +128,11 @@ DB 실패 응답에 Retry-After를 제공하지 않습니다. 일정 시간 기�
 | auth/domain/Password | 가입·비밀번호 변경·재설정의 새 비밀번호 검증. 입력 원문을 해싱에 사용 |
 | auth/application/port/out/EmailVerificationStore | 이메일 인증 상태와 가입 증명 소비 계약 |
 | auth/application/port/out/PasswordHasher | 외부 인코더와 독립적인 비밀번호 해시 계약 |
+| user/application/service/UserService | 회원과 자격 정보의 생성·저장, 도메인 충돌 변환 |
 | user/domain/UserRepository | 회원과 비밀번호 자격 정보를 저장하는 순수 리포지토리 |
 | auth/infrastructure/persistence/RedisEmailVerificationStore | Lua 기반 원자적 증명 소비 |
 | auth/infrastructure/security/SpringPasswordHasher | Spring PasswordEncoder 호출 |
-| auth/application/service/AccountWriteService | 회원·비밀번호 자격 정보 저장을 같은 트랜잭션에서 실행하고 충돌과 알려진 장애를 변환 |
+| auth/application/service/AccountWriteService | UserService 호출의 트랜잭션을 조정하고 계정 충돌과 알려진 장애를 인증 오류로 변환 |
 | global/config/PasswordConfig | 공통 비밀번호 인코더 설정. 후속 로그인에서 재사용 |
 | user/domain/User, UserCredential | 영속 회원과 비밀번호 해시. 일반 회원 생성 시 인증 시각 기록 |
 | auth/presentation/controller/SignupController | 요청 검증과 201 응답 |
@@ -141,7 +150,11 @@ Application은 JPA·Redis·SMTP·Spring Security 인코더를 직접 참조하�
 [OWASP PBKDF2 반복 횟수](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2).
 추가 암호화 라이브러리나 운영 비밀값을 도입하지 않고 기존 Spring Security와 JDK로 구성합니다.
 
-## 확인 범위
+## 검증
 
-테스트 전용 MySQL·Redis를 사용하는 API 통합 검증을 추가했습니다.
-실행 방법, 확인한 흐름과 남은 검증 범위는 [인증 테스트 안내](auth-testing.md)를 참고하세요.
+### 확인 범위
+
+## 관련 문서
+
+- [도메인 라우터·정책 목록](README.md)
+- [도메인 문서 목록](../README.md)

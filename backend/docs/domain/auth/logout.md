@@ -4,7 +4,13 @@
 [로그인](login.md)·[갱신](refresh-token.md)에 현재 로그인 종료를 연결합니다.
 기존 RefreshTokenStore의 소유 확인·원자적 폐기를 재사용하며 새 비밀값·테이블·설정은 추가하지 않습니다.
 
-## POST /api/auth/logout
+## 라우터
+
+| 메서드 | 경로 | 인증·검증 | 역할 |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/logout` | CSRF·Refresh 쿠키 선택 | 현재 로그인 폐기·쿠키 만료 |
+
+### POST /api/auth/logout
 
 ```http
 POST /api/auth/logout
@@ -32,7 +38,9 @@ Secure는 운영 기본값이며 HTTP local 프로필에서는 false입니다. D
 Swagger에서는 같은 호스트의 쿠키를 자동 전송하고 X-XSRF-TOKEN 헤더를 입력합니다.
 Refresh 쿠키는 선택 입력으로 명세에 표시되며, 브라우저의 HttpOnly 쿠키를 수동 입력할 필요는 없습니다.
 
-## 저장소 폐기와 멱등 처리
+## 정책
+
+### 저장소 폐기와 멱등 처리
 
 1. Presentation이 Refresh 쿠키를 하나만 추출합니다. 같은 이름이 여러 개면 임의 선택 없이 401로 거절합니다.
 2. Application이 형식을 확인하고 로그인 UUID와 토큰 다이제스트를 구합니다.
@@ -52,7 +60,7 @@ Refresh 쿠키는 선택 입력으로 명세에 표시되며, 브라우저의 Ht
 실행 중 MySQL·SMTP·JWT 서명은 사용하지 않으므로 탈퇴·삭제 회원도 남은 Refresh를 종료할 수 있습니다.
 앱 자체의 시작에는 기존 MySQL 연결·스키마 조건이 적용됩니다.
 
-## 동시 갱신·응답 유실·장애
+### 동시 갱신·응답 유실·장애
 
 갱신과 로그아웃은 같은 UUID의 Redis hash를 같은 Lua로 처리합니다.
 
@@ -71,14 +79,14 @@ Redis 연결·실행·응답 오류는 **503 AUTHENTICATION_UNAVAILABLE**입니�
 이전 값 재사용이 감지될 수 있는 Refresh 교체의 자동 재시도와 다릅니다.
 HTTP 성공 응답이 유실돼도 같은 요청을 다시 보내면 이미 폐기된 상태에서 204와 쿠키 만료를 반환합니다.
 
-## 이미 발급한 Access Token
+### 이미 발급한 Access Token
 
 로그아웃은 Refresh 갱신 권한을 폐기하며 이미 서명한 Access Token의 개별 차단 목록은 사용하지 않습니다.
 복사본이 있다면 해당 토큰의 만료 시각까지 접근할 수 있습니다. 기본 수명은 900초이며 시간 검증 오차는 최대 30초입니다.
 클라이언트 메모리에서 Access Token을 지우는 것은 필수지만 서버 측 복사본 무효화를 의미하지 않습니다.
 탈퇴·삭제 회원은 기존 DB 상태 확인에 의해 다음 인증부터 거절됩니다. 이미 인증을 마친 진행 중 요청은 소급 취소하지 않습니다.
 
-## 오류
+### 오류
 
 | 상황 | HTTP·code | 처리 |
 | --- | --- | --- |
@@ -91,19 +99,20 @@ HTTP 성공 응답이 유실돼도 같은 요청을 다시 보내면 이미 폐�
 오류는 기존 application/problem+json과 Cache-Control: no-store를 사용합니다.
 다른 경로·호스트의 중복 쿠키는 해당 브라우저에서 정리해야 하며 서버는 자신이 발급한 경로의 쿠키만 만료시킵니다.
 
-## 계정 관리와의 범위 구분
+### 계정 관리와의 범위 구분
 
 #30은 로그인·갱신·로그아웃과 **이미 탈퇴한 회원의 접근 차단**에 더해,
 계정 관리용 이메일 본인 확인·비밀번호 변경·회원 탈퇴(계정 삭제)를 포함합니다.
 이메일 본인 확인과 [비밀번호 변경·모든 기존 로그인 무효화](password-change.md),
 [회원 탈퇴·계정 정리](account-deletion.md)는 각각 별도 API로 구현합니다. 현재 로그아웃 API가 이 작업을 대신 수행하지 않습니다.
-User.deletedAt과 UserCredential.passwordChangedAt 필드가 있다는 사실만으로 해당 기능이 구현된 것은 아닙니다.
+비밀번호 변경·회원 탈퇴는 UserService가 User의 업무 메서드를 호출해 수행하며, 로그아웃의 Refresh 폐기 흐름과 구분합니다.
 비밀번호 변경은 DB 인증 버전 증가로 기존 Access/Refresh를 거절하며, 일반 로그아웃은 버전을 증가시키지 않습니다.
 회원 탈퇴는 프로필·로그인 수단을 정리하고 공유 기록의 회원 ID를 보존하며 재가입 시 새 회원 ID를 사용합니다.
-#31의 탈퇴 계정 재가입·재연결 기준 역시 탈퇴 실행 API 자체를 포함하지 않습니다.
-범위 추가와 실제 구현·검증 완료를 구분하며 전체 검증은 상위 #24에서 추적합니다.
+탈퇴 계정의 재가입·재연결 기준은 [회원 탈퇴](account-deletion.md)의 정책을 따릅니다.
 
-## 코드 구조와 확인 범위
+## 검증
+
+### 코드 구조와 확인 범위
 
 | 위치 | 책임 |
 | --- | --- |
@@ -114,6 +123,7 @@ User.deletedAt과 UserCredential.passwordChangedAt 필드가 있다는 사실만
 | auth/infrastructure/persistence/RedisRefreshTokenStore·redis/refresh-token-use.lua | 기존 원자적 폐기와 일시적 저장소 장애 변환 |
 | global/security/SecurityConfig | Access Token 없이 로그아웃 허용, Bearer 제외, auth CSRF 검사 유지 |
 
-Application은 Redis·JPA·JWT·Servlet·HTTP 또는 Infrastructure/Presentation에 직접 의존하지 않습니다.
-테스트 전용 MySQL·Redis를 사용하는 API 통합 검증을 추가했습니다.
-실행 방법, 확인한 흐름과 남은 검증 범위는 [인증 테스트 안내](auth-testing.md)를 참고하세요.
+## 관련 문서
+
+- [도메인 라우터·정책 목록](README.md)
+- [도메인 문서 목록](../README.md)

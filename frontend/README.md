@@ -56,7 +56,7 @@ pnpm install --frozen-lockfile
 실패하므로 기존 프로세스를 확인하거나 `pnpm dev --port 5174`처럼 포트를 지정합니다.
 `pnpm preview`는 먼저 `pnpm build`를 실행해야 하며 운영 서버로 사용하지 않습니다.
 `frontend/` 안에서는 `pnpm dev`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm preview`를
-직접 실행할 수 있습니다. 루트에서는 [통합 make 명령](../README.md#루트-개발-명령)으로 같은 작업을
+직접 실행할 수 있습니다. 루트에서는 [통합 make 명령](../README.md#주요-명령)으로 같은 작업을
 호출할 수 있습니다. Node 의존성과 도구 설정은 계속 `frontend/`에서만 관리합니다.
 
 ### 자동 CI
@@ -83,7 +83,7 @@ pnpm build
 프론트 설치·타입 검사·빌드 후 Spring Boot JAR에 화면을 포함합니다. 결과는
 `backend/build/generated/frontend/`에 생성하며 `frontend/dist/`를 사용하지 않습니다.
 백엔드 실행 후 같은 주소의 `/`에서 화면을 열 수 있습니다.
-설정·실행·화면 경로 정책은 [통합 빌드 안내](../backend/README.md#프론트엔드를-포함한-배포용-빌드)를 따릅니다.
+설정·실행·화면 경로 정책은 [통합 빌드 안내](../backend/docs/development/README.md#프론트엔드를-포함한-배포용-빌드)를 따릅니다.
 로컬에서 함께 실행할 때는 `./backend/gradlew -p backend bootRun -PincludeFrontend --args='--spring.profiles.active=local'`을
 저장소 루트에서 사용합니다. IntelliJ Run은 `frontendBuild` 또는 통합 빌드로 결과를 준비한 뒤
 `local` 프로필·`backend/` 작업 디렉터리로 실행하면 같은 화면을 제공합니다.
@@ -223,7 +223,7 @@ API·파일·Swagger·서버 및 인증 예약 경로는 앱의 404 화면으로
 
 신규 비밀번호는 서버·OpenAPI와 같은 8~24자·대문자·숫자·특수문자 각 1개 이상·공백/제어/숨김 문자 금지입니다.
 기존 계정 로그인은 8~128자를 유지하고 비밀번호 원문을 바꾸지 않습니다. 이메일·닉네임도
-[공통 입력 정책](../backend/docs/auth-input-policy.md)을 따릅니다. 가입 코드 발송 전 중복 이메일은 서버에서 409로 거절합니다.
+[공통 입력 정책](../backend/docs/domain/auth/input-policy.md)을 따릅니다. 가입 코드 발송 전 중복 이메일은 서버에서 409로 거절합니다.
 이메일은 5분간 5회, IP는 여러 이메일에 걸쳐 5분간 100회 실패 시 300초 차단합니다.
 남은 횟수는 이메일 기준이며 성공 시 초기화합니다. IP 이력은 유지하며, 차단 시 서버의 대기 시간을 표시하고 재요청을 막습니다.
 만료 후 수동으로 재시도하며 자동 로그인 요청은 보내지 않습니다. 로그인 상태 유지 체크는 `rememberMe`로 전달합니다.
@@ -315,9 +315,6 @@ Google Cloud 콘솔에서 다음을 준비합니다.
 지도 언어는 Maps JavaScript API를 처음 불러올 때 정해지므로 페이지를 새로고침해야 바뀝니다.
 
 ## 공통 요청과 CSRF
-
-실제 메일 수신부터 가입·로그인·계정 변경·탈퇴까지의 확인 범위와 남은 소셜 조합은
-[인증 전체 흐름 검증](../backend/docs/auth-user-flows.md)을 참고합니다.
 
 일반 API는 `src/api/api.ts`의 `api.call(operationId, options)`로 호출합니다.
 `schema.ts`의 생성 타입·경로표가 URL·HTTP 메서드·Bearer·CSRF 요구를 제공하므로 호출마다

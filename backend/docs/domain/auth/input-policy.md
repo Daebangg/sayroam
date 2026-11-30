@@ -1,6 +1,20 @@
 # 로그인 제한과 인증 입력 정책 (#85)
 
-## 실패 횟수와 차단
+인증 요청의 공통 입력 기준과 로그인 제한을 정의합니다.
+
+## 라우터
+
+| 메서드 | 경로 | 인증·검증 | 역할 |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/login` | 인증 없음·CSRF | 로그인 실패 제한·기존 비밀번호 검증 |
+| `POST` | `/api/auth/signup` | 인증 없음·CSRF | 가입 입력 검증 |
+| `PATCH` | `/api/auth/password` | Bearer·CSRF | 새 비밀번호 검증 |
+| `POST` | `/api/auth/password-reset` | 인증 없음·CSRF | 새 비밀번호 검증 |
+| `PATCH` | `/api/users/me` | Bearer | 닉네임 등 공통 회원 입력 검증 |
+
+## 정책
+
+### 실패 횟수와 차단
 
 비밀번호 로그인은 정규화한 이메일과 서버가 확인한 원격 IP를 **각각** 집계합니다.
 이메일은 첫 실패부터 300초 동안 5회 실패하면, 다섯 번째 실패 시점부터 300초 차단합니다.
@@ -35,7 +49,7 @@ Redis 장애는 503 `LOGIN_ATTEMPTS_UNAVAILABLE`로 종료하고 토큰·쿠키�
 | `app.auth.login-attempts.window-seconds` | 300 | 첫 실패부터의 관찰 구간 |
 | `app.auth.login-attempts.block-seconds` | 300 | 임계 실패부터의 차단 시간 |
 
-## HTTP와 화면
+### HTTP와 화면
 
 429는 `application/problem+json`, `Cache-Control: no-store`이며 아래 필드를 필수로 제공합니다.
 `Retry-After` 헤더와 `retryAfterSeconds`는 남은 시간을 올림한 동일한 양의 정수 초입니다.
@@ -56,7 +70,7 @@ OpenAPI `LoginRateLimitedProblem`과 `LoginRateLimited` 응답에 필수 필드�
 프론트는 이 시간을 카운트다운으로 표시하고 대기 중 재요청을 막습니다. 만료 후 사용자가 직접
 재시도합니다. 새로고침으로 프론트 상태가 초기화돼도 Redis 차단은 유지됩니다.
 
-## 공통 입력
+### 공통 입력
 
 | 입력 | 정책과 적용 위치 |
 | --- | --- |
@@ -75,7 +89,7 @@ Gmail 점·플러스 주소를 합치지 않습니다. 소셜 공급자의 부�
 Redis 예약·발송 제한 소비·SMTP 전송을 하지 않습니다. 발송 이후의 경쟁은 최종 DB UNIQUE 검증이
 계속 담당합니다. 재설정 API의 계정 존재 여부 비공개 계약은 유지합니다.
 
-## 로그인 상태 유지
+### 로그인 상태 유지
 
 `LoginRequest.rememberMe`는 선택 입력이며 생략·null은 기존 동작인 true입니다.
 true는 남은 절대 TTL을 Max-Age로 쓰는 영속 Refresh 쿠키, false는 Max-Age 없는 브라우저 세션
@@ -85,9 +99,40 @@ true는 남은 절대 TTL을 Max-Age로 쓰는 영속 Refresh 쿠키, false는 M
 선택 값은 Redis 로그인 메타데이터에 저장하고 갱신 교체 시에도 유지합니다. 기존 세션에 필드가
 없으면 true로 읽습니다. 별도 추적 쿠키·HttpSession·DB 테이블은 추가하지 않습니다.
 
+### 화면 입력 범위
+
+| 화면 입력 | 실제 입력·검증 범위 | 화면 안내 |
+| --- | --- | --- |
+| 이메일 | 입력란 최대 254자, 로컬 부분 최대 64자·도메인 레이블 최대 63자는 제출 전 검증 | 이메일 형식을 안내하며 최대 254자 문구는 상시 표시하지 않음 |
+| 닉네임 | 앞뒤 공백 제거 후 1~50 UTF-16 코드 단위, 입력란 최대 50 | 잘못된 값으로 저장·가입 시 1~50자 조건 안내 |
+| 가입·변경·재설정 비밀번호 | 8~24자, 확인 입력 최대 24자 | 길이·대문자·숫자·특수문자·공백 금지 조건 표시 |
+| 기존 비밀번호 로그인 | 8~128자 | 잘못된 입력으로 제출하면 8~128자 조건 안내 |
+| 이메일 인증 코드 | 숫자 6자리 | 메일로 받은 6자리 코드 입력 안내 |
+
+프론트의 `maxLength`와 제출 전 검증, 백엔드 Request·값 객체 검증을 함께 적용합니다.
+소셜 공급자 식별자와 비밀번호 해시는 사용자가 화면에 입력하는 값이 아닙니다.
+현재 입력한 글자 수를 세는 카운터는 별도로 표시하지 않습니다.
+
+- [화면 입력 검증](../../../../frontend/src/hooks/authValidation.ts)
+- [가입·재설정 입력란](../../../../frontend/src/components/features/auth/EmailFlowModal.tsx)
+- [로그인 입력란](../../../../frontend/src/components/features/auth/LoginModal.tsx)
+
+### 저장 경계의 검증
+
+- 이메일은 Auth·User가 함께 쓰는 `common/domain/EmailAddress`가 정규화와 최대 254자 규칙을 보장합니다. 기존 DB 컬럼은 `VARCHAR(255)`로 유지합니다.
+- `UserSocialAccount`는 공급자 식별자의 필수값과 최대 100자, 공급자 원본 이메일의 최대 255자를 검증합니다.
+- `UserCredential`은 비밀번호 해시의 필수값과 기존 저장 범위인 최대 255자를 검증합니다. 특정 해시 알고리즘의 현재 출력 길이로 컬럼을 축소하지 않습니다.
+- 인증 코드는 `VerificationCode`의 숫자 6자리, 가입·재설정·본인 확인 증명은 `VerificationProof`의 Base64URL 43자리 규칙을 공유합니다. 증명 원문은 RDB에 저장하지 않고 Redis에 해시로 저장합니다.
+- OAuth 비밀값은 `OAuthSecret`, 공급자의 인가 코드는 `OAuthAuthorizationCode`가 형식·길이를 검증합니다. 과도한 값에 맞춰 DB 컬럼을 확대하지 않습니다.
+
 ## 검증
 
 격리된 MySQL·Redis 통합 테스트에서 임계 실패·만료·성공·다중 IP/이메일·이메일 32개·IP 128개 동시 요청·
 Redis 중단·동시 가입 충돌·쿠키 선택과 갱신·기존 128자 비밀번호 로그인 및 변경을 확인합니다.
 서버 OpenAPI를 내보내 저장 계약·생성 타입을 갱신하며, 프론트는 대기 중 POST 차단과 만료 후
 수동 재시도를 검증합니다. 실제 SMTP 수신은 이 제한 정책의 검증에 포함하지 않습니다.
+
+## 관련 문서
+
+- [도메인 라우터·정책 목록](README.md)
+- [도메인 문서 목록](../README.md)

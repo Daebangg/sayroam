@@ -95,8 +95,8 @@ MIME 본문은 `multipart/related` 안에 `multipart/alternative`(일반 텍스�
 ## 자산과 확인
 
 `mail/assets/`는 백엔드 단독 JAR에서도 사용할 수 있도록 브랜드 PNG·여행 JPEG를 포함합니다.
-원본·동기화 기준은 [자산 안내](../src/main/resources/mail/assets/README.md), 시각 기준은
-[프론트 스타일 가이드북](../../frontend/STYLE_GUIDE.md)을 참고합니다.
+원본·동기화 기준은 [자산 안내](../../src/main/resources/mail/assets/README.md), 시각 기준은
+[프론트 스타일 가이드북](../../../frontend/STYLE_GUIDE.md)을 참고합니다.
 
 ```bash
 ./backend/gradlew -p backend test --tests '*EmailLanguageTests' --tests '*BrandedEmailRendererTests' --tests '*SmtpVerificationEmailSenderTests'
