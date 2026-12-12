@@ -7227,7 +7227,8 @@ p {
 .matching-details-panel__actions > .companion-request-actions {
     flex-basis: 100%;
 }
-.matching-details-panel__actions > .ui-button {
+.matching-details-panel__actions > .ui-button,
+.matching-details-panel__actions > .ui-tooltip-trigger > .ui-button {
     flex: 1;
 }
 .matching-details-panel .matching-conditions-summary > div {

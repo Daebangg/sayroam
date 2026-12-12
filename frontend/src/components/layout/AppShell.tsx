@@ -148,19 +148,6 @@ export function AppShell({
             </a>
             <div
                 className={`app-shell ${discoveryActive ? "app-shell--discovery" : ""} ${isHome ? "app-shell--home" : ""} ${mockupScreen === "welcome" || mockupScreen === "onboarding" ? "app-shell--intro" : ""}`}
-                onClick={(event) => {
-                    const target = event.target;
-                    if (!chatOpen || event.defaultPrevented || !(target instanceof Element)) return;
-                    if (target !== event.currentTarget && !target.closest(".app-shell__content"))
-                        return;
-                    if (
-                        target.closest(
-                            "a, button, input, textarea, select, label, form, article, dialog, [popover], [role='button'], [role='menu'], [contenteditable='true'], [tabindex='0'], .trip-map",
-                        )
-                    )
-                        return;
-                    setChatOpen(false);
-                }}
             >
                 {(setupActive || (!isHome && mockupScreen !== "home")) && (
                     <RoamDiscoveryLandscape subtle={!discoveryActive} />
