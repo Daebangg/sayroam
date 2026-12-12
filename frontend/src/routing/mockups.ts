@@ -9,6 +9,8 @@ export const mockupScreens = [
     "matching-found",
     "matching-empty",
     "matching-delayed",
+    "chat-list",
+    "companion-chat",
     "rooms",
     "notifications",
 ] as const;

@@ -4,7 +4,11 @@ import { runOneAtATime } from "../src/hooks/api/chat/runOneAtATime.ts";
 import { createReadPositionSender } from "../src/hooks/api/chat/readPositionSender.ts";
 import { createSummaryLoader, type ChatSummary } from "../src/hooks/api/chat/summaryLoader.ts";
 import { latestMessageId, unreadCount } from "../src/hooks/api/chat/unreadCount.ts";
-import { parseRoomNotice, type ChatMessage } from "../src/api/chat/chatResponse.ts";
+import {
+    parseRoomNotice,
+    validateRoomList,
+    type ChatMessage,
+} from "../src/api/chat/chatResponse.ts";
 
 function deferred() {
     let resolve!: () => void;
@@ -364,4 +368,38 @@ test("모르는 type이나 형식이 맞지 않는 방 알림은 버림", () => 
     assert.equal(parseRoomNotice('{"type":"LEFT","roomId":0}'), null);
     assert.equal(parseRoomNotice('{"type":"LEFT"}'), null);
     assert.equal(parseRoomNotice("not json"), null);
+});
+
+test("채팅방 목록은 빈 여행방과 동행방을 구분하고 잘못된 방 ID와 읽지 않은 개수를 거부한다", () => {
+    const room = {
+        roomId: 73,
+        roomType: "COMPANION",
+        companionNickname: "노을",
+        companionProfileImageUrl: null,
+        tripTitle: null,
+        lastMessage: "안녕",
+        lastMessageAt: "2026-12-12T03:00:00Z",
+        unreadCount: 1,
+    };
+    const rooms = [
+        room,
+        {
+            ...room,
+            roomId: 92,
+            roomType: "TRIP",
+            companionNickname: null,
+            lastMessage: null,
+            lastMessageAt: null,
+            unreadCount: 0,
+        },
+    ];
+    assert.deepEqual(validateRoomList({ rooms }, 200), { rooms });
+    for (const invalid of [
+        { roomId: 0 },
+        { roomType: "OTHER" },
+        { unreadCount: -1 },
+        { lastMessageAt: "invalid" },
+    ]) {
+        assert.throws(() => validateRoomList({ rooms: [{ ...room, ...invalid }] }, 200));
+    }
 });

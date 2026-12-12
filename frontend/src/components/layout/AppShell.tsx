@@ -1,6 +1,8 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { RoamDiscoveryLandscape } from "@/components/features/matching/RoamDiscoveryLandscape";
-import { ChatSidebar, ChatSidebarButton } from "@/components/features/chat/ChatSidebar";
+import { LiveChatContext, type ChatTarget } from "@/hooks/chatContext";
+import { PreviewChatContext, usePreviewChat } from "@/hooks/usePreviewChat";
+import { type ChatSidebarProps, ChatSidebarButton } from "@/components/features/chat/ChatSidebar";
 import { ProfileMenu } from "@/components/features/profile/ProfileMenu";
 import { useTranslation } from "react-i18next";
 import { Brand, Icon, Tooltip } from "@/components/ui";
@@ -12,19 +14,26 @@ import { Link, NavLink, useNavigate, useLocation, useMatch, useNavigation } from
 import type { ResolvedTheme } from "@/hooks/useTheme";
 
 type AppShellProps = {
+    ChatSidebar: ComponentType<ChatSidebarProps & { onLogin: () => void }>;
     notificationInbox: ReactNode;
     setupActive?: boolean;
     mockupScreen: MockupScreen | null;
     isHome: boolean;
     theme: ResolvedTheme;
     onOpenAuth: () => void;
-    member: { nickname: string; email: string | null; profileImageUrl?: string | null } | null;
+    member: {
+        userId: number;
+        nickname: string;
+        email: string | null;
+        profileImageUrl?: string | null;
+    } | null;
     authBusy: boolean;
     onLogout: () => void;
     children: ReactNode;
 };
 
 export function AppShell({
+    ChatSidebar,
     notificationInbox,
     setupActive = false,
     mockupScreen,
@@ -37,10 +46,39 @@ export function AppShell({
     children,
 }: AppShellProps) {
     const [chatOpen, setChatOpen] = useState(false);
+    const previewChat = usePreviewChat(setChatOpen);
+    const userId = mockupScreen ? undefined : member?.userId;
+    const [owner, setOwner] = useState(userId);
+    const [current, select] = useState<ChatTarget>();
+    if (owner !== userId) {
+        setOwner(userId);
+        select(undefined);
+        setChatOpen(false);
+    }
+    const liveChat =
+        userId === undefined
+            ? null
+            : {
+                  userId,
+                  current,
+                  open(room: ChatTarget) {
+                      select(room);
+                      setChatOpen(true);
+                  },
+                  showList: () => select(undefined),
+              };
     const pageContent = useRef<HTMLDivElement>(null);
     const chatId = useId();
     const chatTrigger = useRef<HTMLButtonElement>(null);
-    const chat = { id: chatId, open: chatOpen, setOpen: setChatOpen, trigger: chatTrigger };
+    const chat = {
+        id: chatId,
+        open: chatOpen,
+        setOpen: setChatOpen,
+        trigger: chatTrigger,
+        toggle() {
+            setChatOpen((value) => !value);
+        },
+    };
     const navigate = useNavigate();
     const navigation = useNavigation();
     const { t, i18n } = useTranslation();
@@ -192,10 +230,18 @@ export function AppShell({
                         />
                     </div>
                 </header>
-                <ChatSidebar {...chat} />
-                <div ref={pageContent} className="app-shell__content">
-                    {children}
-                </div>
+                <PreviewChatContext.Provider value={mockupScreen ? previewChat : null}>
+                    <LiveChatContext.Provider value={liveChat}>
+                        <ChatSidebar
+                            key={userId ?? (mockupScreen ? "preview" : "guest")}
+                            {...chat}
+                            onLogin={onOpenAuth}
+                        />
+                        <div ref={pageContent} className="app-shell__content">
+                            {children}
+                        </div>
+                    </LiveChatContext.Provider>
+                </PreviewChatContext.Provider>
             </div>
         </div>
     );

@@ -26,6 +26,8 @@ import type {
 } from "@/hooks/matching.types";
 
 type DiscoveryProps = {
+    confirmed?: boolean;
+    onOpenChat?: (request: CompanionRequest) => void;
     phase: "searching" | "found" | "empty";
     candidates: CandidateResult["candidates"];
     archived?: CompanionRequest[];
@@ -87,6 +89,8 @@ export function RecruitmentDiscovery({
     phase: resultPhase,
     candidates,
     archived = [],
+    confirmed = false,
+    onOpenChat,
     destination,
     onBack,
     initialRequestId,
@@ -193,7 +197,7 @@ export function RecruitmentDiscovery({
         const entry = entries.find(
             (item) => (item.candidate?.requestId ?? item.archivedRequest?.requestId) === requestId,
         );
-        if (!entry || historyUnavailable) return;
+        if (confirmed || !entry || historyUnavailable) return;
         setResponse({ requestId, status });
     }
     async function confirmResponse() {
@@ -210,6 +214,7 @@ export function RecruitmentDiscovery({
         }
         setResponse(undefined);
     }
+    const accepted = archived.find((item) => item.status === "ACCEPTED");
     function requestAction(
         candidate: Pick<
             Candidate,
@@ -217,6 +222,24 @@ export function RecruitmentDiscovery({
         >,
         placement: "card" | "details",
     ) {
+        if (accepted && accepted.requestId === candidate.requestId && onOpenChat) {
+            return accepted.roomId ? (
+                <Button
+                    variant="brand"
+                    className={placement === "card" ? "matching-card-action" : undefined}
+                    onClick={() => onOpenChat(accepted)}
+                >
+                    {t("mockup.openChat")}
+                </Button>
+            ) : (
+                <div className="companion-request-actions">
+                    <span>{t("rooms.unlinked")}</span>
+                    <Button variant="soft" onClick={onRecheckHistory}>
+                        {t("companionRequests.recheck")}
+                    </Button>
+                </div>
+            );
+        }
         return (
             requestActions && (
                 <CandidateRequestAction
@@ -226,7 +249,9 @@ export function RecruitmentDiscovery({
                     candidate={candidate}
                     busyId={requestActions.busyId}
                     actionsDisabled={
-                        historyUnavailable || requestActions.responseBusyId !== undefined
+                        confirmed ||
+                        historyUnavailable ||
+                        requestActions.responseBusyId !== undefined
                     }
                     onApply={setRecipientId}
                     recheck={
@@ -307,7 +332,9 @@ export function RecruitmentDiscovery({
                             <DiscoveryWordmark state={phase} />
                         </h1>
                         <p className="roam-discovery-description">
-                            {t(`roamMatePreview.${phase}.description`)}
+                            {confirmed
+                                ? t("rooms.confirmedHint")
+                                : t(`roamMatePreview.${phase}.description`)}
                         </p>
                     </div>
                     {phase === "found" && (
@@ -371,7 +398,11 @@ export function RecruitmentDiscovery({
                             </Button>
                         )}
                         <Button variant="highlight" onClick={onKeepRecruiting}>
-                            {t("roamMatePreview.empty.keep")}
+                            {t(
+                                confirmed
+                                    ? "matchingEntry.mineTitle"
+                                    : "roamMatePreview.empty.keep",
+                            )}
                         </Button>
                         {onCloseRecruitment && (
                             <Button variant="danger-soft" onClick={() => setConfirmingClose(true)}>
@@ -530,7 +561,7 @@ export function RecruitmentDiscovery({
                     leaveLabel={t("profileSetup.leave")}
                 />
             )}
-            {response && (
+            {response && responseEntry?.group === "RECEIVED" && !confirmed && (
                 <CompanionResponseDialog
                     status={response.status}
                     candidate={responseEntry?.profile ?? null}

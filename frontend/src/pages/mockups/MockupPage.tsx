@@ -1,10 +1,12 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useEffectEvent, useRef } from "react";
 import { useNavigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Brand, ButtonLink, DropdownMenu, Icon } from "@/components/ui";
 import { ProfileSetupPage } from "@/pages/onboarding/ProfileSetupPage";
 import { HomePage } from "@/pages/home/HomePage";
 import { TripsPage } from "@/pages/trips/TripsPage";
+import { confirmedSearchId } from "@/data/previewCompanion";
+import { PreviewChatContext } from "@/hooks/usePreviewChat";
 import { MatchingPreview } from "./MatchingPreview";
 import { RoomsPage } from "@/pages/rooms/RoomsPage";
 import { RoamMatePreview } from "./RoamMatePreview";
@@ -14,6 +16,15 @@ export function MockupPage({ screen }: { screen: MockupScreen }) {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const location = useLocation();
+    const chat = useContext(PreviewChatContext);
+    const openExample = useEffectEvent(() => {
+        if (screen === "companion-chat") chat?.open(confirmedSearchId);
+        if (screen === "chat-list") chat?.openList();
+    });
+    useEffect(() => {
+        openExample();
+    }, [screen]);
+
     const preparingEntry = useRef<string | undefined>(undefined);
     const discovery =
         screen === "matching-searching" ||

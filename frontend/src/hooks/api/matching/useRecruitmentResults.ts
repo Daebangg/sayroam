@@ -41,7 +41,9 @@ export function useRecruitmentResults(
     revision: number | undefined,
     waitForJob: boolean,
     reloadPost: () => void,
-    includeCandidates = true,
+    includeCandidates: boolean,
+    confirmed: boolean,
+    onAccepted: (request: CompanionRequest) => void,
 ) {
     const [state, setState] = useState<ResultState>({ phase: "searching" });
     const [attempt, setAttempt] = useState(0);
@@ -76,7 +78,7 @@ export function useRecruitmentResults(
                             return null;
                         }
                         if (status.status === "SKIPPED") {
-                            setState({ phase: "unavailable" });
+                            syncRevision();
                             return null;
                         }
                         if (
@@ -105,6 +107,16 @@ export function useRecruitmentResults(
                     ]);
                     if (signal.aborted) return null;
                     if (readGeneration !== generation.current) return null;
+                    if (
+                        includeCandidates &&
+                        historyResult.status === "fulfilled" &&
+                        historyResult.value.some(
+                            (r) => r.status === "ACCEPTED" && r.roomId !== null,
+                        )
+                    ) {
+                        syncRevision();
+                        return null;
+                    }
                     if (candidateResult.status === "rejected") throw candidateResult.reason;
                     const candidates = candidateResult.value;
                     if (historyResult.status === "rejected") {
@@ -146,7 +158,7 @@ export function useRecruitmentResults(
                         archived,
                         historyUnavailable: false,
                     });
-                    return null;
+                    return confirmed ? null : 15000;
                 } catch (error) {
                     if (!signal.aborted && readGeneration === generation.current)
                         setState({
@@ -160,14 +172,14 @@ export function useRecruitmentResults(
             },
             () => setState({ phase: "offline" }),
         );
-    }, [searchId, revision, waitForJob, attempt, includeCandidates]);
+    }, [searchId, revision, waitForJob, attempt, includeCandidates, confirmed]);
     return {
         state,
         busyId: mutation.busyKey,
         responseBusyId: responseMutation.busyKey,
         responseUncertain: responseMutation.uncertain,
         async respond(requestId: number, status: RequestDecision) {
-            if (state.phase !== "loaded" || state.historyUnavailable) return false;
+            if (confirmed || state.phase !== "loaded" || state.historyUnavailable) return false;
             const result = await responseMutation.run(requestId, (signal) =>
                 api.call("respondToCompanionRequest", {
                     params: { path: { requestId } },
@@ -177,6 +189,11 @@ export function useRecruitmentResults(
             );
             if (!result) return false;
             generation.current++;
+            if (result.status === "ACCEPTED") {
+                onAccepted(result);
+                reloadPost();
+                return true;
+            }
             setState((current) =>
                 current.phase !== "loaded"
                     ? current
@@ -202,7 +219,7 @@ export function useRecruitmentResults(
         },
         uncertain: mutation.uncertain,
         async send(candidateSearchId: number) {
-            if (state.phase !== "loaded" || state.historyUnavailable) return false;
+            if (confirmed || state.phase !== "loaded" || state.historyUnavailable) return false;
             const result = await mutation.run(candidateSearchId, (signal) =>
                 api.call("sendCompanionRequest", {
                     params: { path: { searchId } },
@@ -247,7 +264,13 @@ export function useRecruitmentResults(
     };
 }
 
-export function useMatchedRecruitments(posts: MatchingRegistration[], enabled: boolean) {
+export function useMatchedRecruitments(
+    posts: MatchingRegistration[],
+    enabled: boolean,
+    reload: () => void,
+) {
+    const refreshPosts = useEffectEvent(reload);
+    const [accepted, setAccepted] = useState<ReadonlyMap<number, CompanionRequest>>(new Map());
     const [matchedRevisions, setMatchedRevisions] = useState<ReadonlyMap<number, number | null>>(
         new Map(),
     );
@@ -284,6 +307,20 @@ export function useMatchedRecruitments(posts: MatchingRegistration[], enabled: b
             setFailed(
                 [...answers, ...requestAnswers].some((answer) => answer.status === "rejected"),
             );
+            const confirmations = new Map<number, CompanionRequest>();
+            let changed = false;
+            posts.forEach((post, index) => {
+                const result = requestAnswers[index];
+                if (result?.status !== "fulfilled") return;
+                const request = result.value.find(
+                    (item) => item.status === "ACCEPTED" && item.searchId === post.id,
+                );
+                if (!request) return;
+                if (post.status === "ACTIVE" && request.roomId !== null) changed = true;
+                if (post.status === "CONFIRMED") confirmations.set(post.id, request);
+            });
+            setAccepted(confirmations);
+            if (changed) refreshPosts();
             setRequestSearchIds(
                 (previous) =>
                     new Set(
@@ -325,5 +362,10 @@ export function useMatchedRecruitments(posts: MatchingRegistration[], enabled: b
             )
             .map((post) => post.id),
     );
-    return { matchedIds, resultIds: new Set([...matchedIds, ...requestSearchIds]), failed };
+    return {
+        accepted,
+        matchedIds,
+        resultIds: new Set([...matchedIds, ...requestSearchIds]),
+        failed,
+    };
 }
