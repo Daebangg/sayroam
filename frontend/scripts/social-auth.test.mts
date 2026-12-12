@@ -97,6 +97,17 @@ test("복귀 경로는 로컬 화면만 허용하고 결과 중복·만료·다�
         code,
         returnPath: "/trips?room=1#itinerary",
     });
+    const chat = JSON.stringify({
+        returnPath: "/",
+        openChat: true,
+        createdAt: now,
+        cookieState: "ready:g",
+    });
+    assert.deepEqual(parseSocialReturn(url, chat, "ready:g", now), {
+        code,
+        returnPath: "/",
+        openChat: true,
+    });
     assert.equal(parseSocialReturn(url, saved, "blocked:logout", now)?.code, "");
     assert.equal(parseSocialReturn(url, saved, "ready:g", now + 16 * 60 * 1000)?.code, "");
     assert.equal(
@@ -104,7 +115,11 @@ test("복귀 경로는 로컬 화면만 허용하고 결과 중복·만료·다�
             ?.code,
         "",
     );
+    assert.equal(safeSocialReturn("/trips/42#itinerary"), "/trips/42#itinerary");
+    assert.equal(safeSocialReturn("/join#code=example"), "/join#code=example");
+    assert.equal(safeSocialReturn("/matching?requestId=8"), "/matching?requestId=8");
     for (const path of [
+        "/trips/invalid",
         "https://evil.test",
         "//evil.test",
         "/api/users/me",

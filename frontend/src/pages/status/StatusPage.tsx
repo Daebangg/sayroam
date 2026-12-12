@@ -1,20 +1,23 @@
-import { useEffect } from "react";
+import { useTheme } from "@/hooks/useTheme";
+import { useEffect, useState } from "react";
 import { isRouteErrorResponse, useRouteError } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Button, ButtonLink, PageState, type PageStateKind } from "@/components/ui";
+import { Brand, Button, ButtonLink, PageState, Spinner, type PageStateKind } from "@/components/ui";
 
-type StatusPageProps = { kind: PageStateKind; reloadHome?: boolean; onRetry?: () => void };
+type StatusPageProps = {
+    kind: Exclude<PageStateKind, "loading">;
+    reloadHome?: boolean;
+    onRetry?: () => void;
+};
 
 export function StatusPage({ kind, reloadHome = false, onRetry }: StatusPageProps) {
     const { t } = useTranslation();
     useEffect(() => {
-        if (kind === "loading") return;
         const heading = document.querySelector<HTMLElement>("main h1");
         heading?.setAttribute("tabindex", "-1");
         heading?.focus({ preventScroll: true });
     }, [kind]);
     useEffect(() => {
-        if (kind === "loading") return;
         document.title = `${t(`pageState.${kind}.title`)} · ${t("app.name")}`;
     }, [kind, t]);
     return (
@@ -24,21 +27,19 @@ export function StatusPage({ kind, reloadHome = false, onRetry }: StatusPageProp
                 title={t(`pageState.${kind}.title`)}
                 description={t(`pageState.${kind}.description`)}
                 actions={
-                    kind !== "loading" ? (
-                        <>
-                            <ButtonLink to="/" reloadDocument={reloadHome}>
-                                {t("pageState.home")}
-                            </ButtonLink>
-                            {(kind === "error" || kind === "serverError") && (
-                                <Button
-                                    variant="cancel"
-                                    onClick={onRetry ?? (() => window.location.reload())}
-                                >
-                                    {t("pageState.retry")}
-                                </Button>
-                            )}
-                        </>
-                    ) : undefined
+                    <>
+                        <ButtonLink to="/" reloadDocument={reloadHome}>
+                            {t("pageState.home")}
+                        </ButtonLink>
+                        {(kind === "error" || kind === "serverError") && (
+                            <Button
+                                variant="cancel"
+                                onClick={onRetry ?? (() => window.location.reload())}
+                            >
+                                {t("pageState.retry")}
+                            </Button>
+                        )}
+                    </>
                 }
             />
         </main>
@@ -47,9 +48,6 @@ export function StatusPage({ kind, reloadHome = false, onRetry }: StatusPageProp
 
 export function NotFoundPage() {
     return <StatusPage kind="notFound" />;
-}
-export function LoadingPage() {
-    return <StatusPage kind="loading" />;
 }
 export function RouteErrorPage() {
     const error: unknown = useRouteError();
@@ -76,9 +74,21 @@ export function RootErrorPage() {
 }
 
 export function RootLoadingPage() {
+    const { t } = useTranslation();
+    const { resolved } = useTheme();
+    const [visible, setVisible] = useState(false);
+    useEffect(() => {
+        const timer = window.setTimeout(() => setVisible(true), 300);
+        return () => window.clearTimeout(timer);
+    }, []);
     return (
-        <div className="app-theme">
-            <LoadingPage />
+        <div className={`app-theme app-theme--${resolved} root-loading`}>
+            {visible && (
+                <>
+                    <Brand />
+                    <Spinner label={t("pageState.loading.label")} labelHidden />
+                </>
+            )}
         </div>
     );
 }

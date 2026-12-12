@@ -4,8 +4,10 @@ import { LoginModal } from "@/components/features/auth/LoginModal";
 import { EmailFlowModal } from "@/components/features/auth/EmailFlowModal";
 import { useEmailFlow, type EmailFlowMode } from "@/hooks/api/auth/useEmailFlow";
 import type { AuthMessage, LoginInput } from "@/hooks/auth.types";
+import type { LoginDestination } from "@/routing/socialReturn";
 
 type AuthDialogProps = {
+    destination: LoginDestination | undefined;
     onCancelSocial: () => void;
     onClose: () => void;
     onSubmit: (input: LoginInput) => Promise<boolean>;
@@ -62,8 +64,8 @@ function EmailDialog({
     );
 }
 
-export function AuthDialog(props: AuthDialogProps) {
-    const social = useSocialLogin(!props.busy);
+export function AuthDialog({ destination, ...props }: AuthDialogProps) {
+    const social = useSocialLogin(!props.busy, destination);
     const [mode, setMode] = useState<"login" | EmailFlowMode>("login");
     if (mode !== "login")
         return (

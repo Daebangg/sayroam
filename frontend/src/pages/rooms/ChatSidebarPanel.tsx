@@ -8,14 +8,7 @@ import { useTripChat } from "@/hooks/api/chat/useTripChat";
 import { useChatUnread } from "@/hooks/api/chat/useChatUnread";
 import { TripChatPanel } from "@/components/features/travel/TripChatPanel";
 import type { ChatSidebarProps } from "@/components/features/chat/ChatSidebar";
-export function ChatSidebarPanel({
-    id,
-    open,
-    setOpen,
-    toggle,
-    trigger,
-    onLogin,
-}: ChatSidebarProps & { onLogin: () => void }) {
+export function ChatSidebarPanel({ id, open, setOpen, toggle, trigger }: ChatSidebarProps) {
     const { t } = useTranslation();
     const chat = useContext(PreviewChatContext);
     const room = chat?.current;
@@ -150,18 +143,6 @@ export function ChatSidebarPanel({
                         <h2 id={`${id}-title`}>{t("navigation.chat")}</h2>
                         <ModalCloseButton inline onClose={close} />
                     </header>
-                    {!chat && !live && (
-                        <div className="trip-chat__state">
-                            <Button
-                                onClick={() => {
-                                    close();
-                                    onLogin();
-                                }}
-                            >
-                                {t("auth.login")}
-                            </Button>
-                        </div>
-                    )}
                 </>
             )}
             {(chat || live) && <ChatRoomList panel active={open} hidden={!!selected} />}

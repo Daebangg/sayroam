@@ -21,7 +21,7 @@ export function HomePage() {
     useMotionValueEvent(scrollYProgress, "change", (progress) => {
         setDocked(progress >= 0.28);
     });
-    const { member, onOpenAuth } = useOutletContext<PageContext>();
+    const { member, tripPlanDraft, onPlanLogin } = useOutletContext<PageContext>();
     const { t, i18n } = useTranslation();
     const navigate = useNavigate();
     const { isPreview, pathFor } = usePreviewNavigation();
@@ -36,8 +36,8 @@ export function HomePage() {
         observer.observe(form);
         return () => observer.disconnect();
     }, []);
-    const [schedule, setSchedule] = useState({ start: "", end: "" });
-    const [destinationQuery, setDestinationQuery] = useState("");
+    const [schedule, setSchedule] = useState(tripPlanDraft?.schedule ?? { start: "", end: "" });
+    const [destinationQuery, setDestinationQuery] = useState(tripPlanDraft?.destinationQuery ?? "");
     const [destinationId, setDestinationId] = useState("");
     const [missing, setMissing] = useState<"destination" | "schedule" | null>(null);
     const searchErrorId = useId();
@@ -86,7 +86,7 @@ export function HomePage() {
                                 return;
                             }
                             if (!member) {
-                                onOpenAuth();
+                                onPlanLogin({ destinationQuery, schedule });
                                 return;
                             }
                             if (!destination) {
