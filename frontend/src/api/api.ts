@@ -8,6 +8,7 @@ import {
     validateChatMessages,
     validateChatMessageSummary,
     validateRoomMembers,
+    validateRoomList,
 } from "./chat/chatResponse.ts";
 import { validateToken } from "./auth/tokenResponse.ts";
 import type { AccessTokenSnapshot } from "./auth/tokenStore.ts";
@@ -59,6 +60,7 @@ export const api = createApiRouter(apiRoutes, {
         getTripInvitation: { parseResponse: validateCurrentInvitation },
         issueTripInvitation: { parseResponse: validateIssuedInvitation },
         joinTrip: { parseResponse: validateJoinedTrip },
+        listMyRooms: { parseResponse: validateRoomList },
         findMembers: { parseResponse: validateRoomMembers },
         findAfter: { parseResponse: validateChatMessages },
         getChatMessageSummary: { parseResponse: validateChatMessageSummary },

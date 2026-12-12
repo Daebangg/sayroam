@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { NotificationInboxPreview } from "@/components/features/notifications/NotificationInboxPreview";
 import { RecruitmentDiscovery } from "@/components/features/matching/RecruitmentDiscovery";
-import type { RequestDecision } from "@/hooks/matching.types";
+import type { Candidate, RequestDecision } from "@/hooks/matching.types";
 import { roamMateCandidates } from "./roamMateCandidates";
 
 type PreviewScreen =
@@ -18,6 +18,7 @@ type PreviewProps = {
     searchId?: number;
     requestId?: number;
     candidates?: typeof roamMateCandidates;
+    onAccept?: (candidate: Candidate) => boolean;
     onEdit?: () => void;
     onKeepRecruiting?: () => void;
     onCloseRecruitment?: () => void;
@@ -33,6 +34,7 @@ export function RoamMatePreview({
     candidates = roamMateCandidates,
     searchId,
     requestId,
+    onAccept,
     onEdit,
     onKeepRecruiting,
     onCloseRecruitment,
@@ -86,6 +88,15 @@ export function RoamMatePreview({
                     ? undefined
                     : {
                           respond(id, status) {
+                              if (status === "ACCEPTED") {
+                                  const candidate = candidates.find(
+                                      (item) =>
+                                          item.requestId === id &&
+                                          item.direction === "RECEIVED" &&
+                                          item.requestStatus === "PENDING",
+                                  );
+                                  return candidate ? (onAccept?.(candidate) ?? false) : false;
+                              }
                               previewDecisions = new Map(previewDecisions).set(
                                   `${searchId}:${id}`,
                                   status,

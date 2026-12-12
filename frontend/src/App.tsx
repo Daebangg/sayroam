@@ -1,3 +1,4 @@
+import { ChatSidebarPanel } from "@/pages/rooms/ChatSidebarPanel";
 import { AccountActionFlow } from "@/pages/auth/AccountActionFlow";
 import { NotificationCenter } from "@/pages/notifications/NotificationCenter";
 import { ProfileSetupGate } from "@/pages/onboarding/ProfileSetupGate";
@@ -233,6 +234,7 @@ export default function App() {
         auth.message !== "logoutUncertain";
     return (
         <AppShell
+            ChatSidebar={ChatSidebarPanel}
             notificationInbox={
                 auth.user && !mockupScreen ? (
                     <NotificationCenter

@@ -1,6 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Button, Icon, TextField } from "@/components/ui";
+import { Avatar, Button, Icon, TextField, Tooltip, Spinner } from "@/components/ui";
 import type {
     ChatConnection,
     ChatMessage,
@@ -16,6 +16,7 @@ const MESSAGE_MAX_LENGTH = 500;
 const BOTTOM_THRESHOLD_PX = 80;
 
 type TripChatPanelProps = {
+    headerStart?: ReactNode;
     title: string;
     myUserId: number;
     status: TripChatStatus;
@@ -29,11 +30,12 @@ type TripChatPanelProps = {
     onDiscard: (clientMessageId: string) => void;
     onRetrySync: () => void;
     onReload: () => void;
-    onInvite: () => void;
+    onInvite?: () => void;
     onClose: () => void;
 };
 
 export function TripChatPanel({
+    headerStart,
     title,
     myUserId,
     status,
@@ -64,7 +66,7 @@ export function TripChatPanel({
     const joinedCount = members.filter((member) => member.status === "JOINED").length;
     // 참여 멤버가 나뿐이면 대화할 사람이 없어 채팅 대신 초대를 안내한다.
     const alone = status === "ready" && joinedCount <= 1;
-    const connected = connection === "connected";
+    const connected = status === "ready" && connection === "connected";
     const text = draft.trim();
 
     useLayoutEffect(() => {
@@ -84,27 +86,33 @@ export function TripChatPanel({
             }}
         >
             <header className="trip-side-panel__header">
+                {headerStart}
                 <div>
                     <h2 id="trip-chat-title">{title}</h2>
                     {status === "ready" && (
                         <span>{t("tripDetail.chatMembers", { count: joinedCount })}</span>
                     )}
                 </div>
-                <Button
-                    variant="plain"
-                    className="trip-side-panel__close"
-                    aria-label={t("tripDetail.chatClose")}
-                    onClick={onClose}
-                >
-                    <Icon name="close" variant="outline" />
-                </Button>
+                <Tooltip content={t("tripDetail.chatClose")} shortcut={["Escape"]} touchHint>
+                    <Button
+                        variant="ghost"
+                        className="icon-button"
+                        aria-label={t("tripDetail.chatClose")}
+                        aria-keyshortcuts="Escape"
+                        onClick={onClose}
+                    >
+                        <Icon name="close" variant="outline" />
+                    </Button>
+                </Tooltip>
             </header>
             {alone ? (
                 <div className="trip-chat__state">
-                    <p>{t("tripDetail.chatNoRoom")}</p>
-                    <Button variant="outline" onClick={onInvite}>
-                        {t("tripDetail.chatInvite")}
-                    </Button>
+                    <p>{t(onInvite ? "tripDetail.chatNoRoom" : "rooms.alone")}</p>
+                    {onInvite && (
+                        <Button variant="outline" onClick={onInvite}>
+                            {t("tripDetail.chatInvite")}
+                        </Button>
+                    )}
                 </div>
             ) : (
                 <>
@@ -134,9 +142,9 @@ export function TripChatPanel({
                             </Button>
                         </div>
                     ) : status === "loading" ? (
-                        <p className="trip-chat__state" role="status">
-                            {t("tripDetail.chatLoading")}
-                        </p>
+                        <div className="trip-chat__state">
+                            <Spinner label={t("tripDetail.chatLoading")} />
+                        </div>
                     ) : (
                         <ol
                             ref={list}

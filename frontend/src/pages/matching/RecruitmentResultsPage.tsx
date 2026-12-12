@@ -1,8 +1,9 @@
 import { RecruitmentResultsLoading } from "@/components/features/matching/RecruitmentResultsLoading";
-import { useEffect, useEffectEvent } from "react";
+import { LiveChatContext, companionTarget } from "@/hooks/chatContext";
+import { useContext, useEffect, useEffectEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useLocation } from "react-router";
-import type { MatchingRegistration } from "@/hooks/matching.types";
+import type { CompanionRequest, MatchingRegistration } from "@/hooks/matching.types";
 import { useRecruitmentResults } from "@/hooks/api/matching/useRecruitmentResults";
 import { RecruitmentDiscovery } from "@/components/features/matching/RecruitmentDiscovery";
 import { Button, PageState } from "@/components/ui";
@@ -28,11 +29,17 @@ export function RecruitmentResultsPage({
     close,
 }: ResultsProps) {
     const { t } = useTranslation();
+    const chat = useContext(LiveChatContext);
     const navigate = useNavigate();
     const location = useLocation();
     const targetId =
         Number(new URLSearchParams(location.search).get("selectedRequestId")) || undefined;
-    const initialSearch = from === "create" || from === "edit" || from === "resume";
+    const initialSearch =
+        post.status === "ACTIVE" && (from === "create" || from === "edit" || from === "resume");
+    function openChat(request: CompanionRequest) {
+        const target = companionTarget(request);
+        if (target) chat?.open(target);
+    }
     const {
         state,
         retry,
@@ -51,6 +58,8 @@ export function RecruitmentResultsPage({
         post.status === "ACTIVE" &&
             post.matchingStatus !== "SKIPPED" &&
             post.destinationId !== null,
+        post.status === "CONFIRMED",
+        openChat,
     );
     function list() {
         return navigate(pagePaths.matching, { replace: true, state: { matchingView: "mine" } });
@@ -109,6 +118,8 @@ export function RecruitmentResultsPage({
             delayed={state.phase === "delayed"}
             candidates={candidates}
             archived={archived}
+            confirmed={post.status === "CONFIRMED"}
+            onOpenChat={openChat}
             initialRequestId={targetId}
             historyUnavailable={state.phase === "loaded" && state.historyUnavailable}
             onRecheckHistory={retryHistory}
@@ -127,15 +138,23 @@ export function RecruitmentResultsPage({
             failed={failed}
             onBack={back}
             onKeepRecruiting={() => void list()}
-            onEdit={async () => {
-                await list();
-                await navigate(pagePaths.matching, {
-                    state: { matchingView: "find", editId: post.id },
-                });
-            }}
-            onCloseRecruitment={async () => {
-                if (await close(post.id)) await list();
-            }}
+            onEdit={
+                post.status !== "ACTIVE"
+                    ? undefined
+                    : async () => {
+                          await list();
+                          await navigate(pagePaths.matching, {
+                              state: { matchingView: "find", editId: post.id },
+                          });
+                      }
+            }
+            onCloseRecruitment={
+                post.status !== "ACTIVE"
+                    ? undefined
+                    : async () => {
+                          if (await close(post.id)) await list();
+                      }
+            }
         />
     );
 }

@@ -7,6 +7,7 @@ import type { components } from "@/api/generated/schema";
 export const ACTIVE_RECRUITMENT_LIMIT = 3;
 
 type MatchingErrorKey =
+    | "matchingFlow.alreadyConfirmed"
     | "matchingFlow.saveError"
     | "matchingFlow.activeLimit"
     | "matchingFlow.travelStyleRequired"
@@ -26,7 +27,7 @@ const errorKeys: Readonly<Record<string, MatchingErrorKey>> = {
 type Schemas = components["schemas"];
 export type MatchingConditions = Schemas["SaveCompanionSearchRequest"];
 
-export function useCompanionMatching(userId: number | undefined) {
+export function useCompanionMatching(userId: number | undefined, onAlreadyConfirmed: () => void) {
     const [destinations, setDestinations] = useState<Schemas["DestinationSummary"][]>([]);
     const [searches, setSearches] = useState<Schemas["CompanionSearchResponse"][]>([]);
     const [travelStyle, setTravelStyle] = useState<Schemas["TravelStyleResponse"]["items"]>([]);
@@ -69,6 +70,13 @@ export function useCompanionMatching(userId: number | undefined) {
         };
     }, [userId, revision]);
 
+    function reload() {
+        setFailed(false);
+        setCatalogFailed(false);
+        setCatalogLoading(userId !== undefined);
+        setRevision((value) => value + 1);
+    }
+
     async function run(action: (signal: AbortSignal) => Promise<void>): Promise<boolean> {
         if (locked.current) return false;
         locked.current = true;
@@ -82,6 +90,16 @@ export function useCompanionMatching(userId: number | undefined) {
             return !controller.signal.aborted;
         } catch (error) {
             if (!controller.signal.aborted) {
+                if (
+                    error instanceof ApiError &&
+                    error.status === 409 &&
+                    error.problem?.code === "COMPANION_SEARCH_CONFIRMED"
+                ) {
+                    failureReason.current = "matchingFlow.alreadyConfirmed";
+                    onAlreadyConfirmed();
+                    reload();
+                    return false;
+                }
                 setFailed(true);
                 failureReason.current =
                     error instanceof ApiError
@@ -165,12 +183,7 @@ export function useCompanionMatching(userId: number | undefined) {
         failed,
         catalogFailed,
         catalogLoading,
-        reload: () => {
-            setFailed(false);
-            setCatalogFailed(false);
-            setCatalogLoading(userId !== undefined);
-            setRevision((value) => value + 1);
-        },
+        reload,
         save: async (body: MatchingConditions, searchId?: number) => {
             if (searchId === undefined && !canCreate) {
                 await denyCreate();
