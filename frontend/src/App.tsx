@@ -5,13 +5,19 @@ import { ProfileSetupGate } from "@/pages/onboarding/ProfileSetupGate";
 import { useInputValidation } from "@/hooks/useInputValidation";
 import { useServerErrors } from "@/hooks/useServerErrors";
 import { StatusPage } from "@/pages/status/StatusPage";
-import { socialReturn } from "@/routing/socialReturn";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { socialReturn, type LoginDestination } from "@/routing/socialReturn";
+import {
+    useEffect,
+    useEffectEvent,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 import { AppShell } from "@/components/layout/AppShell";
 import { AuthDialog } from "@/pages/auth/AuthDialog";
-import { MemberGate } from "@/components/features/auth/MemberGate";
 import { AuthNotice } from "@/components/features/auth/AuthNotice";
 import { useAuthSession } from "@/hooks/api/auth/useAuthSession";
 import { useRealtimeConnection } from "@/hooks/api/realtime/useRealtimeConnection";
@@ -24,7 +30,7 @@ import { useTheme, type ThemePreference } from "@/hooks/useTheme";
 import { RouteAccessibility } from "@/routing/RouteAccessibility";
 import { Toast } from "@/components/ui";
 import { AccountResultDialog } from "@/components/features/settings/AccountDialogs";
-import type { PageContext } from "@/routing/context";
+import type { PageContext, TripPlanDraft } from "@/routing/context";
 import type { AccountPurpose, AccountResult, ProfileDetailsUpdate } from "@/hooks/account.types";
 
 type AuthToast =
@@ -44,7 +50,7 @@ type AuthToast =
 export default function App() {
     const { i18n, t } = useTranslation();
     const [toast, setToast] = useState<
-        | ({ id: number; error?: boolean } & (
+        | ({ id: number; error?: boolean; info?: boolean } & (
               { message: AuthToast; text?: never } | { text: string; message?: never }
           ))
         | null
@@ -116,6 +122,11 @@ export default function App() {
             socialReturn === null &&
             new URLSearchParams(window.location.search).get("modal") === "auth",
     );
+    const [destination, setDestination] = useState<LoginDestination | undefined>(
+        socialReturn ?? undefined,
+    );
+    const [tripPlanDraft, setTripPlanDraft] = useState<TripPlanDraft>();
+    if (tripPlanDraft && location.pathname !== pagePaths.plaza) setTripPlanDraft(undefined);
     const socialReturnHandled = useRef(false);
     const exchangeSocial = auth.exchangeSocial;
     useEffect(() => {
@@ -131,12 +142,11 @@ export default function App() {
                 id: ++toastSequence.current,
                 message: success === "signup" ? "socialSignupComplete" : "loginComplete",
             });
-            void navigate(returned.returnPath, { replace: true });
         });
         return () => {
             current = false;
         };
-    }, [exchangeSocial, navigate]);
+    }, [exchangeSocial]);
     const authTrigger = useRef<HTMLElement | null>(null);
     useLayoutEffect(() => {
         if (authOpen || !authTrigger.current) return;
@@ -158,7 +168,52 @@ export default function App() {
         setAuthOpen(true);
     }
 
+    function requireLogin(
+        path = location.pathname + location.search + location.hash,
+        openChat = false,
+    ): void {
+        if (auth.status !== "anonymous" && auth.status !== "checking") return;
+        const current = location.pathname + location.search + location.hash;
+        setDestination(openChat ? { returnPath: current, openChat } : { returnPath: path });
+        setToast({ id: ++toastSequence.current, text: t("auth.loginPrompt"), info: true });
+        openAuth();
+    }
+
+    const requestAfterRedirect = useEffectEvent((path: string) => requireLogin(path));
+    const protectedGuest = isMemberPath(location.pathname) && !auth.user;
+    useEffect(() => {
+        if (
+            !protectedGuest ||
+            auth.status !== "anonymous" ||
+            accountAction ||
+            accountLeavingKey === location.key
+        )
+            return;
+        // 초대 코드와 알림 쿼리는 로그인 후에만 원래 화면에 전달한다.
+        const path = location.pathname + location.search + location.hash;
+        void Promise.resolve(navigate(pagePaths.plaza, { replace: true })).then(() => {
+            if (window.location.pathname === pagePaths.plaza) requestAfterRedirect(path);
+        });
+    }, [protectedGuest, auth.status, location, accountAction, accountLeavingKey, navigate]);
+
+    useEffect(() => {
+        if (!auth.user || !destination) return;
+        const current = location.pathname + location.search + location.hash;
+        const navigation =
+            destination.returnPath === current
+                ? undefined
+                : navigate(destination.returnPath, { replace: destination === socialReturn });
+        void Promise.resolve(navigation).then(() => {
+            setDestination(undefined);
+            setAuthOpen(false);
+            setToast((current) => (current?.info ? null : current));
+        });
+    }, [auth.user, destination, location, navigate]);
+
     function closeAuth(): void {
+        setTripPlanDraft(undefined);
+        setDestination(undefined);
+        setToast((current) => (current?.info ? null : current));
         auth.resetDialog();
         setAuthOpen(false);
         const current = new URL(window.location.href);
@@ -177,7 +232,8 @@ export default function App() {
         setToast(null);
         const success = await auth.login(input);
         if (success) {
-            closeAuth();
+            if (destination) setAuthOpen(false);
+            else closeAuth();
             showToast("loginComplete");
         }
         return success;
@@ -193,15 +249,14 @@ export default function App() {
     }
 
     function retryProfile(): void {
-        setAuthOpen(false);
+        setAuthOpen(!!destination);
         setRecovering(true);
         void auth
             .restore()
             .then((success) => {
                 if (success) {
-                    closeAuth();
+                    if (!destination) closeAuth();
                     showToast("loginComplete");
-                    if (socialReturn) void navigate(socialReturn.returnPath, { replace: true });
                 }
             })
             .finally(() => setRecovering(false));
@@ -229,7 +284,7 @@ export default function App() {
     const knownPage = Object.values(pagePaths).some((path) => path === normalizedPath);
     const showAuthFailure =
         !mockupScreen &&
-        knownPage &&
+        (knownPage || isMemberPath(location.pathname)) &&
         auth.status === "unavailable" &&
         auth.message !== "logoutUncertain";
     return (
@@ -248,8 +303,14 @@ export default function App() {
             isHome={location.pathname === "/"}
             theme={theme.resolved}
             onOpenAuth={openAuth}
+            onRequireLogin={requireLogin}
+            resumeChat={destination?.openChat === true}
             member={auth.user}
             authBusy={authBusy}
+            loading={
+                (recovering && authBusy) ||
+                (protectedGuest && !showAuthFailure && auth.status !== "unavailable")
+            }
             onLogout={logout}
         >
             {auth.message &&
@@ -275,14 +336,8 @@ export default function App() {
                     onRetry={retryProfile}
                     reloadHome
                 />
-            ) : recovering && authBusy ? (
-                <StatusPage kind="loading" />
-            ) : isMemberPath(location.pathname) && !auth.user ? (
-                <MemberGate
-                    checking={authBusy}
-                    unavailable={auth.status === "unavailable"}
-                    onLogin={openAuth}
-                />
+            ) : (recovering && authBusy) || protectedGuest ? (
+                <main id="main-content" tabIndex={-1} aria-busy="true" />
             ) : (
                 <ProfileSetupBoundary
                     member={mockupScreen ? null : auth.user}
@@ -292,6 +347,11 @@ export default function App() {
                     <Outlet
                         context={{
                             onOpenAuth: openAuth,
+                            tripPlanDraft: auth.user ? tripPlanDraft : undefined,
+                            onPlanLogin: (draft: TripPlanDraft) => {
+                                setTripPlanDraft(draft);
+                                requireLogin();
+                            },
                             onLanguageChange: () =>
                                 changeLanguage(i18n.resolvedLanguage === "ko" ? "en" : "ko"),
                             member: auth.user,
@@ -337,8 +397,9 @@ export default function App() {
                 }
             />
             <ScrollRestoration />
-            {authOpen && !showAuthFailure && (
+            {authOpen && !auth.user && auth.status !== "checking" && !showAuthFailure && (
                 <AuthDialog
+                    destination={destination}
                     onEmailSent={showEmailRequest}
                     onCancelSocial={auth.cancelSocial}
                     onClose={closeAuth}
@@ -355,11 +416,11 @@ export default function App() {
                     }
                 />
             )}
-            {toast && (
+            {toast && (!toast.info || auth.status === "anonymous") && (
                 <Toast
                     key={toast.id}
                     message={toast.text ?? t(`auth.${toast.message}`)}
-                    tone={toast.error ? "error" : "success"}
+                    tone={toast.error ? "error" : toast.info ? "info" : "success"}
                     durationMs={toast.error ? 6000 : 3000}
                     onDismiss={() => setToast(null)}
                 />

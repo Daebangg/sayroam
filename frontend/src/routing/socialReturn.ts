@@ -1,8 +1,9 @@
 import { getAuthCookieState } from "../api/auth/cookieCoordination.ts";
-import { pagePaths } from "./paths.ts";
+import { isMemberPath, pagePaths } from "./paths.ts";
 
 const key = "sayroam.social.return.v1";
-export type SocialReturn = { code: string; returnPath: string };
+export type LoginDestination = { returnPath: string; openChat?: boolean };
+export type SocialReturn = LoginDestination & { code: string };
 export function safeSocialReturn(value: unknown): string {
     if (
         typeof value !== "string" ||
@@ -12,17 +13,24 @@ export function safeSocialReturn(value: unknown): string {
     )
         return "/";
     const url = new URL(value, "https://sayroam.invalid");
-    if (!Object.values(pagePaths).some((path) => path === url.pathname.toLowerCase())) return "/";
+    if (
+        !isMemberPath(url.pathname) &&
+        !Object.values(pagePaths).some((path) => path === url.pathname.toLowerCase())
+    )
+        return "/";
     url.searchParams.delete("modal");
     if (new URLSearchParams(url.hash.slice(1)).has("social_result")) url.hash = "";
     return url.pathname + url.search + url.hash;
 }
-export function rememberSocialReturn(): void {
+export function rememberSocialReturn(destination?: LoginDestination): void {
     const location = window.location;
     sessionStorage.setItem(
         key,
         JSON.stringify({
-            returnPath: safeSocialReturn(location.pathname + location.search + location.hash),
+            returnPath: safeSocialReturn(
+                destination?.returnPath ?? location.pathname + location.search + location.hash,
+            ),
+            openChat: destination?.openChat,
             createdAt: Date.now(),
             cookieState: getAuthCookieState(),
         }),
@@ -56,7 +64,11 @@ export function parseSocialReturn(
             !("returnPath" in context)
         )
             return failed;
-        return { code: codes[0]!, returnPath: safeSocialReturn(context.returnPath) };
+        return {
+            code: codes[0]!,
+            returnPath: safeSocialReturn(context.returnPath),
+            ...("openChat" in context && context.openChat === true ? { openChat: true } : {}),
+        };
     } catch {
         return failed;
     }

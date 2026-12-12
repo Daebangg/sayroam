@@ -4,7 +4,7 @@ import { Button, ButtonLink, Card, Icon } from "@/components/ui";
 import { useJoinTrip } from "@/hooks/api/trips/useJoinTrip";
 import { invitationCode, pagePaths, tripDetailPath } from "@/routing/paths";
 
-// 회원 전용 경로라 App의 MemberGate가 로그인 전 진입을 막고, 로그인 후 같은 주소(해시 포함)로 돌아온다.
+// 회원 전용 경로라 App이 로그인 전 진입을 막고, 로그인 후 같은 주소(해시 포함)로 돌아온다.
 export function JoinRoomPage() {
     const code = invitationCode(useLocation().hash);
     // 같은 화면에서 다른 초대 링크를 열면 이전 코드의 참여 결과를 남기지 않고 처음부터 시작한다.

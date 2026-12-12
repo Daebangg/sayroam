@@ -2,11 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../../../api/api.ts";
 import { ApiError } from "../../../api/apiError.ts";
 import { authorizationMatches, type SocialProvider } from "../../../api/auth/socialResponse.ts";
-import { rememberSocialReturn, forgetSocialReturn } from "../../../routing/socialReturn.ts";
+import {
+    type LoginDestination,
+    rememberSocialReturn,
+    forgetSocialReturn,
+} from "../../../routing/socialReturn.ts";
 import type { AuthMessage } from "../../auth.types.ts";
 import { socialMessageFor } from "./authController.ts";
 
-export function useSocialLogin(active = true) {
+export function useSocialLogin(active = true, destination?: LoginDestination) {
     const [providers, setProviders] = useState<SocialProvider[]>([]);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<AuthMessage | null>(null);
@@ -58,7 +62,7 @@ export function useSocialLogin(active = true) {
         setBusy(true);
         setMessage(null);
         try {
-            rememberSocialReturn();
+            rememberSocialReturn(destination);
             const response = await api.call("startSocialLogin", {
                 params: { path: { provider: provider.toLowerCase() } },
                 body: { returnPath: "/", requestEmailConsent },
