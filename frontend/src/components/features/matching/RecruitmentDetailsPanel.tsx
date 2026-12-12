@@ -121,15 +121,6 @@ function PanelContent({
                                         onClick={onFinish}
                                     />
                                 )}
-                                {status === "CLOSED" && onResume && (
-                                    <Tooltip content={resumeHint || t("matchingFlow.resume")}>
-                                        <RecruitmentTextAction
-                                            action="resume"
-                                            disabled={busy || resumeDisabled}
-                                            onClick={onResume}
-                                        />
-                                    </Tooltip>
-                                )}
                             </div>
                         )}
                         {candidate && (
@@ -149,7 +140,6 @@ function PanelContent({
                         </div>
                     )}
                 </header>
-                {registration?.status === "CONFIRMED" && <p>{t("rooms.confirmedHint")}</p>}
                 {confirmedMate && registration && (
                     <section className="matching-confirmed-mate">
                         <h3>{t("matchingFlow.confirmedMate")}</h3>
@@ -354,6 +344,17 @@ function PanelContent({
                     <Button variant="close" onClick={onClose}>
                         {t("common.close")}
                     </Button>
+                    {status === "CLOSED" && onResume && (
+                        <Tooltip content={resumeHint || t("matchingFlow.resume")}>
+                            <Button
+                                variant="highlight"
+                                disabled={busy || resumeDisabled}
+                                onClick={onResume}
+                            >
+                                {t("matchingFlow.resume")}
+                            </Button>
+                        </Tooltip>
+                    )}
                 </div>
                 {failed && (
                     <p className="matching-error" role="alert">
