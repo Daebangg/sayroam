@@ -1,7 +1,9 @@
 package com.daebangg.sayroam.room.application;
 
+import com.daebangg.sayroam.chat.application.service.ChatMessageService;
 import com.daebangg.sayroam.global.exception.BusinessException;
 import com.daebangg.sayroam.room.application.dto.RoomMemberProfileResult;
+import com.daebangg.sayroam.room.application.dto.RoomSummaryResult;
 import com.daebangg.sayroam.room.application.service.RoomService;
 import com.daebangg.sayroam.room.domain.Room;
 import com.daebangg.sayroam.room.domain.RoomMemberStatus;
@@ -26,6 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -37,6 +40,9 @@ class RoomServiceTest extends DatabaseIntegrationTest {
 
     @Autowired
     RoomService roomService;
+
+    @Autowired
+    ChatMessageService chatMessageService;
 
     @Autowired
     ApplicationEvents events;
@@ -509,6 +515,32 @@ class RoomServiceTest extends DatabaseIntegrationTest {
 
         // then
         assertThat(events.stream(RoomMemberLeft.class)).isEmpty();
+    }
+
+    @Test
+    void 내_방_목록은_참여_중인_방의_상대와_미읽음을_회원별로_보여준다() {
+        transactionTemplate.executeWithoutResult(status -> {
+            status.setRollbackOnly();
+            Long alice = saveUser("앨리스", null);
+            Long bob = saveUser("밥", null);
+            Long trip = createRoomJoinedBy(alice);
+            Long companion = roomService.createForCompanion();
+            roomService.join(companion, alice);
+            roomService.join(companion, bob);
+            chatMessageService.send(companion, bob, UUID.randomUUID().toString(), "안녕하세요");
+            chatMessageService.send(companion, alice, UUID.randomUUID().toString(), "반갑습니다");
+            chatMessageService.send(companion, alice, UUID.randomUUID().toString(), "언제 만날까요?");
+
+            assertThat(roomService.findMyRooms(alice))
+                    .extracting(RoomSummaryResult::roomId, RoomSummaryResult::companionNickname,
+                            RoomSummaryResult::lastMessage, RoomSummaryResult::unreadCount)
+                    .containsExactly(tuple(companion, "밥", "언제 만날까요?", 1L), tuple(trip, null, null, 0L));
+            assertThat(roomService.findMyRooms(bob))
+                    .extracting(RoomSummaryResult::companionNickname, RoomSummaryResult::unreadCount)
+                    .containsExactly(tuple("앨리스", 2L));
+            roomService.leave(companion, bob);
+            assertThat(roomService.findMyRooms(bob)).isEmpty();
+        });
     }
 
     private Long saveUser() {

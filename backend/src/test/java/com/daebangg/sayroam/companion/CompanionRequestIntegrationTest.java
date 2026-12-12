@@ -159,6 +159,20 @@ class CompanionRequestIntegrationTest extends DatabaseIntegrationTest {
         } else {
             CompanionRequestResult accepted = companionService.find(sender.getId(), id);
             assertThat(accepted.roomId()).isNotNull();
+            for (User viewer : List.of(sender, receiver)) {
+                User other = viewer == sender ? receiver : sender;
+                mvc.perform(get("/api/rooms").servletPath("/api/rooms").header("Authorization", bearer(viewer)))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.rooms.length()").value(1))
+                        .andExpect(jsonPath("$.rooms[0].roomId").value(accepted.roomId()))
+                        .andExpect(jsonPath("$.rooms[0].roomType").value("COMPANION"))
+                        .andExpect(jsonPath("$.rooms[0].companionNickname").value(other.getNickname()))
+                        .andExpect(jsonPath("$.rooms[0].lastMessageAt").isEmpty())
+                        .andExpect(jsonPath("$.rooms[0].unreadCount").value(0));
+            }
+            mvc.perform(get("/api/rooms").servletPath("/api/rooms").header("Authorization", bearer(outsider)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rooms").isEmpty());
             assertThat(companionService.send(sender.getId(), source, target).roomId()).isEqualTo(accepted.roomId());
             assertThat(companionService.send(receiver.getId(), target, source).roomId()).isEqualTo(accepted.roomId());
             assertThat(jdbc.queryForList("SELECT status FROM companion_search WHERE id IN (?, ?)",

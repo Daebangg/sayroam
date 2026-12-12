@@ -137,6 +137,11 @@ class TripServiceTest extends DatabaseIntegrationTest {
         Long roomId = findTrip(tripId).getRoomId();
         assertThat(roomId).isNotNull();
         assertThat(roomJpaRepository.findById(roomId)).isPresent();
+        assertThat(roomService.findMyRooms(ownerId)).singleElement().satisfies(room -> {
+            assertThat(room.roomId()).isEqualTo(roomId);
+            assertThat(room.tripTitle()).isEqualTo(TITLE);
+            assertThat(room.companionNickname()).isNull();
+        });
     }
 
     @Test

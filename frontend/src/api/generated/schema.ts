@@ -654,6 +654,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 참여 중인 채팅방 목록 조회
+         * @description 현재 참여 중인 여행·롬 메이트 방을 최근 메시지순으로 조회합니다.
+         *     현재 참여 시점부터 볼 수 있는 메시지만 반영하며 읽은 위치를 변경하지 않습니다.
+         *     보이는 메시지가 없는 방은 목록 뒤에 최근 참여순으로 표시합니다.
+         */
+        get: operations["listMyRooms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{roomId}/members": {
         parameters: {
             query?: never;
@@ -1800,6 +1822,9 @@ export interface components {
             /** @enum {string} */
             status: "ACCEPTED" | "REJECTED";
         };
+        RoomListResponse: {
+            rooms: components["schemas"]["RoomSummaryResponse"][];
+        };
         RoomMemberListResponse: {
             /** @description 방 멤버. 나간 멤버도 포함하며 순서는 보장하지 않음 */
             members: components["schemas"]["RoomMemberProfileResponse"][];
@@ -1826,6 +1851,31 @@ export interface components {
         };
         /** @enum {string} */
         RoomMemberStatus: "JOINED" | "LEFT" | "KICKED";
+        RoomSummaryResponse: {
+            /** @description 동행 상대 닉네임. 여행 방이면 null */
+            companionNickname: string | null;
+            /** @description 동행 상대 프로필 사진. 없거나 여행 방이면 null */
+            companionProfileImageUrl: string | null;
+            /** @description 현재 참여 이후 마지막 메시지. 없으면 null */
+            lastMessage: string | null;
+            /**
+             * Format: date-time
+             * @description 마지막 메시지 저장 시각(UTC). 없으면 null
+             */
+            lastMessageAt: string | null;
+            /** Format: int64 */
+            roomId: number;
+            roomType: components["schemas"]["RoomType"];
+            /** @description 여행 이름. 이름이 없거나 동행 방이면 null */
+            tripTitle: string | null;
+            /**
+             * Format: int64
+             * @description 본인이 읽지 않은 다른 회원의 메시지 수
+             */
+            unreadCount: number;
+        };
+        /** @enum {string} */
+        RoomType: "TRIP" | "COMPANION";
         SaveCompanionSearchRequest: {
             /** Format: int64 */
             destinationId: number;
@@ -3961,6 +4011,29 @@ export interface operations {
             503: components["responses"]["PlaceSearchUnavailable"];
         };
     };
+    listMyRooms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 참여 중인 방이 없으면 rooms는 빈 배열 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["AuthenticationUnavailable"];
+        };
+    };
     findMembers: {
         parameters: {
             query?: never;
@@ -4809,6 +4882,13 @@ export const apiRoutes = {
     listMyNotifications: {
         method: "get",
         path: "/api/notifications",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    listMyRooms: {
+        method: "get",
+        path: "/api/rooms",
         auth: "required",
         csrf: false,
         responses: { "200": true },

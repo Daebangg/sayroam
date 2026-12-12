@@ -1,6 +1,7 @@
 package com.daebangg.sayroam.room.presentation.api;
 
 import com.daebangg.sayroam.auth.domain.AuthenticatedAccount;
+import com.daebangg.sayroam.room.presentation.dto.RoomListResponse;
 import com.daebangg.sayroam.room.presentation.dto.RoomMemberListResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -13,6 +14,22 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 @Tag(name = "Room")
 public interface RoomApi {
+    @Operation(operationId = "listMyRooms", summary = "참여 중인 채팅방 목록 조회",
+            description = """
+                    현재 참여 중인 여행·롬 메이트 방을 최근 메시지순으로 조회합니다.
+                    현재 참여 시점부터 볼 수 있는 메시지만 반영하며 읽은 위치를 변경하지 않습니다.
+                    보이는 메시지가 없는 방은 목록 뒤에 최근 참여순으로 표시합니다.
+                    """,
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "참여 중인 방이 없으면 rooms는 빈 배열"),
+            @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized"),
+            @ApiResponse(responseCode = "503", ref = "#/components/responses/AuthenticationUnavailable"),
+            @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalServerError")
+    })
+    ResponseEntity<RoomListResponse> findMyRooms(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount account);
+
     @Operation(summary = "방 멤버 목록 조회",
             description = """
                     방에 참여 중인 회원이 멤버의 닉네임·프로필 이미지·참여 상태를 조회합니다.
