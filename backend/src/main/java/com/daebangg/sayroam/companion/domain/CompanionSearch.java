@@ -33,7 +33,7 @@ public class CompanionSearch extends BaseTimeEntity {
     public static final int MAX_INTRODUCTION_LENGTH = 200;
     public static final int MAX_ACTIVE_SEARCHES = 3;
 
-    // 저장 상태는 유지하고 조회 시점에만 모집 중과 기간 만료를 구분한다.
+    // 저장 상태는 유지하고, 동행 확정을 제외한 모집은 종료일 다음 날부터 만료로 표시한다.
     public enum CurrentStatus { ACTIVE, CLOSED, CONFIRMED, EXPIRED }
 
     @Id
@@ -190,8 +190,9 @@ public class CompanionSearch extends BaseTimeEntity {
     }
 
     public CurrentStatus currentStatus(LocalDate today) {
+        if (status != CompanionSearchStatus.CONFIRMED && isPeriodOver(today)) return CurrentStatus.EXPIRED;
         return switch (status) {
-            case ACTIVE -> isPeriodOver(today) ? CurrentStatus.EXPIRED : CurrentStatus.ACTIVE;
+            case ACTIVE -> CurrentStatus.ACTIVE;
             case CLOSED -> CurrentStatus.CLOSED;
             case CONFIRMED -> CurrentStatus.CONFIRMED;
         };
@@ -202,11 +203,11 @@ public class CompanionSearch extends BaseTimeEntity {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
         ensureNotConfirmed();
-        if (status == CompanionSearchStatus.ACTIVE) requireValidPeriod(period, today);
-        if (isReopening(status) && destinationId == null) {
-            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_DESTINATION_REQUIRED);
-        }
-        if (isReopening(status)) {
+        requireValidPeriod(period, today);
+        if (isReopening(status, today)) {
+            if (destinationId == null) {
+                throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_DESTINATION_REQUIRED);
+            }
             requireCompleteTravelStyle();
         }
         if (this.status != status) {
@@ -221,8 +222,8 @@ public class CompanionSearch extends BaseTimeEntity {
         matchingRevision++;
     }
 
-    public boolean isReopening(@Nullable CompanionSearchStatus targetStatus) {
-        return status == CompanionSearchStatus.CLOSED && targetStatus == CompanionSearchStatus.ACTIVE;
+    public boolean isReopening(@Nullable CompanionSearchStatus targetStatus, LocalDate today) {
+        return targetStatus == CompanionSearchStatus.ACTIVE && currentStatus(today) == CurrentStatus.CLOSED;
     }
 
     public boolean canMatch(LocalDate today) {
@@ -249,10 +250,10 @@ public class CompanionSearch extends BaseTimeEntity {
 
     public void validateCandidateSearch(LocalDate today) {
         ensureNotConfirmed();
+        requireValidPeriod(period, today);
         if (status != CompanionSearchStatus.ACTIVE) {
             throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_CLOSED);
         }
-        requireValidPeriod(period, today);
         if (destinationId == null) {
             throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_DESTINATION_REQUIRED);
         }

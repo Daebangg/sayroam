@@ -39,12 +39,16 @@ class CompanionSearchExpiryTest {
     }
 
     @Test
-    void neitherActiveNorManuallyClosedRecruitmentsCanReopenWithPastDates() {
+    void expiredRecruitmentsCannotBeClosedOrReopened() {
         CompanionSearch search = search(1L, period);
         assertExpired(() -> search.changeStatus(CompanionSearchStatus.ACTIVE, tomorrow));
+        assertExpired(() -> search.changeStatus(CompanionSearchStatus.CLOSED, tomorrow));
+        assertThat(search.getStatus()).isEqualTo(CompanionSearchStatus.ACTIVE);
         search.changeStatus(CompanionSearchStatus.CLOSED, end);
-        assertThat(search.currentStatus(tomorrow)).isEqualTo(CompanionSearch.CurrentStatus.CLOSED);
-        assertThat(search.isPeriodOver(tomorrow)).isTrue();
+        assertThat(search.currentStatus(end)).isEqualTo(CompanionSearch.CurrentStatus.CLOSED);
+        assertThat(search.currentStatus(tomorrow)).isEqualTo(CompanionSearch.CurrentStatus.EXPIRED);
+        assertExpired(() -> search.validateCandidateSearch(tomorrow));
+        assertExpired(() -> search.changeStatus(CompanionSearchStatus.CLOSED, tomorrow));
         assertExpired(() -> search.changeStatus(CompanionSearchStatus.ACTIVE, tomorrow));
         assertThat(search.getStatus()).isEqualTo(CompanionSearchStatus.CLOSED);
     }
@@ -64,7 +68,7 @@ class CompanionSearchExpiryTest {
         CompanionSearch sender = search(1L, period);
         CompanionSearch receiver = search(2L, new TravelPeriod(end, tomorrow));
         CompanionRequest request = sender.requestTo(1L, receiver, end);
-        assertThat(request.respond(2L, CompanionRequest.Decision.ACCEPTED, true, tomorrow, tomorrow.atStartOfDay()))
+        assertThat(request.respond(2L, CompanionRequest.Decision.ACCEPTED, null, tomorrow, tomorrow.atStartOfDay()))
                 .isFalse();
         assertThat(request.getStatus()).isEqualTo(CompanionRequestStatus.EXPIRED);
         assertThat(request.getRoomId()).isNull();
@@ -76,11 +80,11 @@ class CompanionSearchExpiryTest {
         CompanionSearch sender = search(1L, period);
         CompanionSearch receiver = search(2L, period);
         CompanionRequest request = sender.requestTo(1L, receiver, end);
-        request.respond(2L, CompanionRequest.Decision.ACCEPTED, true, end, end.atStartOfDay());
+        request.respond(2L, CompanionRequest.Decision.ACCEPTED, null, end, end.atStartOfDay());
         request.linkRoom(9L);
         assertThat(sender.currentStatus(tomorrow)).isEqualTo(CompanionSearch.CurrentStatus.CONFIRMED);
         assertThat(receiver.currentStatus(tomorrow)).isEqualTo(CompanionSearch.CurrentStatus.CONFIRMED);
-        assertThat(request.currentStatus(false)).isEqualTo(CompanionRequestStatus.ACCEPTED);
+        assertThat(request.currentStatus(ExpirationReason.MATCH_CONFIRMED)).isEqualTo(CompanionRequestStatus.ACCEPTED);
         assertThat(request.getRoomId()).isEqualTo(9L);
     }
 

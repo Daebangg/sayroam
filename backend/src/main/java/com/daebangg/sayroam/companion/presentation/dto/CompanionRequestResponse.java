@@ -3,6 +3,7 @@ package com.daebangg.sayroam.companion.presentation.dto;
 import com.daebangg.sayroam.companion.application.dto.CompanionRequestResult;
 import com.daebangg.sayroam.companion.domain.CompanionRequest;
 import com.daebangg.sayroam.companion.domain.CompanionRequestStatus;
+import com.daebangg.sayroam.companion.domain.ExpirationReason;
 import com.daebangg.sayroam.user.domain.Gender;
 import com.daebangg.sayroam.companion.presentation.dto.CompanionCandidateListResponse.TravelStyleMatchResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -10,15 +11,18 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
 
-@Schema(requiredProperties = {"requestId", "searchId", "candidateSearchId", "status", "direction", "roomId", "candidate"})
+@Schema(requiredProperties = {"requestId", "searchId", "candidateSearchId", "status", "expirationReason", "direction", "roomId", "candidate"})
 public record CompanionRequestResponse(long requestId, long searchId, long candidateSearchId,
-                                       CompanionRequestStatus status, CompanionRequest.Direction direction,
+                                       CompanionRequestStatus status,
+                                       @Schema(description = "만료된 요청의 사유. 그 외에는 null", enumAsRef = true)
+                                       @Nullable ExpirationReason expirationReason,
+                                       CompanionRequest.Direction direction,
                                        @Schema(description = "수락된 요청의 채팅방 ID. 수락 전 또는 채팅 연결 전의 과거 요청은 null")
                                        @Nullable Long roomId,
                                        @Nullable RequestCandidate candidate) {
     public static CompanionRequestResponse from(CompanionRequestResult result) {
         return new CompanionRequestResponse(result.requestId(), result.searchId(), result.candidateSearchId(),
-                result.status(), result.direction(), result.roomId(),
+                result.status(), result.expirationReason(), result.direction(), result.roomId(),
                 result.candidate() == null ? null : RequestCandidate.from(result.candidate()));
     }
 

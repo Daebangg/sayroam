@@ -35,7 +35,8 @@ class CompanionRequestMatchingTest {
         (closeSender ? sender : receiver).changeStatus(CompanionSearchStatus.CLOSED, endDate);
 
         assertThat(request.canMatch(endDate)).isFalse();
-        request.expireIfUnavailable(request.canMatch(endDate));
+        request.expireIfUnavailable(request.expirationReason(endDate));
+        assertThat(request.expirationReason(endDate)).isEqualTo(ExpirationReason.RECRUITMENT_CLOSED);
         assertThat(request.getStatus()).isEqualTo(CompanionRequestStatus.EXPIRED);
     }
 
@@ -78,12 +79,12 @@ class CompanionRequestMatchingTest {
         CompanionRequest request = sender.requestTo(1L, receiver, endDate);
         LocalDateTime now = endDate.atStartOfDay();
 
-        assertThat(request.respond(2L, CompanionRequest.Decision.ACCEPTED, true, endDate, now)).isTrue();
+        assertThat(request.respond(2L, CompanionRequest.Decision.ACCEPTED, null, endDate, now)).isTrue();
         assertThat(request.getStatus()).isEqualTo(CompanionRequestStatus.ACCEPTED);
         assertThat(sender.getStatus()).isEqualTo(CompanionSearchStatus.CONFIRMED);
         assertThat(receiver.getStatus()).isEqualTo(CompanionSearchStatus.CONFIRMED);
         long revision = sender.getMatchingRevision();
-        assertThat(request.respond(2L, CompanionRequest.Decision.ACCEPTED, true, endDate, now.plusMinutes(1))).isFalse();
+        assertThat(request.respond(2L, CompanionRequest.Decision.ACCEPTED, null, endDate, now.plusMinutes(1))).isFalse();
         assertThat(sender.getMatchingRevision()).isEqualTo(revision);
     }
 
@@ -94,7 +95,7 @@ class CompanionRequestMatchingTest {
         CompanionSearch receiver = search(2L);
         CompanionRequest request = sender.requestTo(1L, receiver, endDate);
 
-        assertThatThrownBy(() -> request.respond(userId, CompanionRequest.Decision.ACCEPTED, false, endDate, endDate.atStartOfDay()))
+        assertThatThrownBy(() -> request.respond(userId, CompanionRequest.Decision.ACCEPTED, ExpirationReason.CONDITIONS_CHANGED, endDate, endDate.atStartOfDay()))
                 .isInstanceOfSatisfying(BusinessException.class, exception -> assertThat(exception.getErrorCode())
                         .isEqualTo(userId == 1L ? CommonErrorCode.ACCESS_DENIED
                                 : CompanionSearchErrorCode.COMPANION_REQUEST_NOT_FOUND));
@@ -109,7 +110,7 @@ class CompanionRequestMatchingTest {
         CompanionSearch receiver = search(2L);
         CompanionRequest request = sender.requestTo(1L, receiver, endDate);
 
-        assertThat(request.respond(2L, CompanionRequest.Decision.ACCEPTED, false, endDate, endDate.atStartOfDay())).isFalse();
+        assertThat(request.respond(2L, CompanionRequest.Decision.ACCEPTED, ExpirationReason.CONDITIONS_CHANGED, endDate, endDate.atStartOfDay())).isFalse();
         assertThat(request.getStatus()).isEqualTo(CompanionRequestStatus.EXPIRED);
         assertThat(sender.getStatus()).isEqualTo(CompanionSearchStatus.ACTIVE);
         assertThat(receiver.getStatus()).isEqualTo(CompanionSearchStatus.ACTIVE);
@@ -122,7 +123,7 @@ class CompanionRequestMatchingTest {
         CompanionRequest request = sender.requestTo(1L, receiver, endDate);
         receiver.changeStatus(CompanionSearchStatus.CLOSED, endDate);
 
-        assertThatThrownBy(() -> request.respond(2L, CompanionRequest.Decision.ACCEPTED, true, endDate, endDate.atStartOfDay()))
+        assertThatThrownBy(() -> request.respond(2L, CompanionRequest.Decision.ACCEPTED, null, endDate, endDate.atStartOfDay()))
                 .isInstanceOf(BusinessException.class);
         assertThat(request.getStatus()).isEqualTo(CompanionRequestStatus.PENDING);
         assertThat(sender.getStatus()).isEqualTo(CompanionSearchStatus.ACTIVE);

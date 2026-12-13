@@ -5,7 +5,9 @@ import com.daebangg.sayroam.companion.application.dto.CompanionRequestResult;
 import com.daebangg.sayroam.companion.application.dto.SaveCompanionSearchCommand;
 import com.daebangg.sayroam.companion.application.service.CompanionService;
 import com.daebangg.sayroam.companion.domain.CompanionRequest;
+import com.daebangg.sayroam.companion.domain.ExpirationReason;
 import com.daebangg.sayroam.companion.domain.CompanionRequestStatus;
+import com.daebangg.sayroam.companion.domain.CompanionSearch;
 import com.daebangg.sayroam.companion.domain.CompanionSearchStatus;
 import com.daebangg.sayroam.support.DatabaseIntegrationTest;
 import com.daebangg.sayroam.user.domain.Role;
@@ -235,7 +237,23 @@ class CompanionRequestIntegrationTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void elapsedOverlapExpiresAtReadTimeWithoutARecruitmentEdit() {
+    void inactiveDestinationIsReportedToBothSides() {
+        long id = companionService.send(sender.getId(), source, target).requestId();
+        jdbc.update("UPDATE destination SET is_active = FALSE WHERE id = ?", destination);
+        try {
+            assertThat(companionService.find(sender.getId(), id).expirationReason())
+                    .isEqualTo(ExpirationReason.DESTINATION_UNAVAILABLE);
+            assertThat(companionService.respond(receiver.getId(), id, CompanionRequest.Decision.ACCEPTED)
+                    .expirationReason()).isEqualTo(ExpirationReason.DESTINATION_UNAVAILABLE);
+        } finally {
+            jdbc.update("UPDATE destination SET is_active = TRUE WHERE id = ?", destination);
+        }
+        assertThat(companionService.find(receiver.getId(), id).expirationReason())
+                .isEqualTo(ExpirationReason.DESTINATION_UNAVAILABLE);
+    }
+
+    @Test
+    void elapsedOverlapExpiresAtReadTimeWithoutARecruitmentEdit() throws Exception {
         long id = companionService.send(sender.getId(), source, target).requestId();
         jdbc.update("UPDATE companion_search SET start_date = ?, end_date = ? WHERE id IN (?, ?)",
                 today.minusDays(4), today.minusDays(1), source, target);
@@ -243,6 +261,10 @@ class CompanionRequestIntegrationTest extends DatabaseIntegrationTest {
                 .extracting(CompanionRequestResult::requestId).containsExactly(id);
         assertThat(companionService.list(receiver.getId(), target, CompanionRequestStatus.PENDING)).isEmpty();
         assertThat(companionService.find(sender.getId(), id).status()).isEqualTo(CompanionRequestStatus.EXPIRED);
+        assertThat(companionService.find(sender.getId(), id).expirationReason()).isEqualTo(ExpirationReason.PERIOD_EXPIRED);
+        String path = "/api/companion-requests/" + id;
+        mvc.perform(get(path).servletPath(path).header("Authorization", bearer(receiver)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.expirationReason").value("PERIOD_EXPIRED"));
         // 조회는 현재 유효성으로 상태를 계산하고, 저장된 상태는 변경하지 않는다.
         assertThat(jdbc.queryForObject("SELECT status FROM companion_request WHERE id = ?", String.class, id))
                 .isEqualTo("PENDING");
@@ -261,25 +283,49 @@ class CompanionRequestIntegrationTest extends DatabaseIntegrationTest {
                 today.minusDays(4), today.minusDays(1), target);
 
         assertThat(companionService.update(receiver.getId(), target, conditions(today)).status())
-                .isEqualTo(CompanionSearchStatus.CLOSED);
+                .isEqualTo(CompanionSearch.CurrentStatus.CLOSED);
         companionService.changeStatus(receiver.getId(), target, CompanionSearchStatus.ACTIVE);
 
         assertThat(companionService.find(sender.getId(), id).status()).isEqualTo(CompanionRequestStatus.EXPIRED);
         assertThat(companionService.find(receiver.getId(), id).status()).isEqualTo(CompanionRequestStatus.EXPIRED);
+        assertThat(companionService.find(receiver.getId(), id).expirationReason()).isEqualTo(ExpirationReason.PERIOD_EXPIRED);
     }
 
     @Test
-    void invalidatedRequestsStayExpiredAfterConditionsAreRestored() {
+    void acceptingPreservesEarlierExpiryAndExplainsOtherPendingRequests() {
+        long accepted = companionService.send(sender.getId(), source, target).requestId();
+        long second = companionService.create(sender.getId(), conditions(today)).id();
+        long third = companionService.create(sender.getId(), conditions(today)).id();
+        long pending = companionService.send(sender.getId(), second, target).requestId();
+        long expired = companionService.send(sender.getId(), third, target).requestId();
+        jdbc.update("UPDATE companion_search SET start_date = ?, end_date = ? WHERE id = ?",
+                today.minusDays(4), today.minusDays(1), third);
+
+        assertThat(companionService.respond(receiver.getId(), accepted, CompanionRequest.Decision.ACCEPTED)
+                .expirationReason()).isNull();
+        assertThat(companionService.find(sender.getId(), pending).expirationReason()).isEqualTo(ExpirationReason.MATCH_CONFIRMED);
+        assertThat(companionService.find(sender.getId(), expired).expirationReason()).isEqualTo(ExpirationReason.PERIOD_EXPIRED);
+    }
+
+    @Test
+    void invalidatedRequestsStayExpiredAfterConditionsAreRestored() throws Exception {
         long id = companionService.send(sender.getId(), source, target).requestId();
         companionService.update(receiver.getId(), target, conditions(today.plusMonths(1)));
         companionService.update(receiver.getId(), target, conditions(today));
         assertThat(companionService.respond(receiver.getId(), id, CompanionRequest.Decision.ACCEPTED).status())
                 .isEqualTo(CompanionRequestStatus.EXPIRED);
 
+        assertThat(companionService.find(sender.getId(), id).expirationReason()).isEqualTo(ExpirationReason.CONDITIONS_CHANGED);
+        String path = "/api/companion-searches/" + source + "/candidates";
+        mvc.perform(get(path).servletPath(path).header("Authorization", bearer(sender)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.candidates[?(@.requestId == " + id + ")].expirationReason")
+                        .value(org.hamcrest.Matchers.contains("CONDITIONS_CHANGED")));
         long another = companionService.create(sender.getId(), conditions(today)).id();
         long closed = companionService.send(sender.getId(), another, target).requestId();
         companionService.changeStatus(receiver.getId(), target, CompanionSearchStatus.CLOSED);
         companionService.changeStatus(receiver.getId(), target, CompanionSearchStatus.ACTIVE);
+        assertThat(companionService.find(sender.getId(), closed).expirationReason()).isEqualTo(ExpirationReason.RECRUITMENT_CLOSED);
         assertThat(companionService.find(sender.getId(), closed).status()).isEqualTo(CompanionRequestStatus.EXPIRED);
     }
 }

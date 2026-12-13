@@ -50,11 +50,11 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
                 SELECT COUNT(*) FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
                 """, Integer.class)).isEqualTo(21);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("28");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("29");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                Integer.class)).isEqualTo(28);
+                Integer.class)).isEqualTo(29);
     }
 
     @Test
@@ -491,6 +491,13 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
             String paired = insert + ", sender_search_id) VALUES (?, ?, ?, 'PENDING', NOW(), NOW(), ?)";
             db.update(paired, 10, 20, 2, 1);
             assertThatThrownBy(() -> db.update(paired, 20, 10, 1, 2)).isInstanceOf(DataAccessException.class);
+
+            db.update("UPDATE companion_request SET status = 'EXPIRED' WHERE status = 'PENDING'");
+            Flyway.configure().dataSource(source).target("29").load().migrate();
+            assertThat(db.queryForObject("SELECT expiration_reason FROM companion_request WHERE status = 'EXPIRED'",
+                    String.class)).isEqualTo("UNKNOWN");
+            assertThat(db.queryForObject("SELECT expiration_reason FROM companion_request WHERE status = 'ACCEPTED'",
+                    String.class)).isNull();
         }
     }
 
