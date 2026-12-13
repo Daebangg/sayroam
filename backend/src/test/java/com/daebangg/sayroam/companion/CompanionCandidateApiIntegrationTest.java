@@ -102,15 +102,11 @@ class CompanionCandidateApiIntegrationTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void listsOverlapsWhenTheOwnersTravelPeriodHasPassed() throws Exception {
+    void rejectsCandidateLookupWhenTheOwnersTravelPeriodHasPassed() throws Exception {
         long own = search(owner, -4, -1);
-        long match = search(member("지난 기간 후보", null, null), -6, -3);
 
-        candidates(own, 0, 20).andExpect(status().isOk())
-                .andExpect(jsonPath("$.candidates[*].searchId").value(contains((int) match)))
-                .andExpect(jsonPath("$.candidates[0].overlapStartDate").value(today.minusDays(4).toString()))
-                .andExpect(jsonPath("$.candidates[0].overlapEndDate").value(today.minusDays(3).toString()))
-                .andExpect(jsonPath("$.candidates[0].overlapDays").value(2));
+        candidates(own, 0, 20).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMPANION_SEARCH_EXPIRED"));
     }
 
     @Test

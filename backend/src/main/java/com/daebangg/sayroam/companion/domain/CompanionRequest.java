@@ -81,24 +81,25 @@ public class CompanionRequest extends BaseTimeEntity {
         this.status = CompanionRequestStatus.PENDING;
     }
 
-    public boolean respond(long userId, Decision decision, boolean matchingAvailable, LocalDateTime now) {
+    public boolean respond(long userId, Decision decision, boolean matchingAvailable, LocalDate today,
+                           LocalDateTime now) {
         requireReceiver(userId);
-        if (decision == null || now == null) {
+        if (decision == null || today == null || now == null) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
-        expireIfUnavailable(matchingAvailable);
+        expireIfUnavailable(matchingAvailable && !senderSearch.isPeriodOver(today) && !receiverSearch.isPeriodOver(today));
         if (status == decision.status || status == CompanionRequestStatus.EXPIRED) return false;
         if (status != CompanionRequestStatus.PENDING) {
             throw new BusinessException(CompanionSearchErrorCode.COMPANION_REQUEST_ALREADY_ANSWERED);
         }
         if (decision == Decision.ACCEPTED) {
-            senderSearch.validateCandidateSearch();
-            receiverSearch.validateCandidateSearch();
+            senderSearch.validateCandidateSearch(today);
+            receiverSearch.validateCandidateSearch(today);
         }
         status = decision.status;
         respondedAt = now;
         if (decision == Decision.ACCEPTED) {
-            confirmSearches();
+            confirmSearches(today);
         }
         return true;
     }
@@ -109,10 +110,10 @@ public class CompanionRequest extends BaseTimeEntity {
         }
     }
 
-    private void confirmSearches() {
+    private void confirmSearches(LocalDate today) {
         ensureAccepted();
-        senderSearch.confirm();
-        receiverSearch.confirm();
+        senderSearch.confirm(today);
+        receiverSearch.confirm(today);
     }
 
     public void linkRoom(Long roomId) {

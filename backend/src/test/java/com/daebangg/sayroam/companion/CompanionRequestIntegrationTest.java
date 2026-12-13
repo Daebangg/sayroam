@@ -255,6 +255,20 @@ class CompanionRequestIntegrationTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void editingAnExpiredRecruitmentRequiresReopeningAndDoesNotRevivePendingRequests() {
+        long id = companionService.send(sender.getId(), source, target).requestId();
+        jdbc.update("UPDATE companion_search SET start_date = ?, end_date = ? WHERE id = ?",
+                today.minusDays(4), today.minusDays(1), target);
+
+        assertThat(companionService.update(receiver.getId(), target, conditions(today)).status())
+                .isEqualTo(CompanionSearchStatus.CLOSED);
+        companionService.changeStatus(receiver.getId(), target, CompanionSearchStatus.ACTIVE);
+
+        assertThat(companionService.find(sender.getId(), id).status()).isEqualTo(CompanionRequestStatus.EXPIRED);
+        assertThat(companionService.find(receiver.getId(), id).status()).isEqualTo(CompanionRequestStatus.EXPIRED);
+    }
+
+    @Test
     void invalidatedRequestsStayExpiredAfterConditionsAreRestored() {
         long id = companionService.send(sender.getId(), source, target).requestId();
         companionService.update(receiver.getId(), target, conditions(today.plusMonths(1)));

@@ -15,7 +15,7 @@ class CompanionMatchingJobTest {
     @Test
     void rejectsInvalidClaimTokensBeforeChangingTheJob() {
         LocalDateTime now = LocalDateTime.of(2030, 4, 1, 0, 0);
-        CompanionSearch search = CompanionSearch.builder().userId(1L).destinationId(1L)
+        CompanionSearch search = CompanionSearch.builder().today(now.toLocalDate()).userId(1L).destinationId(1L)
                 .period(new TravelPeriod(LocalDate.of(2030, 4, 1), LocalDate.of(2030, 4, 3))).build();
         ReflectionTestUtils.setField(search, "id", 1L);
         CompanionMatchingJob job = new CompanionMatchingJob(search, now);

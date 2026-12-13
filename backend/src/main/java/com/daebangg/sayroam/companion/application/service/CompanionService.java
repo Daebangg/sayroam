@@ -55,7 +55,9 @@ public class CompanionService {
         lockOwner(userId);
         requireAvailableActiveSlot(userId);
         requireActiveDestination(command.destinationId());
+₩        LocalDate today = LocalDate.now(KOREA_ZONE);
         CompanionSearch search = CompanionSearch.builder()
+                .today(today)
                 .userId(userId)
                 .destinationId(command.destinationId())
                 .period(new TravelPeriod(command.startDate(), command.endDate()))
@@ -70,7 +72,7 @@ public class CompanionService {
                 ? findTravelStyleAnswers(userId) : command.travelStyle());
         companionSearchRepository.save(search);
         enqueueMatching(search);
-        return result(search);
+        return result(search, today);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -82,13 +84,14 @@ public class CompanionService {
             search.updateTravelStyle(command.travelStyle());
         }
         search.requireCompleteTravelStyle();
+        LocalDate today = LocalDate.now(KOREA_ZONE);
         search.update(command.destinationId(), new TravelPeriod(command.startDate(), command.endDate()),
                 command.preferredGender(), new AgeRange(command.preferredMinAge(), command.preferredMaxAge()),
-                command.title(), command.introduction(), command.showAge(), command.showGender());
+                command.title(), command.introduction(), command.showAge(), command.showGender(), today);
         companionSearchRepository.flush();
-        refreshPending(id);
-        enqueueMatching(search);
-        return result(search);
+        refreshPending(id, today);
+        if (search.canMatch(today)) enqueueMatching(search);
+        return result(search, today);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -102,13 +105,14 @@ public class CompanionService {
                 requireActiveDestination(search.getDestinationId());
             }
         }
-        search.changeStatus(status);
+        LocalDate today = LocalDate.now(KOREA_ZONE);
+        search.changeStatus(status, today);
         companionSearchRepository.flush();
-        if (status == CompanionSearchStatus.CLOSED) refreshPending(id);
+        if (status == CompanionSearchStatus.CLOSED) refreshPending(id, today);
         if (reopening) {
             enqueueMatching(search);
         }
-        return result(search);
+        return result(search, today);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -128,7 +132,7 @@ public class CompanionService {
                 Math.min(searchId, candidateSearchId), Math.max(searchId, candidateSearchId));
         if (existing.isPresent()) {
             CompanionRequest request = existing.get();
-            expireIfInvalid(request);
+            expireIfInvalid(request, LocalDate.now(KOREA_ZONE));
             return result(request, userId);
         }
         if (!eligible(mine, other)) {
@@ -149,8 +153,9 @@ public class CompanionService {
         // 단건 요청을 먼저 잠그지 않고, 두 모집의 대기 요청을 ID 순으로 함께 잠근다.
         List<CompanionRequest> pending = companionRequestRepository.findPendingForUpdate(searchIds);
         CompanionRequest request = ownedRequest(userId, requestId);
-        boolean available = !request.isPending() || eligible(request, LocalDate.now(KOREA_ZONE));
-        if (request.respond(userId, decision, available, LocalDateTime.now(ZoneOffset.UTC))) {
+        LocalDate today = LocalDate.now(KOREA_ZONE);
+        boolean available = !request.isPending() || eligible(request, today);
+        if (request.respond(userId, decision, available, today, LocalDateTime.now(ZoneOffset.UTC))) {
             boolean accepted = decision == CompanionRequest.Decision.ACCEPTED;
             if (accepted) {
                 completeAcceptance(request, pending);
@@ -191,7 +196,7 @@ public class CompanionService {
     public CompanionMatchingStatusResult findMatchingStatus(long userId, long searchId) {
         CompanionSearch search = companionSearchRepository.findAccessible(userId, searchId)
                 .orElseThrow(() -> new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_NOT_FOUND));
-        CompanionSearchResult result = result(search);
+        CompanionSearchResult result = result(search, LocalDate.now(KOREA_ZONE));
         return new CompanionMatchingStatusResult(searchId, result.matchingRevision(), result.matchingStatus());
     }
 
@@ -199,10 +204,11 @@ public class CompanionService {
         validateCandidatePage(query.page(), query.size());
         CompanionSearch search = companionSearchRepository.findAccessible(userId, searchId)
                 .orElseThrow(() -> new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_NOT_FOUND));
-        search.validateCandidateSearch();
+        LocalDate today = LocalDate.now(KOREA_ZONE);
+        search.validateCandidateSearch(today);
         return queryCandidates(searchId, userId, search.getDestinationId(), search.getPeriod(),
                 search.getPreferredGender(), search.getPreferredAgeRange(), query.titleQuery(), query.page(), query.size(), query.sort(),
-                search.travelStyleAnswers());
+                search.travelStyleAnswers(), today);
     }
 
     public CompanionCandidateResult.Page previewCandidates(long userId, PreviewCompanionCandidatesQuery query) {
@@ -213,7 +219,7 @@ public class CompanionService {
         return queryCandidates(null, userId, query.destinationId(), period, query.preferredGender(), preferredAgeRange,
                 query.titleQuery(), query.page(), query.size(), query.sort(),
                 query.travelStyle() == null ? findTravelStyleAnswers(userId)
-                        : new RecruitmentTravelStyle(query.travelStyle()).answers());
+                        : new RecruitmentTravelStyle(query.travelStyle()).answers(), LocalDate.now(KOREA_ZONE));
     }
 
     public CompanionRequestResult find(long userId, long requestId) {
@@ -237,7 +243,7 @@ public class CompanionService {
     private CompanionCandidateResult.Page queryCandidates(Long searchId, long userId, long destinationId, TravelPeriod period,
                                                           Gender preferredGender, AgeRange preferredAgeRange,
                                                           String titleQuery, int page, int size, CompanionCandidateSort sort,
-                                                          Map<String, Integer> myAnswers) {
+                                                          Map<String, Integer> myAnswers, LocalDate ageReferenceDate) {
         String keyword = titleQuery == null ? "" : titleQuery.strip();
         if (keyword.codePointCount(0, keyword.length()) > CompanionSearch.MAX_TITLE_LENGTH) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
@@ -245,7 +251,6 @@ public class CompanionService {
         if (sort == CompanionCandidateSort.STYLE && !TravelStyleMatch.isComplete(myAnswers)) {
             throw new BusinessException(CompanionSearchErrorCode.TRAVEL_STYLE_REQUIRED);
         }
-        LocalDate ageReferenceDate = LocalDate.now(KOREA_ZONE);
         CompanionQueryRepository.CandidateQuery query = new CompanionQueryRepository.CandidateQuery(
                 searchId, userId, destinationId, period, preferredGender, preferredAgeRange, keyword, ageReferenceDate,
                 (long) page * size, size + 1, sort == CompanionCandidateSort.STYLE, myAnswers);
@@ -280,10 +285,10 @@ public class CompanionService {
                 .collect(Collectors.toMap(TravelStyleAnswerResult::code, TravelStyleAnswerResult::score));
     }
 
-    private CompanionSearchResult result(CompanionSearch search) {
+    private CompanionSearchResult result(CompanionSearch search, LocalDate today) {
         CompanionMatchingJob latest = companionMatchingJobRepository.findLatestBySearchIds(List.of(search.getId())).stream()
                 .findFirst().orElse(null);
-        return CompanionSearchResult.from(search, search.matchingStatus(latest, LocalDate.now(KOREA_ZONE)));
+        return CompanionSearchResult.from(search, search.matchingStatus(latest, today));
     }
 
     private CompanionRequestResult result(CompanionRequest request, long userId) {
@@ -336,13 +341,13 @@ public class CompanionService {
         }
     }
 
-    private void refreshPending(long searchId) {
-        companionRequestRepository.findPendingForUpdate(searchId).forEach(this::expireIfInvalid);
+    private void refreshPending(long searchId, LocalDate today) {
+        companionRequestRepository.findPendingForUpdate(searchId).forEach(request -> expireIfInvalid(request, today));
     }
 
-    private void expireIfInvalid(CompanionRequest request) {
+    private void expireIfInvalid(CompanionRequest request, LocalDate today) {
         if (request.isPending()) {
-            request.expireIfUnavailable(eligible(request, LocalDate.now(KOREA_ZONE)));
+            request.expireIfUnavailable(eligible(request, today));
         }
     }
 
