@@ -25,6 +25,9 @@ import type {
     RequestDecision,
 } from "@/hooks/matching.types";
 
+type ExpirationReason = NonNullable<CompanionRequest["expirationReason"]>;
+type RequestOutcome = boolean | { expired: ExpirationReason };
+
 type DiscoveryProps = {
     confirmed?: boolean;
     onOpenChat?: (request: CompanionRequest) => void;
@@ -34,8 +37,11 @@ type DiscoveryProps = {
     destination: string;
     requestActions?:
         | {
-              send: (candidateId: number) => boolean | Promise<boolean>;
-              respond: (requestId: number, status: RequestDecision) => boolean | Promise<boolean>;
+              send: (candidateId: number) => RequestOutcome | Promise<RequestOutcome>;
+              respond: (
+                  requestId: number,
+                  status: RequestDecision,
+              ) => RequestOutcome | Promise<RequestOutcome>;
               responseBusyId?: number | undefined;
               responseUncertain?: ReadonlySet<number>;
               busyId?: number | undefined;
@@ -180,6 +186,7 @@ export function RecruitmentDiscovery({
 
     const dialogTitleId = useId();
     const [recipientId, setRecipientId] = useState<number>();
+    const [expirationNotice, setExpirationNotice] = useState<ExpirationReason>();
     const [sentNotice, setSentNotice] = useState<number>();
     const recipient = candidates.find(
         (candidate) =>
@@ -188,7 +195,9 @@ export function RecruitmentDiscovery({
     async function confirmRequest() {
         if (!recipient || !requestActions || historyUnavailable) return;
         setRecipientId(undefined);
-        if (await requestActions.send(recipient.searchId)) setSentNotice(recipient.searchId);
+        const outcome = await requestActions.send(recipient.searchId);
+        if (typeof outcome === "object") setExpirationNotice(outcome.expired);
+        else if (outcome) setSentNotice(recipient.searchId);
     }
     const [response, setResponse] = useState<{ requestId: number; status: RequestDecision }>();
     const [responseNotice, setResponseNotice] = useState<RequestDecision>();
@@ -209,16 +218,23 @@ export function RecruitmentDiscovery({
         )
             return;
         const { requestId, status } = response;
-        if (await requestActions.respond(requestId, status)) {
-            setResponseNotice(status);
-        }
+        const outcome = await requestActions.respond(requestId, status);
+        if (typeof outcome === "object") {
+            if (statusFilter === "RECEIVED") setStatusFilter("EXPIRED");
+            if (selectedAction?.requestId !== requestId) setExpirationNotice(outcome.expired);
+        } else if (outcome) setResponseNotice(status);
         setResponse(undefined);
     }
     const accepted = archived.find((item) => item.status === "ACCEPTED");
     function requestAction(
         candidate: Pick<
             Candidate,
-            "searchId" | "requestId" | "requestStatus" | "direction" | "canRequest"
+            | "searchId"
+            | "requestId"
+            | "requestStatus"
+            | "expirationReason"
+            | "direction"
+            | "canRequest"
         >,
         placement: "card" | "details",
     ) {
@@ -288,6 +304,7 @@ export function RecruitmentDiscovery({
                   searchId: selectedArchived.candidateSearchId,
                   requestId: selectedArchived.requestId,
                   requestStatus: selectedArchived.status,
+                  expirationReason: selectedArchived.expirationReason,
                   direction: selectedArchived.direction,
               }
             : undefined);
@@ -495,6 +512,7 @@ export function RecruitmentDiscovery({
                                                         searchId: request.candidateSearchId,
                                                         requestId: request.requestId,
                                                         requestStatus: request.status,
+                                                        expirationReason: request.expirationReason,
                                                         direction: request.direction,
                                                     },
                                                     "card",
@@ -568,6 +586,12 @@ export function RecruitmentDiscovery({
                     busy={requestActions?.responseBusyId !== undefined}
                     onCancel={() => setResponse(undefined)}
                     onConfirm={() => void confirmResponse()}
+                />
+            )}
+            {expirationNotice && (
+                <Toast
+                    message={t(`companionRequests.expirationReasons.${expirationNotice}`)}
+                    onDismiss={() => setExpirationNotice(undefined)}
                 />
             )}
             {responseNotice && (

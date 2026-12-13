@@ -6,7 +6,8 @@ import {
 } from "@/hooks/api/matching/useCompanionMatching";
 import type { MatchingRegistration } from "@/hooks/matching.types";
 import { PreviewChatContext } from "@/hooks/usePreviewChat";
-import { Avatar, Button, Badge } from "@/components/ui";
+import { Avatar, Button } from "@/components/ui";
+import { RecruitmentStatusBadge } from "@/components/features/matching/RecruitmentStatusBadge";
 import { useTranslation } from "react-i18next";
 import { MatchingPage, type RecruitmentPreview } from "@/pages/matching/MatchingPage";
 import { confirmedSearchId } from "@/data/previewCompanion";
@@ -88,8 +89,23 @@ const confirmedPost = recruitment(
     "CONFIRMED",
 );
 
+const expiredPost = {
+    ...recruitment(
+        5,
+        {
+            destinationId: 1,
+            title: "제주 동백꽃길을 함께 걸어요",
+            introduction: "동백꽃을 보고 위미항 근처에서 따뜻한 차를 마셔요.",
+            startDate: "2026-12-05",
+            endDate: "2026-12-07",
+        },
+        "EXPIRED",
+    ),
+    updatedAt: "2026-12-01T03:00:00Z",
+};
+
 // 목업을 나갔다 돌아와도 같은 탭에서 작성한 모집과 예시 결과를 확인할 수 있다.
-let previewPosts = [jejuPost, confirmedPost, busanPost, closedPost];
+let previewPosts = [jejuPost, confirmedPost, busanPost, closedPost, expiredPost];
 
 function candidatesFor(post: MatchingRegistration) {
     if (post.destinationId !== jejuPost.destinationId || post.status !== "ACTIVE") return [];
@@ -158,9 +174,11 @@ export function MatchingPreview({ screen }: { screen: Screen }) {
                 reload: () => {},
                 save: (body, id) => {
                     if (id === undefined && limitReached) return Promise.resolve(undefined);
+                    const previous = searches.find((item) => item.id === id);
                     const post = recruitment(
                         id ?? Math.max(0, ...searches.map((value) => value.id)) + 1,
                         body,
+                        previous && previous.status !== "ACTIVE" ? "CLOSED" : "ACTIVE",
                     );
                     update([post, ...searches.filter((value) => value.id !== post.id)]);
                     return Promise.resolve(post);
@@ -198,7 +216,7 @@ export function MatchingPreview({ screen }: { screen: Screen }) {
         return (
             <main id="main-content" className="join-room" tabIndex={-1}>
                 <div className="join-room__card">
-                    <Badge tone="success" label={t("companionRequests.ACCEPTED")} />
+                    <RecruitmentStatusBadge status="CONFIRMED" />
                     <Avatar size="large" src={room.mate.profileImageUrl} />
                     <h1>{t("mockup.roomReady", { name: room.mate.nickname })}</h1>
                     <p>{post.title}</p>

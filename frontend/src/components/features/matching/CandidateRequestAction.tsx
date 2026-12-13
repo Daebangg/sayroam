@@ -5,7 +5,7 @@ import type { Candidate } from "@/hooks/matching.types";
 type CandidateRequestActionProps = {
     candidate: Pick<
         Candidate,
-        "searchId" | "canRequest" | "requestId" | "requestStatus" | "direction"
+        "searchId" | "canRequest" | "requestId" | "requestStatus" | "expirationReason" | "direction"
     >;
     placement: "card" | "details";
     busyId?: number | undefined;
@@ -70,6 +70,17 @@ export function CandidateRequestAction({
             </div>
         );
     if (!requestStatus && (!candidate.canRequest || !onApply)) return null;
+    const expirationMessage =
+        requestStatus === "EXPIRED"
+            ? t(`companionRequests.expirationReasons.${candidate.expirationReason ?? "UNKNOWN"}`)
+            : undefined;
+    if (placement === "details" && expirationMessage) {
+        return (
+            <p className="request-expiration-reason" role="status">
+                {expirationMessage}
+            </p>
+        );
+    }
     const label =
         requestStatus === "PENDING"
             ? direction === "SENT"
@@ -83,9 +94,7 @@ export function CandidateRequestAction({
                     ? "edit"
                     : placement === "details" && requestStatus === "REJECTED"
                       ? "delete"
-                      : placement === "details" && requestStatus === "EXPIRED"
-                        ? "cancel"
-                        : "brand"
+                      : "brand"
             }
             className={className}
             data-request-status={requestStatus ?? undefined}
@@ -116,7 +125,7 @@ export function CandidateRequestAction({
         <Tooltip
             touchHint
             className="candidate-request-status"
-            content={t(`companionRequests.hints.${hint}`)}
+            content={expirationMessage ?? t(`companionRequests.hints.${hint}`)}
         >
             <span tabIndex={0} role="group" aria-label={t(`companionRequests.${label}`)}>
                 {button}

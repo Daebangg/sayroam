@@ -915,6 +915,9 @@
         "noRegistrations": "아직 모집한 롬 메이트가 없어요",
         "active": "모집 중",
         "closed": "모집 종료",
+        "expired": "기간 만료",
+        "expiredHint": "여행 기간이 끝났어요. 일정을 수정한 뒤 모집을 재개할 수 있어요.",
+        "editPeriod": "일정 수정",
         "edit": "수정",
         "close": "모집 종료",
         "styleLabels": {
@@ -1246,6 +1249,14 @@
         "unavailable": "이 요청 내역을 열 수 없어요.",
         "loadError": "요청 정보를 불러오지 못했어요.",
         "statusLabel": "신청 상태",
+        "expirationReasons": {
+            "PERIOD_EXPIRED": "함께할 수 있는 여행 기간이 지났어요.",
+            "RECRUITMENT_CLOSED": "모집이 종료됐어요.",
+            "MATCH_CONFIRMED": "다른 동행이 확정됐어요.",
+            "CONDITIONS_CHANGED": "모집 조건이 달라져 더 이상 매칭할 수 없어요.",
+            "DESTINATION_UNAVAILABLE": "더 이상 이용할 수 없는 여행지예요.",
+            "UNKNOWN": "만료된 요청이에요."
+        },
         "hints": {
             "sent": "보낸 롬 메이트 신청의 응답을 기다리고 있어요",
             "incoming": "받은 롬 메이트 신청을 수락하거나 거절할 수 있어요",

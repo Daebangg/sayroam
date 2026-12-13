@@ -8,12 +8,13 @@ import type {
     RequestDecision,
 } from "@/hooks/matching.types";
 
+import { koreanDate, useKoreanDate } from "./useKoreanDate";
 import { pollWhileVisible } from "./pollWhileVisible";
 import { useRequestMutation } from "./useCompanionRequests";
 
 const SEARCH_DELAY_MS = 8_000;
 
-async function readCandidates(searchId: number, signal: AbortSignal) {
+async function readCandidates(searchId: number, today: string, signal: AbortSignal) {
     const candidates = new Map<number, CandidateResult["candidates"][number]>();
     for (let page = 0; ; page++) {
         const result = await api.call("listCompanionCandidates", {
@@ -21,7 +22,9 @@ async function readCandidates(searchId: number, signal: AbortSignal) {
             signal,
         });
         signal.throwIfAborted();
-        for (const candidate of result.candidates) candidates.set(candidate.searchId, candidate);
+        for (const candidate of result.candidates) {
+            if (candidate.overlapEndDate >= today) candidates.set(candidate.searchId, candidate);
+        }
         if (!result.hasNext || result.candidates.length === 0) break;
     }
     return candidates;
@@ -45,6 +48,7 @@ export function useRecruitmentResults(
     confirmed: boolean,
     onAccepted: (request: CompanionRequest) => void,
 ) {
+    const today = useKoreanDate();
     const [state, setState] = useState<ResultState>({ phase: "searching" });
     const [attempt, setAttempt] = useState(0);
     const mutation = useRequestMutation<number>();
@@ -96,7 +100,7 @@ export function useRecruitmentResults(
                     }
                     const [candidateResult, historyResult] = await Promise.allSettled([
                         includeCandidates
-                            ? readCandidates(searchId, signal)
+                            ? readCandidates(searchId, today, signal)
                             : Promise.resolve(
                                   new Map<number, CandidateResult["candidates"][number]>(),
                               ),
@@ -146,6 +150,10 @@ export function useRecruitmentResults(
                             candidates.set(candidate.searchId, {
                                 ...candidate,
                                 requestStatus: finalCandidateStatus ?? request.status,
+                                expirationReason:
+                                    finalCandidateStatus === "EXPIRED"
+                                        ? (candidate.expirationReason ?? request.expirationReason)
+                                        : request.expirationReason,
                                 direction: request.direction,
                                 requestId: request.requestId,
                                 canRequest: false,
@@ -172,7 +180,7 @@ export function useRecruitmentResults(
             },
             () => setState({ phase: "offline" }),
         );
-    }, [searchId, revision, waitForJob, attempt, includeCandidates, confirmed]);
+    }, [searchId, revision, waitForJob, attempt, includeCandidates, confirmed, today]);
     return {
         state,
         busyId: mutation.busyKey,
@@ -204,6 +212,7 @@ export function useRecruitmentResults(
                                   ? {
                                         ...candidate,
                                         requestStatus: result.status,
+                                        expirationReason: result.expirationReason,
                                         direction: result.direction,
                                         canRequest: false,
                                     }
@@ -215,11 +224,18 @@ export function useRecruitmentResults(
                       },
             );
             setAttempt((value) => value + 1);
+            if (result.status === "EXPIRED")
+                return { expired: result.expirationReason ?? "UNKNOWN" };
             return result.status === status;
         },
         uncertain: mutation.uncertain,
         async send(candidateSearchId: number) {
             if (confirmed || state.phase !== "loaded" || state.historyUnavailable) return false;
+            const candidate = state.candidates.find((item) => item.searchId === candidateSearchId);
+            if (!candidate || candidate.overlapEndDate < koreanDate()) {
+                setAttempt((n) => n + 1);
+                return { expired: "PERIOD_EXPIRED" as const };
+            }
             const result = await mutation.run(candidateSearchId, (signal) =>
                 api.call("sendCompanionRequest", {
                     params: { path: { searchId } },
@@ -242,12 +258,15 @@ export function useRecruitmentResults(
                                         direction: result.direction,
                                         requestId: result.requestId,
                                         requestStatus: result.status,
+                                        expirationReason: result.expirationReason,
                                     }
                                   : candidate,
                           ),
                       },
             );
             setAttempt((n) => n + 1);
+            if (result.status === "EXPIRED")
+                return { expired: result.expirationReason ?? "UNKNOWN" };
             return result.status === "PENDING" && result.direction === "SENT";
         },
         retryHistory: () => {
@@ -316,7 +335,7 @@ export function useMatchedRecruitments(
                     (item) => item.status === "ACCEPTED" && item.searchId === post.id,
                 );
                 if (!request) return;
-                if (post.status === "ACTIVE" && request.roomId !== null) changed = true;
+                if (post.status !== "CONFIRMED" && request.roomId !== null) changed = true;
                 if (post.status === "CONFIRMED") confirmations.set(post.id, request);
             });
             setAccepted(confirmations);
