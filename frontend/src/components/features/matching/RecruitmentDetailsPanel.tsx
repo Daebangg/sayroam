@@ -315,14 +315,13 @@ function PanelContent({
                 <RecruitmentStyleDetails candidate={candidate} registration={registration} />
             </div>
             <footer className="matching-details-panel__footer">
+                {status === "EXPIRED" && (
+                    <p className="request-expiration-reason">{t("matchingFlow.expiredHint")}</p>
+                )}
                 {registration && requestAction}
                 {onViewResults && (
                     <Button key={postId} variant="highlight" onClick={onViewResults}>
-                        {t(
-                            status === "CONFIRMED"
-                                ? "rooms.history"
-                                : "roamMatePreview.viewResults",
-                        )}
+                        {t(status !== "ACTIVE" ? "rooms.history" : "roamMatePreview.viewResults")}
                     </Button>
                 )}
                 <div className="matching-details-panel__actions">
@@ -332,13 +331,17 @@ function PanelContent({
                         </Button>
                     )}
                     {candidate && requestAction}
-                    {registration && status === "ACTIVE" && onEdit && (
+                    {registration && status !== "CONFIRMED" && onEdit && (
                         <Button
                             variant="edit"
                             disabled={busy || !registration.destinationId}
                             onClick={onEdit}
                         >
-                            {t("matchingFlow.edit")}
+                            {t(
+                                status === "EXPIRED"
+                                    ? "matchingFlow.editPeriod"
+                                    : "matchingFlow.edit",
+                            )}
                         </Button>
                     )}
                     <Button variant="close" onClick={onClose}>

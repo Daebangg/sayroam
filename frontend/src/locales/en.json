@@ -915,6 +915,9 @@
         "noRegistrations": "You have no registrations yet",
         "active": "Open",
         "closed": "Closed",
+        "expired": "Expired",
+        "expiredHint": "Your trip dates have passed. Edit the dates to reopen recruitment.",
+        "editPeriod": "Edit dates",
         "edit": "Edit",
         "close": "Close recruitment",
         "styleLabels": {
@@ -1246,6 +1249,14 @@
         "unavailable": "This request history is unavailable.",
         "loadError": "Could not load requests.",
         "statusLabel": "Request status",
+        "expirationReasons": {
+            "PERIOD_EXPIRED": "The overlapping travel dates have passed.",
+            "RECRUITMENT_CLOSED": "Recruitment has closed.",
+            "MATCH_CONFIRMED": "Another match was confirmed.",
+            "CONDITIONS_CHANGED": "The updated preferences no longer match.",
+            "DESTINATION_UNAVAILABLE": "This destination is no longer available.",
+            "UNKNOWN": "This request has expired."
+        },
         "hints": {
             "sent": "Waiting for a response to your Roam Mate request",
             "incoming": "You can accept or decline the incoming Roam Mate request",

@@ -192,6 +192,12 @@ export const roamMateCandidates: CandidateResult["candidates"] = [
         gender: sampleGenders[index % sampleGenders.length] ?? null,
         travelStyleMatch: index % 2 === 0 ? similarStyle : styleToDiscuss,
         searchId: 100 + index,
+        ...(index === 8 && {
+            requestId: 608,
+            requestStatus: "EXPIRED" as const,
+            expirationReason: "RECRUITMENT_CLOSED" as const,
+            direction: "SENT" as const,
+        }),
         ...(index === 0 && {
             requestId: 504,
             requestStatus: "REJECTED" as const,

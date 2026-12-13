@@ -11112,6 +11112,14 @@ div.trip-chat__notice .ui-button-plain {
     filter: drop-shadow(0 0 0.6px var(--status-ink));
 }
 
+.request-expiration-reason {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--secondary-text);
+    overflow-wrap: anywhere;
+}
 .candidate-request-status > span {
     display: inline-flex;
 }

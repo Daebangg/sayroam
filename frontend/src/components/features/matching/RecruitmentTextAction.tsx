@@ -4,11 +4,17 @@ import type { RecruitmentAction } from "./RecruitmentActionDialog";
 
 type RecruitmentTextActionProps = {
     action: RecruitmentAction;
+    label?: string | undefined;
     disabled?: boolean;
     onClick: () => void;
 };
 
-export function RecruitmentTextAction({ action, disabled, onClick }: RecruitmentTextActionProps) {
+export function RecruitmentTextAction({
+    action,
+    label,
+    disabled,
+    onClick,
+}: RecruitmentTextActionProps) {
     const { t } = useTranslation();
     return (
         <Button
@@ -18,7 +24,7 @@ export function RecruitmentTextAction({ action, disabled, onClick }: Recruitment
             onClick={onClick}
         >
             {action === "edit" && <Icon name="edit" />}
-            {t(`matchingFlow.${action}`)}
+            {label ?? t(`matchingFlow.${action}`)}
         </Button>
     );
 }
