@@ -27,17 +27,19 @@ interface CompanionQueryJpaRepository
                   and c.status = ACTIVE
                   and c.period.startDate <= :endDate
                   and c.period.endDate >= :startDate
+                  and c.period.endDate >= :today
+                  and :endDate >= :today
                   and c.userId <> :ownerId
                   and (:preferredGender is null or candidate.gender = :preferredGender)
                   and (c.preferredGender is null or owner.gender = c.preferredGender)
                   and (:preferredMinAge is null
-                       or (:ageReferenceDate - candidate.birthDate) by year >= :preferredMinAge)
+                       or (:today - candidate.birthDate) by year >= :preferredMinAge)
                   and (:preferredMaxAge is null
-                       or (:ageReferenceDate - candidate.birthDate) by year <= :preferredMaxAge)
+                       or (:today - candidate.birthDate) by year <= :preferredMaxAge)
                   and (c.preferredAgeRange.minAge is null
-                       or (:ageReferenceDate - owner.birthDate) by year >= c.preferredAgeRange.minAge)
+                       or (:today - owner.birthDate) by year >= c.preferredAgeRange.minAge)
                   and (c.preferredAgeRange.maxAge is null
-                       or (:ageReferenceDate - owner.birthDate) by year <= c.preferredAgeRange.maxAge)
+                       or (:today - owner.birthDate) by year <= c.preferredAgeRange.maxAge)
             """;
 
     @Override
@@ -45,7 +47,7 @@ interface CompanionQueryJpaRepository
         AgeRange ageRange = query.preferredAgeRange();
         return findCandidates(query.searchId(), query.ownerId(), query.destinationId(), query.period().startDate(),
                 query.period().endDate(), query.preferredGender(), ageRange == null ? null : ageRange.minAge(),
-                ageRange == null ? null : ageRange.maxAge(), query.titleQuery(), query.ageReferenceDate(),
+                ageRange == null ? null : ageRange.maxAge(), query.titleQuery(), query.today(),
                 query.offset(), query.limit(), query.styleSort(), query.travelStyle().get("planning"),
                 query.travelStyle().get("daily-pace"), query.travelStyle().get("time-together"),
                 query.travelStyle().get("spending"));
@@ -104,11 +106,11 @@ interface CompanionQueryJpaRepository
             select new com.daebangg.sayroam.companion.application.dto.CompanionCandidateResult(
                 r.searchId, r.nickname, r.profileImageUrl, r.startDate, r.endDate,
                 r.overlapStart, r.overlapEnd, r.overlapDays, r.title, search.updatedAt, search.introduction,
-                case when search.showAge then cast((:ageReferenceDate - profile.birthDate) by year as Integer)
+                case when search.showAge then cast((:today - profile.birthDate) by year as Integer)
                      else null end,
                 case when search.showGender then profile.gender else null end, r.userId, search.travelStyle,
-                req.id, req.status, req.senderId, :ownerId,
-                case when :searchId is not null and r.overlapEnd >= :ageReferenceDate
+                req.id, req.status, req.expirationReason, req.senderId, :ownerId,
+                case when :searchId is not null
                      and exists (select d.id from Destination d where d.id = :destinationId and d.active = true)
                      then true else false end
             )
@@ -131,7 +133,7 @@ interface CompanionQueryJpaRepository
             @Param("preferredMinAge") Integer preferredMinAge,
             @Param("preferredMaxAge") Integer preferredMaxAge,
             @Param("titleQuery") String titleQuery,
-            @Param("ageReferenceDate") LocalDate ageReferenceDate,
+            @Param("today") LocalDate today,
             @Param("offset") long offset,
             @Param("limit") int limit,
             @Param("styleSort") boolean styleSort,
@@ -157,7 +159,7 @@ interface CompanionQueryJpaRepository
             join User owner on owner.id = :ownerId and owner.deletedAt is null
             join User candidate on candidate.id = c.userId and candidate.deletedAt is null
             """ + ELIGIBLE_CANDIDATES + """
-              and c.id > :afterId and least(c.period.endDate, :endDate) >= :ageReferenceDate
+              and c.id > :afterId
             order by c.id
             limit :limit
             """)
@@ -169,7 +171,7 @@ interface CompanionQueryJpaRepository
             @Param("preferredGender") Gender preferredGender,
             @Param("preferredMinAge") Integer preferredMinAge,
             @Param("preferredMaxAge") Integer preferredMaxAge,
-            @Param("ageReferenceDate") LocalDate today,
+            @Param("today") LocalDate today,
             @Param("afterId") long afterId,
             @Param("limit") int limit);
 
@@ -187,7 +189,7 @@ interface CompanionQueryJpaRepository
             join User owner on owner.id = :ownerId and owner.deletedAt is null
             join User candidate on candidate.id = c.userId and candidate.deletedAt is null
             """ + ELIGIBLE_CANDIDATES + """
-              and c.id = :candidateId and least(c.period.endDate, :endDate) >= :ageReferenceDate
+              and c.id = :candidateId
             """)
     boolean isMatchingCandidate(
             @Param("ownerId") long ownerId,
@@ -197,7 +199,7 @@ interface CompanionQueryJpaRepository
             @Param("preferredGender") Gender preferredGender,
             @Param("preferredMinAge") Integer preferredMinAge,
             @Param("preferredMaxAge") Integer preferredMaxAge,
-            @Param("ageReferenceDate") LocalDate today,
+            @Param("today") LocalDate today,
             @Param("candidateId") long candidateId);
 
     @Override

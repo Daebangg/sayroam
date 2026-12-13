@@ -1,5 +1,6 @@
 package com.daebangg.sayroam.companion.domain;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -10,7 +11,7 @@ public interface CompanionSearchRepository {
 
     Optional<Long> findOwnerId(long searchId);
 
-    long countByUserIdAndStatus(Long userId, CompanionSearchStatus status);
+    long countActiveSearches(long userId, LocalDate today);
 
     List<CompanionSearch> findByUserIdOrderByIdDesc(Long userId);
 

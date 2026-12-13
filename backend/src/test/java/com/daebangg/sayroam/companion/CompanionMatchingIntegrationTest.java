@@ -175,8 +175,9 @@ class CompanionMatchingIntegrationTest extends DatabaseIntegrationTest {
         drain();
         assertThat(discoveryCount(source)).isEqualTo(1);
 
-        long expired = companionService.create(owner, new SaveCompanionSearchCommand(destination, today.minusDays(5),
-                today.minusDays(1), null, null, null, null, null, null, null)).id();
+        long expired = companionService.create(owner, conditions(null, null, null)).id();
+        jdbc.update("UPDATE companion_search SET start_date = ?, end_date = ? WHERE id = ?",
+                today.minusDays(5), today.minusDays(1), expired);
         CompanionMatchingClaim expiredClaim = matching.claim().orElseThrow();
         matching.process(expiredClaim);
         assertThat(status(expiredClaim)).isEqualTo("SKIPPED");

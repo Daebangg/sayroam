@@ -66,7 +66,7 @@ class CompanionCandidateApiIntegrationTest extends DatabaseIntegrationTest {
         long third = search(member("세 번째", null, null), 1, 3);
         long boundary = search(member("마지막 날", null, null), 4, 7);
         search(owner, 0, 4);
-        long pastOverlap = search(member("지난 일정", null, null), -3, -1);
+        search(member("지난 일정", null, null), -3, -1);
         search(member("지난 비겹침 일정", null, null), -7, -5);
         search(member("기간 불일치", null, null), 5, 7);
 
@@ -82,7 +82,7 @@ class CompanionCandidateApiIntegrationTest extends DatabaseIntegrationTest {
         jdbc.update("UPDATE users SET deleted_at = UTC_TIMESTAMP(6) WHERE id = ?", deleted);
 
         candidates(own, 0, 3).andExpect(status().isOk())
-                .andExpect(jsonPath("$.candidates[*].searchId").value(contains((int) first, (int) pastOverlap, (int) second)))
+                .andExpect(jsonPath("$.candidates[*].searchId").value(contains((int) first, (int) second, (int) third)))
                 .andExpect(jsonPath("$.candidates[0].overlapStartDate").value(today.minusDays(1).toString()))
                 .andExpect(jsonPath("$.candidates[0].overlapDays").value(4))
                 .andExpect(jsonPath("$.candidates[0].title").value("카페 투어"))
@@ -93,8 +93,8 @@ class CompanionCandidateApiIntegrationTest extends DatabaseIntegrationTest {
                 .andExpect(jsonPath("$.candidates[0].birthDate").doesNotExist())
                 .andExpect(jsonPath("$.hasNext").value(true));
         candidates(own, 1, 3).andExpect(status().isOk())
-                .andExpect(jsonPath("$.candidates[*].searchId").value(contains((int) third, (int) boundary)))
-                .andExpect(jsonPath("$.candidates[1].overlapDays").value(1))
+                .andExpect(jsonPath("$.candidates[*].searchId").value(contains((int) boundary)))
+                .andExpect(jsonPath("$.candidates[0].overlapDays").value(1))
                 .andExpect(jsonPath("$.hasNext").value(false));
         candidates(own, Integer.MAX_VALUE, 100).andExpect(status().isOk())
                 .andExpect(jsonPath("$.candidates").isEmpty())
@@ -102,15 +102,33 @@ class CompanionCandidateApiIntegrationTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void listsOverlapsWhenTheOwnersTravelPeriodHasPassed() throws Exception {
-        long own = search(owner, -4, -1);
-        long match = search(member("지난 기간 후보", null, null), -6, -3);
+    void excludesPastOverlapsBeforeChoosingOneRecruitmentPerMember() throws Exception {
+        long own = search(owner, -5, 2);
+        long traveler = member("여행자", null, null);
+        search(traveler, -5, -1);
+        long lastDay = search(traveler, 0, 0);
+        search(member("지난 일정", null, null), -4, -1);
 
-        candidates(own, 0, 20).andExpect(status().isOk())
-                .andExpect(jsonPath("$.candidates[*].searchId").value(contains((int) match)))
-                .andExpect(jsonPath("$.candidates[0].overlapStartDate").value(today.minusDays(4).toString()))
-                .andExpect(jsonPath("$.candidates[0].overlapEndDate").value(today.minusDays(3).toString()))
-                .andExpect(jsonPath("$.candidates[0].overlapDays").value(2));
+        for (ResultActions response : List.of(candidates(own, 0, 1), preview(-5, 2))) {
+            response.andExpect(status().isOk())
+                    .andExpect(jsonPath("$.candidates[*].searchId").value(contains((int) lastDay)))
+                    .andExpect(jsonPath("$.candidates[0].overlapEndDate").value(today.toString()))
+                    .andExpect(jsonPath("$.hasNext").value(false));
+        }
+    }
+
+    @Test
+    void previewWithPastDatesCannotMatchAnOngoingRecruitment() throws Exception {
+        search(member("여행 중", null, null), -3, 2);
+        preview(-3, -1).andExpect(status().isOk()).andExpect(jsonPath("$.candidates").isEmpty());
+    }
+
+    @Test
+    void rejectsCandidateLookupWhenTheOwnersTravelPeriodHasPassed() throws Exception {
+        long own = search(owner, -4, -1);
+
+        candidates(own, 0, 20).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMPANION_SEARCH_EXPIRED"));
     }
 
     @Test

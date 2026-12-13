@@ -31,7 +31,7 @@ public interface CompanionQueryRepository {
                                                                 long afterId, int limit);
 
     record CandidateQuery(Long searchId, long ownerId, long destinationId, TravelPeriod period, Gender preferredGender,
-                          AgeRange preferredAgeRange, String titleQuery, LocalDate ageReferenceDate,
+                          AgeRange preferredAgeRange, String titleQuery, LocalDate today,
                           long offset, int limit, boolean styleSort, Map<String, Integer> travelStyle) {
     }
 }

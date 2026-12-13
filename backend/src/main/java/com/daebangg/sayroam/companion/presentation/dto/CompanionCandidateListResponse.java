@@ -4,6 +4,7 @@ import com.daebangg.sayroam.companion.application.dto.CompanionCandidateResult;
 import com.daebangg.sayroam.user.domain.Gender;
 import com.daebangg.sayroam.companion.domain.CompanionRequest;
 import com.daebangg.sayroam.companion.domain.CompanionRequestStatus;
+import com.daebangg.sayroam.companion.domain.ExpirationReason;
 import com.daebangg.sayroam.companion.domain.TravelStyleMatch;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
@@ -42,6 +43,7 @@ public record CompanionCandidateListResponse(List<Candidate> candidates, boolean
             @Nullable TravelStyleMatchResponse travelStyleMatch,
             @Nullable Long requestId,
             @Schema(enumAsRef = true) @Nullable CompanionRequestStatus requestStatus,
+            @Schema(enumAsRef = true) @Nullable ExpirationReason expirationReason,
             @Schema(enumAsRef = true) CompanionRequest.@Nullable Direction direction,
             boolean canRequest
     ) {
@@ -51,7 +53,7 @@ public record CompanionCandidateListResponse(List<Candidate> candidates, boolean
                     result.overlapDays(), result.title(), result.updatedAt().toInstant(ZoneOffset.UTC),
                     result.introduction(), result.age(), result.gender(),
                     result.travelStyleMatch() == null ? null : TravelStyleMatchResponse.from(result.travelStyleMatch()),
-                    result.requestId(), result.requestStatus(), result.direction(), result.canRequest());
+                    result.requestId(), result.requestStatus(), result.expirationReason(), result.direction(), result.canRequest());
         }
     }
 

@@ -3,7 +3,6 @@ package com.daebangg.sayroam.companion.application.dto;
 import com.daebangg.sayroam.companion.domain.AgeRange;
 import com.daebangg.sayroam.companion.domain.CompanionMatchingStatus;
 import com.daebangg.sayroam.companion.domain.CompanionSearch;
-import com.daebangg.sayroam.companion.domain.CompanionSearchStatus;
 import com.daebangg.sayroam.user.domain.Gender;
 
 import java.time.LocalDate;
@@ -19,7 +18,7 @@ public record CompanionSearchResult(
         Gender preferredGender,
         Integer preferredMinAge,
         Integer preferredMaxAge,
-        CompanionSearchStatus status,
+        CompanionSearch.CurrentStatus status,
         String title,
         LocalDateTime updatedAt,
         String introduction,
@@ -30,12 +29,13 @@ public record CompanionSearchResult(
         CompanionMatchingStatus matchingStatus
 ) {
 
-    public static CompanionSearchResult from(CompanionSearch search, CompanionMatchingStatus matchingStatus) {
+    public static CompanionSearchResult from(CompanionSearch search, LocalDate today, CompanionMatchingStatus matchingStatus) {
         AgeRange ageRange = search.getPreferredAgeRange();
         return new CompanionSearchResult(search.getId(), search.getDestinationId(), search.getRegion(),
                 search.getPeriod().startDate(), search.getPeriod().endDate(), search.getPreferredGender(),
                 ageRange == null ? null : ageRange.minAge(), ageRange == null ? null : ageRange.maxAge(),
-                search.getStatus(), search.getTitle(), search.getUpdatedAt(), search.getIntroduction(), search.isShowAge(), search.isShowGender(),
+                search.currentStatus(today),
+                search.getTitle(), search.getUpdatedAt(), search.getIntroduction(), search.isShowAge(), search.isShowGender(),
                 search.travelStyleAnswers(), search.getMatchingRevision(), matchingStatus);
     }
 }

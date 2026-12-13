@@ -17,15 +17,15 @@ class CompanionSearchValidationTest {
     void validatesTextLengthsWithoutHttpAndCountsSupplementaryCharactersAsOne() {
         String title = "😀".repeat(CompanionSearch.MAX_TITLE_LENGTH);
         String introduction = "😀".repeat(CompanionSearch.MAX_INTRODUCTION_LENGTH);
-        CompanionSearch search = CompanionSearch.builder().userId(1L).destinationId(1L).period(period)
+        CompanionSearch search = CompanionSearch.builder().today(period.startDate()).userId(1L).destinationId(1L).period(period)
                 .title(" " + title + " ").introduction(" " + introduction + " ").build();
         assertThat(search.getTitle()).isEqualTo(title);
         assertThat(search.getIntroduction()).isEqualTo(introduction);
         long revision = search.getMatchingRevision();
 
-        assertThatThrownBy(() -> CompanionSearch.builder().userId(1L).destinationId(1L).period(period)
+        assertThatThrownBy(() -> CompanionSearch.builder().today(period.startDate()).userId(1L).destinationId(1L).period(period)
                 .title(title + "😀").build()).isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> search.update(1L, period, null, null, "새 제목", introduction + "😀", false, false))
+        assertThatThrownBy(() -> search.update(1L, period, null, null, "새 제목", introduction + "😀", false, false, period.startDate()))
                 .isInstanceOf(BusinessException.class);
         assertThat(search.getTitle()).isEqualTo(title);
         assertThat(search.getIntroduction()).isEqualTo(introduction);
@@ -34,17 +34,17 @@ class CompanionSearchValidationTest {
 
     @Test
     void rejectsMissingOrNonPositiveIdentifiersWithoutDependingOnDatabaseConstraints() {
-        assertThatThrownBy(() -> CompanionSearch.builder().destinationId(1L).period(period).build())
+        assertThatThrownBy(() -> CompanionSearch.builder().today(period.startDate()).destinationId(1L).period(period).build())
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> CompanionSearch.builder().userId(0L).destinationId(1L).period(period).build())
+        assertThatThrownBy(() -> CompanionSearch.builder().today(period.startDate()).userId(0L).destinationId(1L).period(period).build())
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> CompanionSearch.builder().userId(1L).destinationId(-1L).period(period).build())
+        assertThatThrownBy(() -> CompanionSearch.builder().today(period.startDate()).userId(1L).destinationId(-1L).period(period).build())
                 .isInstanceOf(BusinessException.class);
     }
 
     @Test
     void invalidTravelStyleDoesNotReplaceTheSavedAnswersOrRevision() {
-        CompanionSearch search = CompanionSearch.builder().userId(1L).destinationId(1L).period(period).build();
+        CompanionSearch search = CompanionSearch.builder().today(period.startDate()).userId(1L).destinationId(1L).period(period).build();
         Map<String, Integer> answers = Map.of("planning", 3, "daily-pace", 3, "time-together", 3, "spending", 3);
         search.updateTravelStyle(answers);
         long revision = search.getMatchingRevision();
