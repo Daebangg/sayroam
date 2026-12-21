@@ -109,8 +109,9 @@ public interface TripApi {
             @Parameter(description = "여행 ID", example = "12") Long tripId);
 
     @Operation(operationId = "addTripPlace", summary = "여행에 장소 추가",
-            description = "장소 검색에서 고른 장소를 여행에 추가합니다. 장소 ID만 받고, 이름·분류·주소·좌표는 서버가 TourAPI에서 받아 저장합니다. "
-                    + "이미 저장된 장소는 TourAPI를 다시 조회하지 않습니다. 같은 장소를 한 여행에 여러 번 추가할 수 있습니다. "
+            description = "장소 검색(TOUR)이나 음식점·카페 검색(STORE)에서 고른 장소를 여행에 추가합니다. 출처와 장소 ID만 받고, "
+                    + "이름·분류·주소·좌표는 서버가 TourAPI나 가게 데이터에서 읽어 저장합니다. 이미 저장된 장소는 다시 조회하지 않고 재사용합니다. "
+                    + "같은 장소를 한 여행에 여러 번 추가할 수 있습니다. "
                     + "여행 채팅방에 참여 중인 멤버가 추가할 수 있습니다.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
@@ -171,7 +172,7 @@ public interface TripApi {
                                              @Parameter(description = "여행 ID", example = "12") Long tripId);
 
     @Operation(operationId = "listTripPlaces", summary = "여행에 담긴 장소 목록 조회",
-            description = "여행에 담긴 장소를 한 번에 조회합니다. 장소 검색으로 추가한 장소(TOUR)와 지도에서 직접 추가한 장소(CUSTOM)를 함께 돌려주며, "
+            description = "여행에 담긴 장소를 한 번에 조회합니다. 장소 검색으로 추가한 장소(TOUR), 음식점·카페 검색으로 추가한 가게(STORE), 지도에서 직접 추가한 장소(CUSTOM)를 함께 돌려주며, "
                     + "일차 순서대로, 일차 미정 장소는 마지막에, 같은 일차 안에서는 추가한 순서로 정렬합니다. "
                     + "저장된 정보로 응답하고 TourAPI를 다시 호출하지 않습니다. "
                     + "여행 채팅방에 참여 중인 멤버가 볼 수 있습니다.",

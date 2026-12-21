@@ -1,4 +1,6 @@
 package com.daebangg.sayroam.trip.application.dto;
 
-public record AddTripPlaceCommand(String sourceId, Integer day, String memo) {
+import com.daebangg.sayroam.place.domain.PlaceSource;
+
+public record AddTripPlaceCommand(PlaceSource source, String sourceId, Integer day, String memo) {
 }

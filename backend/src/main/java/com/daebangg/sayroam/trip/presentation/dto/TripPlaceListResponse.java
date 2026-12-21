@@ -25,7 +25,7 @@ public record TripPlaceListResponse(
     public record TripPlaceResponse(
             @Schema(description = "여행 장소 ID", example = "31")
             Long tripPlaceId,
-            @Schema(description = "추가한 방법. TOUR는 장소 검색, CUSTOM은 지도에서 직접 추가", example = "TOUR")
+            @Schema(description = "추가한 방법. TOUR는 장소 검색, STORE는 음식점·카페 검색, CUSTOM은 지도에서 직접 추가", example = "TOUR")
             PlaceSource source,
             @Schema(description = "장소 이름", example = "송정해수욕장")
             String name,

@@ -407,7 +407,7 @@ class TripControllerTest {
     @Test
     void 여행에_장소를_추가하면_201과_여행_장소_ID를_응답한다() throws Exception {
         // given
-        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(SOURCE_ID, 2, "오전에 가기")))
+        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, 2, "오전에 가기")))
                 .willReturn(TRIP_PLACE_ID);
 
         // when & then
@@ -419,9 +419,24 @@ class TripControllerTest {
     }
 
     @Test
+    void 출처를_STORE로_보내면_가게를_추가한다() throws Exception {
+        // given
+        String storeId = "MA0101202510A0009370";
+        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.STORE, storeId, 2, null)))
+                .willReturn(TRIP_PLACE_ID);
+
+        // when & then
+        mvc.perform(addTripPlaceRequest(TRIP_ID, """
+                        {"source": "STORE", "sourceId": "MA0101202510A0009370", "day": 2}
+                        """).with(login()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tripPlaceId").value(TRIP_PLACE_ID));
+    }
+
+    @Test
     void 일차와_메모_없이_장소_ID만_보내도_장소를_추가한다() throws Exception {
         // given
-        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(SOURCE_ID, null, null)))
+        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, null, null)))
                 .willReturn(TRIP_PLACE_ID);
 
         // when & then
@@ -474,7 +489,7 @@ class TripControllerTest {
     @Test
     void 일차가_여행_기간을_벗어나면_400과_에러_코드를_응답한다() throws Exception {
         // given
-        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(SOURCE_ID, 5, null)))
+        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, 5, null)))
                 .willThrow(new BusinessException(TripErrorCode.TRIP_DAY_OUT_OF_RANGE));
 
         // when & then
@@ -488,7 +503,7 @@ class TripControllerTest {
     @Test
     void 장소를_추가할_수_없는_여행이면_404와_에러_코드를_응답한다() throws Exception {
         // given
-        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(SOURCE_ID, null, null)))
+        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, null, null)))
                 .willThrow(new BusinessException(TripErrorCode.TRIP_NOT_FOUND));
 
         // when & then
@@ -502,7 +517,7 @@ class TripControllerTest {
     @Test
     void TourAPI에서_찾을_수_없는_장소면_404와_에러_코드를_응답한다() throws Exception {
         // given
-        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(SOURCE_ID, null, null)))
+        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, null, null)))
                 .willThrow(new BusinessException(PlaceErrorCode.PLACE_NOT_FOUND));
 
         // when & then
@@ -516,7 +531,7 @@ class TripControllerTest {
     @Test
     void TourAPI_조회에_실패하면_502와_에러_코드를_응답한다() throws Exception {
         // given
-        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(SOURCE_ID, null, null)))
+        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, null, null)))
                 .willThrow(new BusinessException(PlaceErrorCode.PLACE_SEARCH_FAILED));
 
         // when & then

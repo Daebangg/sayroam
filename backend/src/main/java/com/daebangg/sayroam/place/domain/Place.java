@@ -79,6 +79,16 @@ public class Place extends BaseTimeEntity {
 
     public static Place tour(String sourceId, PlaceName name, PlaceCategory category,
                              String sourceCategoryCode, String address, Coordinate coordinate) {
+        return createFromSource(PlaceSource.TOUR, sourceId, name, category, sourceCategoryCode, address, coordinate);
+    }
+
+    public static Place store(String sourceId, PlaceName name, PlaceCategory category,
+                              String sourceCategoryCode, String address, Coordinate coordinate) {
+        return createFromSource(PlaceSource.STORE, sourceId, name, category, sourceCategoryCode, address, coordinate);
+    }
+
+    private static Place createFromSource(PlaceSource source, String sourceId, PlaceName name, PlaceCategory category,
+                                          String sourceCategoryCode, String address, Coordinate coordinate) {
         if (category == null) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
@@ -87,7 +97,7 @@ public class Place extends BaseTimeEntity {
         if (address != null && address.length() > MAX_ADDRESS_LENGTH) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
-        return new Place(PlaceSource.TOUR, sourceId, name, category, sourceCategoryCode, address, coordinate);
+        return new Place(source, sourceId, name, category, sourceCategoryCode, address, coordinate);
     }
 
     private static void requireText(String value, int maxLength) {

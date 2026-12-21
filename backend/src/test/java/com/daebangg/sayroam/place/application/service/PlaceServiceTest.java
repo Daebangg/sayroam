@@ -1,6 +1,7 @@
 package com.daebangg.sayroam.place.application.service;
 
 import com.daebangg.sayroam.global.exception.BusinessException;
+import com.daebangg.sayroam.global.exception.CommonErrorCode;
 import com.daebangg.sayroam.place.application.port.out.PlaceCatalog;
 import com.daebangg.sayroam.place.domain.Coordinate;
 import com.daebangg.sayroam.place.domain.Place;
@@ -9,10 +10,12 @@ import com.daebangg.sayroam.place.domain.PlaceName;
 import com.daebangg.sayroam.place.domain.PlaceSource;
 import com.daebangg.sayroam.place.domain.error.PlaceErrorCode;
 import com.daebangg.sayroam.place.infrastructure.persistence.PlaceJpaRepository;
+import com.daebangg.sayroam.place.infrastructure.persistence.StoreJpaRepository;
 import com.daebangg.sayroam.support.DatabaseIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
@@ -27,6 +30,7 @@ import static org.mockito.Mockito.verify;
 
 class PlaceServiceTest extends DatabaseIntegrationTest {
     private static final String SOURCE_ID = "126081";
+    private static final String STORE_ID = "MA0101202510A0009370";
     private static final Coordinate COORDINATE = new Coordinate(new BigDecimal("35.1786"), new BigDecimal("129.1997"));
 
     @Autowired
@@ -35,12 +39,19 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
     @Autowired
     PlaceJpaRepository placeJpaRepository;
 
+    @Autowired
+    StoreJpaRepository storeJpaRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
     @MockitoBean
     PlaceCatalog placeCatalog;
 
     @AfterEach
     void cleanUp() {
         placeJpaRepository.deleteAllInBatch();
+        storeJpaRepository.deleteAllInBatch();
     }
 
     @Test
@@ -49,7 +60,7 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
         given(placeCatalog.find(SOURCE_ID)).willReturn(Optional.of(tourPlace(SOURCE_ID)));
 
         // when
-        Long placeId = placeService.register(SOURCE_ID);
+        Long placeId = placeService.register(PlaceSource.TOUR, SOURCE_ID);
 
         // then
         assertThat(placeJpaRepository.findById(placeId)).isPresent();
@@ -62,7 +73,7 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
         Long savedId = placeJpaRepository.save(tourPlace(SOURCE_ID)).getId();
 
         // when
-        Long placeId = placeService.register(SOURCE_ID);
+        Long placeId = placeService.register(PlaceSource.TOUR, SOURCE_ID);
 
         // then
         assertThat(placeId).isEqualTo(savedId);
@@ -76,10 +87,56 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
         given(placeCatalog.find(SOURCE_ID)).willReturn(Optional.empty());
 
         // when & then
-        assertThatThrownBy(() -> placeService.register(SOURCE_ID))
+        assertThatThrownBy(() -> placeService.register(PlaceSource.TOUR, SOURCE_ID))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(PlaceErrorCode.PLACE_NOT_FOUND));
         assertThat(placeJpaRepository.count()).isZero();
+    }
+
+    @Test
+    void 가게를_장소로_저장한다() {
+        // given
+        saveStore();
+
+        // when
+        Long placeId = placeService.register(PlaceSource.STORE, STORE_ID);
+
+        // then
+        assertThat(placeJpaRepository.findById(placeId)).isPresent();
+        assertThat(placeJpaRepository.countBySource(PlaceSource.STORE)).isEqualTo(1);
+        verify(placeCatalog, never()).find(any());
+    }
+
+    @Test
+    void 저장된_가게는_목록에서_사라져도_다시_쓴다() {
+        // given
+        saveStore();
+        Long savedId = placeService.register(PlaceSource.STORE, STORE_ID);
+        storeJpaRepository.deleteAllInBatch();
+
+        // when
+        Long placeId = placeService.register(PlaceSource.STORE, STORE_ID);
+
+        // then
+        assertThat(placeId).isEqualTo(savedId);
+        assertThat(placeJpaRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void 없는_가게는_거부한다() {
+        // when & then
+        assertThatThrownBy(() -> placeService.register(PlaceSource.STORE, STORE_ID))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(PlaceErrorCode.PLACE_NOT_FOUND));
+        assertThat(placeJpaRepository.count()).isZero();
+    }
+
+    @Test
+    void 직접_추가한_장소는_번호로_담을_수_없다() {
+        // when & then
+        assertThatThrownBy(() -> placeService.register(PlaceSource.CUSTOM, "1"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_INPUT));
     }
 
     @Test
@@ -103,6 +160,15 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
         // then
         assertThat(secondId).isNotEqualTo(firstId);
         assertThat(placeJpaRepository.count()).isEqualTo(2);
+    }
+
+    // 앱은 가게를 읽기만 하고 search_text는 매핑하지 않아 SQL로 넣는다.
+    private void saveStore() {
+        jdbc.update("""
+                INSERT INTO store (id, name, category, industry_code, address, latitude, longitude, search_text)
+                VALUES (?, '비움안국', 'RESTAURANT', 'I20401', '서울특별시 종로구 북촌로4길 8',
+                    37.5789, 126.9861, '비움안국 서울특별시 종로구 경양식')
+                """, STORE_ID);
     }
 
     private Place tourPlace(String sourceId) {
