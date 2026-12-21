@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useKoreanDate } from "./useKoreanDate";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CandidateQuery, CandidateResult } from "@/hooks/matching.types";
 import { ApiError } from "@/api/apiError";
 import { api } from "@/api/api";
@@ -7,6 +8,8 @@ import type { components } from "@/api/generated/schema";
 export const ACTIVE_RECRUITMENT_LIMIT = 3;
 
 type MatchingErrorKey =
+    | "matchingFlow.alreadyConfirmed"
+    | "matchingFlow.expiredHint"
     | "matchingFlow.saveError"
     | "matchingFlow.activeLimit"
     | "matchingFlow.travelStyleRequired"
@@ -15,6 +18,7 @@ type MatchingErrorKey =
     | "matchingFlow.catalogError";
 
 const errorKeys: Readonly<Record<string, MatchingErrorKey>> = {
+    COMPANION_SEARCH_EXPIRED: "matchingFlow.expiredHint",
     COMPANION_SEARCH_LIMIT_EXCEEDED: "matchingFlow.activeLimit",
     TRAVEL_STYLE_REQUIRED: "matchingFlow.travelStyleRequired",
     COMPANION_SEARCH_DESTINATION_REQUIRED: "matchingFlow.resumeDestinationRequired",
@@ -26,9 +30,10 @@ const errorKeys: Readonly<Record<string, MatchingErrorKey>> = {
 type Schemas = components["schemas"];
 export type MatchingConditions = Schemas["SaveCompanionSearchRequest"];
 
-export function useCompanionMatching(userId: number | undefined) {
+export function useCompanionMatching(userId: number | undefined, onAlreadyConfirmed: () => void) {
     const [destinations, setDestinations] = useState<Schemas["DestinationSummary"][]>([]);
-    const [searches, setSearches] = useState<Schemas["CompanionSearchResponse"][]>([]);
+    const today = useKoreanDate();
+    const [savedSearches, setSearches] = useState<Schemas["CompanionSearchResponse"][]>([]);
     const [travelStyle, setTravelStyle] = useState<Schemas["TravelStyleResponse"]["items"]>([]);
     const [candidates, setCandidates] = useState<CandidateResult | null>(null);
     const [busy, setBusy] = useState(false);
@@ -69,6 +74,13 @@ export function useCompanionMatching(userId: number | undefined) {
         };
     }, [userId, revision]);
 
+    function reload() {
+        setFailed(false);
+        setCatalogFailed(false);
+        setCatalogLoading(userId !== undefined);
+        setRevision((value) => value + 1);
+    }
+
     async function run(action: (signal: AbortSignal) => Promise<void>): Promise<boolean> {
         if (locked.current) return false;
         locked.current = true;
@@ -82,6 +94,16 @@ export function useCompanionMatching(userId: number | undefined) {
             return !controller.signal.aborted;
         } catch (error) {
             if (!controller.signal.aborted) {
+                if (
+                    error instanceof ApiError &&
+                    error.status === 409 &&
+                    error.problem?.code === "COMPANION_SEARCH_CONFIRMED"
+                ) {
+                    failureReason.current = "matchingFlow.alreadyConfirmed";
+                    onAlreadyConfirmed();
+                    reload();
+                    return false;
+                }
                 setFailed(true);
                 failureReason.current =
                     error instanceof ApiError
@@ -90,7 +112,8 @@ export function useCompanionMatching(userId: number | undefined) {
                 setErrorKey(failureReason.current);
                 if (
                     error instanceof ApiError &&
-                    error.problem?.code === "COMPANION_SEARCH_LIMIT_EXCEEDED"
+                    (error.problem?.code === "COMPANION_SEARCH_LIMIT_EXCEEDED" ||
+                        error.problem?.code === "COMPANION_SEARCH_EXPIRED")
                 ) {
                     try {
                         const mine = await api.call("listMyCompanionSearches", {
@@ -111,6 +134,15 @@ export function useCompanionMatching(userId: number | undefined) {
         }
     }
 
+    const searches = useMemo(
+        () =>
+            savedSearches.map((post) =>
+                (post.status === "ACTIVE" || post.status === "CLOSED") && post.endDate < today
+                    ? { ...post, status: "EXPIRED" as const, matchingStatus: "SKIPPED" as const }
+                    : post,
+            ),
+        [savedSearches, today],
+    );
     const activeCount = searches.filter((search) => search.status === "ACTIVE").length;
     const limitReached = activeCount >= ACTIVE_RECRUITMENT_LIMIT;
     const canCreate = !catalogLoading && !catalogFailed && userId !== undefined && !limitReached;
@@ -141,6 +173,7 @@ export function useCompanionMatching(userId: number | undefined) {
     }
     return {
         getFailureReason: () => failureReason.current,
+        today,
         activeCount,
         limitReached,
         canCreate,
@@ -165,12 +198,7 @@ export function useCompanionMatching(userId: number | undefined) {
         failed,
         catalogFailed,
         catalogLoading,
-        reload: () => {
-            setFailed(false);
-            setCatalogFailed(false);
-            setCatalogLoading(userId !== undefined);
-            setRevision((value) => value + 1);
-        },
+        reload,
         save: async (body: MatchingConditions, searchId?: number) => {
             if (searchId === undefined && !canCreate) {
                 await denyCreate();

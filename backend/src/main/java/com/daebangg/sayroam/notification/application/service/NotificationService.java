@@ -10,6 +10,7 @@ import com.daebangg.sayroam.notification.domain.NotificationRepository;
 import com.daebangg.sayroam.notification.domain.error.NotificationErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -19,7 +20,7 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
-    private final NotificationRepository notifications;
+    private final NotificationRepository notificationRepository;
 
     @Transactional
     public void create(CreateNotificationCommand command) {
@@ -31,7 +32,7 @@ public class NotificationService {
                 command.eventKey(),
                 command.content()
         );
-        notifications.save(notification);
+        notificationRepository.save(notification);
     }
 
     @Transactional
@@ -39,12 +40,12 @@ public class NotificationService {
         Notification notification = Notification.create(command.receiverId(), command.type(), command.targetType(),
                 command.targetId(), command.eventKey(), command.content());
         // 이미 알린 작업은 읽음·삭제 여부와 관계없이 다시 만들지 않는다.
-        notifications.saveIfAbsent(notification, LocalDateTime.now(ZoneOffset.UTC));
+        notificationRepository.saveIfAbsent(notification, LocalDateTime.now(ZoneOffset.UTC));
     }
 
     @Transactional(readOnly = true)
     public List<NotificationResult> findAll(NotificationListQuery query) {
-        return notifications.findVisibleBefore(
+        return notificationRepository.findVisibleBefore(
                         query.receiverId(),
                         query.beforeId(),
                         query.size(),
@@ -57,7 +58,7 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public NotificationSummaryResult getSummary(Long userId) {
-        return NotificationSummaryResult.from(notifications.countVisibleByReceiverId(userId));
+        return NotificationSummaryResult.from(notificationRepository.countVisibleByReceiverId(userId));
     }
 
     @Transactional
@@ -68,7 +69,7 @@ public class NotificationService {
 
     @Transactional
     public void readAll(Long userId) {
-        notifications.markAllVisibleUnreadAsRead(userId, LocalDateTime.now(ZoneOffset.UTC));
+        notificationRepository.markAllVisibleUnreadAsRead(userId, LocalDateTime.now(ZoneOffset.UTC));
     }
 
     @Transactional
@@ -83,8 +84,13 @@ public class NotificationService {
         notification.delete(LocalDateTime.now(ZoneOffset.UTC));
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteForUser(long userId) {
+        notificationRepository.deleteByReceiverId(userId);
+    }
+
     private Notification getOwnedNotification(Long notificationId, Long userId) {
-        return notifications.findByIdAndReceiverId(notificationId, userId)
+        return notificationRepository.findByIdAndReceiverId(notificationId, userId)
                 .orElseThrow(() -> new BusinessException(
                         NotificationErrorCode.NOTIFICATION_NOT_FOUND
                 ));

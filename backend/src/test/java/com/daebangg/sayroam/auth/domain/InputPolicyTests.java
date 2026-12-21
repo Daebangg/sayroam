@@ -1,5 +1,6 @@
 package com.daebangg.sayroam.auth.domain;
 
+import com.daebangg.sayroam.common.domain.EmailAddress;
 import com.daebangg.sayroam.auth.domain.error.AuthException;
 import com.daebangg.sayroam.auth.presentation.dto.*;
 import com.daebangg.sayroam.user.domain.Nickname;
@@ -25,7 +26,7 @@ class InputPolicyTests {
                 "a..b@example.test", ".a@example.test", "a.@example.test", "a@-example.test", "a@exam_ple.test", "a@localhost", "한글@example.test", "a@예시.test")) {
             assertThat(EmailAddress.isValid(value)).as(value).isFalse();
         }
-        assertThat(EmailAddress.normalize("\u00a0USER@EXAMPLE.TEST\uFEFF")).isEqualTo("user@example.test");
+        assertThat(new EmailAddress("\u00a0USER@EXAMPLE.TEST\uFEFF").value()).isEqualTo("user@example.test");
     }
 
     @Test

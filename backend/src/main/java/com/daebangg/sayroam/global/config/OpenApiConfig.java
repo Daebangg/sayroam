@@ -224,18 +224,22 @@ public class OpenApiConfig {
                 .addResponses("CompanionSearchLimitExceeded", problemResponse(
                         "409: COMPANION_SEARCH_LIMIT_EXCEEDED. 활성 모집은 최대 3개. 기존 모집 종료 후 등록·재개 가능"))
                 .addResponses("CompanionSearchCreateConflict", problemResponse(
-                        "409: COMPANION_SEARCH_LIMIT_EXCEEDED(활성 모집 최대 3개 초과), "
+                        "409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), "
+                                + "COMPANION_SEARCH_LIMIT_EXCEEDED(활성 모집 최대 3개 초과), "
                                 + "TRAVEL_STYLE_REQUIRED(모집에 저장할 여행 스타일 4문항 응답 필요)"))
                 .addResponses("CompanionSearchStatusConflict", problemResponse(
-                        "409: COMPANION_SEARCH_DESTINATION_REQUIRED(재개할 등록에 여행지가 없음), "
+                        "409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), "
+                                + "COMPANION_SEARCH_DESTINATION_REQUIRED(재개할 등록에 여행지가 없음), "
                                 + "COMPANION_SEARCH_CONFIRMED(동행 확정된 모집은 변경 불가), "
                                 + "COMPANION_SEARCH_LIMIT_EXCEEDED(활성 모집 최대 3개 초과), "
                                 + "TRAVEL_STYLE_REQUIRED(모집에 저장할 여행 스타일 4문항 응답 필요)"))
                 .addResponses("CompanionSearchUpdateConflict", problemResponse(
-                        "409: COMPANION_SEARCH_CONFIRMED(동행 확정된 모집은 수정 불가), "
+                        "409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), "
+                                + "COMPANION_SEARCH_CONFIRMED(동행 확정된 모집은 수정 불가), "
                                 + "TRAVEL_STYLE_REQUIRED(모집에 저장할 여행 스타일 4문항 응답 필요)"))
                 .addResponses("CompanionCandidateSearchUnavailable", problemResponse(
-                        "409: COMPANION_SEARCH_CLOSED(종료), COMPANION_SEARCH_CONFIRMED(동행 확정), "
+                        "409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), "
+                                + "COMPANION_SEARCH_CLOSED(종료), COMPANION_SEARCH_CONFIRMED(동행 확정), "
                                 + "COMPANION_SEARCH_DESTINATION_REQUIRED(기준 여행지 선택 필요), TRAVEL_STYLE_REQUIRED(STYLE 정렬에 4문항 응답 필요)"))
                 .addResponses("TripPlaceBadRequest", problemResponse("400: INVALID_INPUT(장소 ID 누락, 1보다 작은 일차, 255자 초과 메모, errors 포함), TRIP_DAY_OUT_OF_RANGE(여행 기간을 벗어난 일차) 또는 Spring 요청 오류"))
                 .addResponses("TripCustomPlaceBadRequest", problemResponse("400: INVALID_INPUT(이름 누락·100자 초과, 위도·경도 누락 또는 범위 초과, 1보다 작은 일차, 255자 초과 메모, errors 포함), TRIP_DAY_OUT_OF_RANGE(여행 기간을 벗어난 일차) 또는 Spring 요청 오류"))

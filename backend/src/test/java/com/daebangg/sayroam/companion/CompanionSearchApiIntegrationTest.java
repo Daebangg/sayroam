@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +30,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -209,6 +212,61 @@ class CompanionSearchApiIntegrationTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void publishesCandidateRequestsAsFlatQueryParametersWithTheirExistingDefaults() throws Exception {
+        ResultActions contract = mvc.perform(get("/v3/api-docs").servletPath("/v3/api-docs"))
+                .andExpect(status().isOk());
+        String registered = "$.paths['/api/companion-searches/{searchId}/candidates'].get";
+        String preview = "$.paths['/api/companion-candidates'].get";
+        contract.andExpect(jsonPath(registered + ".parameters[*].name")
+                        .value(containsInAnyOrder("searchId", "q", "page", "size", "sort")))
+                .andExpect(jsonPath(preview + ".parameters[*].name")
+                        .value(containsInAnyOrder("destinationId", "startDate", "endDate", "preferredGender",
+                                "preferredMinAge", "preferredMaxAge", "q", "page", "size", "sort",
+                                "planning", "dailyPace", "timeTogether", "spending")));
+        for (String operation : List.of(registered, preview)) {
+            String parameters = operation + ".parameters";
+            contract.andExpect(jsonPath(parameters + "[?(@.name == 'q')].schema.maxLength").value(contains(80)))
+                    .andExpect(jsonPath(parameters + "[?(@.name == 'page')].schema.default").value(contains(0)))
+                    .andExpect(jsonPath(parameters + "[?(@.name == 'size')].schema.default").value(contains(20)))
+                    .andExpect(jsonPath(parameters + "[?(@.name == 'size')].schema.maximum").value(contains(100)))
+                    .andExpect(jsonPath(parameters + "[?(@.name == 'sort')].schema.default").value(contains("OVERLAP")))
+                    .andExpect(jsonPath(operation + ".requestBody").doesNotExist());
+            for (String optional : List.of("q", "page", "size", "sort")) {
+                contract.andExpect(jsonPath(parameters + "[?(@.name == '" + optional + "')].required")
+                        .value(contains(false)));
+            }
+        }
+        for (String required : List.of("destinationId", "startDate", "endDate")) {
+            contract.andExpect(jsonPath(preview + ".parameters[?(@.name == '" + required + "')].required")
+                    .value(contains(true)));
+        }
+    }
+
+    @Test
+    void publishesSearchAndRequestOperationsWithTheirOwnResponseCodes() throws Exception {
+        mvc.perform(get("/v3/api-docs").servletPath("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/companion-searches'].post.operationId").value("createCompanionSearch"))
+                .andExpect(jsonPath("$.paths['/api/companion-searches'].post.tags").value(contains("CompanionSearch")))
+                .andExpect(jsonPath("$.paths['/api/companion-searches'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/companion-searches'].post.responses['200']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/companion-candidates'].get.operationId").value("previewCompanionCandidates"))
+                .andExpect(jsonPath("$.paths['/api/companion-searches/{searchId}/requests'].post.operationId")
+                        .value("sendCompanionRequest"))
+                .andExpect(jsonPath("$.paths['/api/companion-searches/{searchId}/requests'].post.tags")
+                        .value(contains("CompanionRequest")))
+                .andExpect(jsonPath("$.paths['/api/companion-searches/{searchId}/requests'].post.responses['200']").exists())
+                .andExpect(jsonPath("$.paths['/api/companion-searches/{searchId}/requests'].post.responses['201']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/companion-searches/{searchId}/requests'].post.responses['401']['$ref']")
+                        .value("#/components/responses/Unauthorized"))
+                .andExpect(jsonPath("$.paths['/api/companion-requests/{requestId}'].patch.operationId")
+                        .value("respondToCompanionRequest"))
+                .andExpect(jsonPath("$.paths['/api/companion-requests/{requestId}'].patch.responses['403']['$ref']")
+                        .value("#/components/responses/Forbidden"))
+                .andExpect(jsonPath("$.paths['/api/companion-requests/{requestId}'].patch.security[0].bearerAuth").isArray());
+    }
+
+    @Test
     void publishesNullableEnumsForRequestStateAndPrivateGender() throws Exception {
         ResultActions contract = mvc.perform(get("/v3/api-docs").servletPath("/v3/api-docs"))
                 .andExpect(status().isOk());
@@ -340,6 +398,71 @@ class CompanionSearchApiIntegrationTest extends DatabaseIntegrationTest {
         submit(patch(resource), resource, authorization, "{\"status\":\"ACTIVE\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.matchingStatus").value("PENDING"));
         matchingState(path, "PENDING", 5);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ACTIVE", "CLOSED"})
+    void expiredRecruitmentRequiresEditingThenExplicitReopening(String storedStatus) throws Exception {
+        String today = LocalDate.now(ZoneId.of("Asia/Seoul")).toString();
+        String valid = conditions(seoulId, today, today, "");
+        submit(post(PATH), PATH, authorization, valid)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.requiresPeriodUpdate").doesNotExist());
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM companion_search", Long.class);
+        String resource = PATH + "/" + id;
+        jdbc.update("UPDATE companion_search SET status = ?, start_date = '2000-01-01', end_date = '2000-01-02' WHERE id = ?",
+                storedStatus, id);
+        entityManager.clear();
+
+        assertRecruitmentStatus(id, "EXPIRED");
+        assertThat(jdbc.queryForObject("SELECT status FROM companion_search WHERE id = ?", String.class, id))
+                .isEqualTo(storedStatus);
+        submit(put(resource), resource, authorization, valid)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.requiresPeriodUpdate").doesNotExist());
+        submit(patch(resource), resource, authorization, "{\"status\":\"ACTIVE\"}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CLOSED", "ACTIVE"})
+    void rejectsBothStatusChangesAfterExpiry(String target) throws Exception {
+        submit(post(PATH), PATH, authorization, conditions(seoulId, "2030-04-21", "2030-04-23", ""))
+                .andExpect(status().isCreated());
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM companion_search", Long.class);
+        jdbc.update("UPDATE companion_search SET status = 'CLOSED', start_date = '2000-01-01', end_date = '2000-01-02' WHERE id = ?", id);
+        entityManager.clear();
+        String resource = PATH + "/" + id;
+        submit(patch(resource), resource, authorization, "{\"status\":\"" + target + "\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMPANION_SEARCH_EXPIRED"));
+    }
+
+    @Test
+    void elapsedPeriodPreservesConfirmation() throws Exception {
+        submit(post(PATH), PATH, authorization, conditions(seoulId, "2030-04-21", "2030-04-23", ""))
+                .andExpect(status().isCreated());
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM companion_search", Long.class);
+        jdbc.update("UPDATE companion_search SET status = ?, start_date = '2000-01-01', end_date = '2000-01-02' WHERE id = ?",
+                "CONFIRMED", id);
+        entityManager.clear();
+        assertRecruitmentStatus(id, "CONFIRMED");
+    }
+
+    private void assertRecruitmentStatus(long id, String expected) throws Exception {
+        mvc.perform(get(MINE).servletPath(MINE).header("Authorization", authorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.searches[0].status").value(expected))
+                .andExpect(jsonPath("$.searches[0].requiresPeriodUpdate").doesNotExist())
+                .andExpect(jsonPath("$.searches[0].matchingStatus").value("SKIPPED"));
+        String path = PATH + "/" + id + "/matching-status";
+        mvc.perform(get(path).servletPath(path).header("Authorization", authorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SKIPPED"))
+                .andExpect(jsonPath("$.searchStatus").value(expected))
+                .andExpect(jsonPath("$.requiresPeriodUpdate").doesNotExist());
     }
 
     @Test

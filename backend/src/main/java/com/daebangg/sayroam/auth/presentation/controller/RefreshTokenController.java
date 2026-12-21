@@ -15,20 +15,20 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class RefreshTokenController implements RefreshTokenApi {
-    private final RefreshTokenService service;
-    private final RefreshTokenCookie refreshCookie;
+    private final RefreshTokenService refreshTokenService;
+    private final RefreshTokenCookie refreshTokenCookie;
 
-    public RefreshTokenController(RefreshTokenService service, RefreshTokenCookie refreshCookie) {
-        this.service = service;
-        this.refreshCookie = refreshCookie;
+    public RefreshTokenController(RefreshTokenService refreshTokenService, RefreshTokenCookie refreshTokenCookie) {
+        this.refreshTokenService = refreshTokenService;
+        this.refreshTokenCookie = refreshTokenCookie;
     }
 
     @Override
     @PostMapping(value = "/api/auth/refresh", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<LoginResponse> refresh(HttpServletRequest request) {
-        TokenPairResult pair = service.refresh(refreshCookie.read(request));
+        TokenPairResult pair = refreshTokenService.refresh(refreshTokenCookie.read(request));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.issue(pair.refreshToken(), pair.refreshExpiresIn(), pair.rememberMe()).toString())
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.issue(pair.refreshToken(), pair.refreshExpiresIn(), pair.rememberMe()).toString())
                 .body(new LoginResponse(pair.access().accessToken(), "Bearer", pair.access().expiresIn()));
     }
 }

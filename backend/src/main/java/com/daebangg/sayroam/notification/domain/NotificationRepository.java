@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface NotificationRepository {
+    void deleteByReceiverId(long userId);
+
     <S extends Notification> S save(S notification);
 
     void saveIfAbsent(Notification notification, LocalDateTime now);

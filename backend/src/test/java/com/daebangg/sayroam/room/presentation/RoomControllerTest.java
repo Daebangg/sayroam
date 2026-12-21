@@ -55,6 +55,14 @@ class RoomControllerTest {
     ActiveAccountJwtConverter accountConverter;
 
     @Test
+    void 로그인하지_않으면_채팅방_목록을_조회할_수_없다() throws Exception {
+        mvc.perform(get("/api/rooms").servletPath("/api/rooms"))
+                .andExpect(status().isUnauthorized());
+
+        then(roomService).shouldHaveNoInteractions();
+    }
+
+    @Test
     void 나가기에_성공하면_204를_응답한다() throws Exception {
         // when & then
         mvc.perform(leaveRequest().with(로그인()))

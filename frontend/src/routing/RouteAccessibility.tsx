@@ -8,9 +8,11 @@ export function RouteAccessibility({ contentKey }: { contentKey?: string | undef
     const { i18n, t } = useTranslation();
     const announcement = useRef<HTMLSpanElement>(null);
     const focusedPath = useRef<string | null>(null);
+    const previousPath = useRef(pathname);
     useEffect(() => {
-        if (state !== "idle" || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-            return;
+        if (state !== "idle" || previousPath.current === pathname) return;
+        previousPath.current = pathname;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         const content =
             document.querySelector<HTMLElement>(".settings-content") ??
             document.querySelector<HTMLElement>("main");
@@ -19,7 +21,7 @@ export function RouteAccessibility({ contentKey }: { contentKey?: string | undef
         void content.offsetWidth;
         content.classList.add("page-enter");
         return () => content.classList.remove("page-enter");
-    }, [pathname, contentKey, state]);
+    }, [pathname, state]);
     useEffect(() => {
         const targetKey = pathname + (contentKey ?? "");
         if (state !== "idle" || focusedPath.current === targetKey) return;

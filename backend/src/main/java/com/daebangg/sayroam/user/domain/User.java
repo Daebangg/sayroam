@@ -1,5 +1,6 @@
 package com.daebangg.sayroam.user.domain;
 
+import com.daebangg.sayroam.common.domain.EmailAddress;
 import com.daebangg.sayroam.global.entity.BaseTimeEntity;
 import com.daebangg.sayroam.global.exception.BusinessException;
 import com.daebangg.sayroam.user.domain.error.UserErrorCode;
@@ -43,6 +44,7 @@ public class User extends BaseTimeEntity {
 
     // 대표 이메일. 탈퇴 시 NULL로 비워 재가입 시 UNIQUE 충돌을 막는다
     @Getter
+    @Column(length = EmailAddress.COLUMN_LENGTH)
     private String email;
 
     @Getter
@@ -95,7 +97,7 @@ public class User extends BaseTimeEntity {
     @Builder
     private User(String email, String nickname, String profileImageUrl, Gender gender,
                  Integer birthYear, Role role, LocalDate today) {
-        this.email = email;
+        this.email = email == null ? null : new EmailAddress(email).value();
         changeNickname(nickname);
         this.profileImageUrl = profileImageUrl == null ? null : new ProfileImageUrl(profileImageUrl).value();
         this.gender = gender;
@@ -150,11 +152,37 @@ public class User extends BaseTimeEntity {
         return deletedAt == null && authVersion == expectedAuthVersion;
     }
 
-    /**
-     * 자격 정보 변경과 같은 트랜잭션에서 호출한다.
-     */
-    public void invalidateLogins() {
-        authVersion = Math.incrementExact(authVersion);
+    public void requireAccountChange(String verifiedEmail, long expectedAuthVersion) {
+        if (!allowsAccountChange(verifiedEmail, expectedAuthVersion)) {
+            throw new BusinessException(UserErrorCode.USER_ACCOUNT_CHANGE_CONFLICT);
+        }
+    }
+
+    public void linkVerifiedSocialAccount(long expectedAuthVersion, String verifiedEmail, SocialProvider provider,
+                                          String providerUserId, String providerEmail) {
+        if (!isActiveWithAuthVersion(expectedAuthVersion) || emailVerifiedAt == null) {
+            throw new BusinessException(UserErrorCode.USER_ACCOUNT_CHANGE_CONFLICT);
+        }
+        if (!Objects.equals(email, verifiedEmail)) {
+            throw new BusinessException(UserErrorCode.USER_SOCIAL_ACCOUNT_INVALID);
+        }
+        if (linkSocialAccount(provider, providerUserId, providerEmail) == SocialAccountLinkResult.PROVIDER_CONFLICT) {
+            throw new BusinessException(UserErrorCode.USER_SOCIAL_ACCOUNT_CONFLICT);
+        }
+    }
+
+    public void changePassword(String verifiedEmail, long expectedAuthVersion, String passwordHash, LocalDateTime changedAt) {
+        requireAccountChange(verifiedEmail, expectedAuthVersion);
+        if (credential == null) {
+            throw new BusinessException(UserErrorCode.USER_PASSWORD_CHANGE_NOT_ALLOWED);
+        }
+        credential.changePassword(passwordHash, changedAt);
+        invalidateLogins();
+    }
+
+    public void withdraw(String verifiedEmail, long expectedAuthVersion, LocalDateTime withdrawnAt) {
+        requireAccountChange(verifiedEmail, expectedAuthVersion);
+        withdraw(withdrawnAt);
     }
 
     /**
@@ -163,7 +191,7 @@ public class User extends BaseTimeEntity {
     public void withdraw(LocalDateTime withdrawnAt) {
         Objects.requireNonNull(withdrawnAt, "withdrawnAt");
         if (deletedAt != null) {
-            throw new IllegalStateException("Account is already withdrawn");
+            throw new BusinessException(UserErrorCode.USER_ACCOUNT_CHANGE_CONFLICT);
         }
         invalidateLogins();
         deletedAt = withdrawnAt;
@@ -244,5 +272,9 @@ public class User extends BaseTimeEntity {
         if (profileImage != null) {
             profileImage = null;
         }
+    }
+
+    private void invalidateLogins() {
+        authVersion = Math.incrementExact(authVersion);
     }
 }

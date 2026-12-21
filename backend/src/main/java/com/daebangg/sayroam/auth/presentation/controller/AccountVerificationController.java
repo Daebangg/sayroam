@@ -1,5 +1,7 @@
 package com.daebangg.sayroam.auth.presentation.controller;
 
+import com.daebangg.sayroam.auth.application.dto.AccountVerificationProofResult;
+import com.daebangg.sayroam.auth.application.dto.AccountVerificationResult;
 import com.daebangg.sayroam.auth.application.service.AccountVerificationService;
 import com.daebangg.sayroam.auth.domain.AuthenticatedAccount;
 import com.daebangg.sayroam.auth.presentation.api.AccountVerificationApi;
@@ -24,10 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/auth/account-verifications")
 public class AccountVerificationController implements AccountVerificationApi {
-    private final AccountVerificationService service;
+    private final AccountVerificationService accountVerificationService;
 
-    public AccountVerificationController(AccountVerificationService service) {
-        this.service = service;
+    public AccountVerificationController(AccountVerificationService accountVerificationService) {
+        this.accountVerificationService = accountVerificationService;
     }
 
     @Override
@@ -37,7 +39,7 @@ public class AccountVerificationController implements AccountVerificationApi {
             @Valid @RequestBody AccountVerificationRequest body, HttpServletRequest request,
             @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
         // 신뢰할 프록시 구성이 없으므로 Forwarded/X-Forwarded-For를 사용하지 않는다.
-        AccountVerificationService.IssuedRequest issued = service.request(account.userId(), account.authVersion(), body.purpose(), request.getRemoteAddr(), EmailLanguage.fromAcceptLanguage(acceptLanguage));
+        AccountVerificationResult issued = accountVerificationService.request(body.toCommand(account.userId(), account.authVersion(), request.getRemoteAddr(), EmailLanguage.fromAcceptLanguage(acceptLanguage)));
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore())
                 .body(AccountVerificationResponse.from(issued));
     }
@@ -47,8 +49,7 @@ public class AccountVerificationController implements AccountVerificationApi {
     public ResponseEntity<AccountVerificationConfirmResponse> confirm(
             @AuthenticationPrincipal AuthenticatedAccount account,
             @Valid @RequestBody AccountVerificationConfirmRequest body) {
-        AccountVerificationService.ConfirmedRequest confirmed = service.confirm(account.userId(), account.authVersion(), body.purpose(),
-                body.verificationId().toString(), body.code());
+        AccountVerificationProofResult confirmed = accountVerificationService.confirm(body.toCommand(account.userId(), account.authVersion()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(AccountVerificationConfirmResponse.from(confirmed));
     }

@@ -17,6 +17,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -91,6 +93,32 @@ class CompanionSearchLimitIntegrationTest extends DatabaseIntegrationTest {
         assertThat(changeStatus(closed, "ACTIVE").getResponse().getStatus()).isEqualTo(200);
         assertLimited(changeStatus(anotherClosed, "ACTIVE"));
         assertThat(activeCount()).isEqualTo(3);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    void expiredRecruitmentFreesExactlyOneSlotForCreationOrReopening(boolean createNew) throws Exception {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        long expired = seed("ACTIVE");
+        long endingToday = seed("ACTIVE");
+        seed("ACTIVE");
+        long closed = seed("CLOSED");
+        jdbc.update("UPDATE companion_search SET start_date = ?, end_date = ? WHERE id = ?",
+                today.minusDays(2), today.minusDays(1), expired);
+        jdbc.update("UPDATE companion_search SET start_date = ?, end_date = ? WHERE id = ?",
+                today.minusDays(2), today, endingToday);
+
+        MvcResult result = createNew ? create() : changeStatus(closed, "ACTIVE");
+        assertThat(result.getResponse().getStatus()).isEqualTo(createNew ? 201 : 200);
+        assertLimited(create());
+        assertThat(jdbc.queryForObject("SELECT status FROM companion_search WHERE id = ?", String.class, expired))
+                .isEqualTo("ACTIVE");
+
+        String resource = PATH + "/" + expired;
+        mvc.perform(put(resource).servletPath(resource).header("Authorization", authorization)
+                        .contentType(MediaType.APPLICATION_JSON).content(conditions()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"));
+        assertLimited(changeStatus(expired, "ACTIVE"));
     }
 
     @Test

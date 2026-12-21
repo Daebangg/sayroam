@@ -18,7 +18,9 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.jspecify.annotations.Nullable;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -67,9 +69,13 @@ public class CompanionRequest extends BaseTimeEntity {
     @Getter
     private CompanionRequestStatus status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(length = 32)
+    private ExpirationReason expirationReason;
+
     private LocalDateTime respondedAt;
 
-    public CompanionRequest(CompanionSearch sender, CompanionSearch receiver) {
+    CompanionRequest(CompanionSearch sender, CompanionSearch receiver) {
         if (sender.getUserId().equals(receiver.getUserId())) {
             throw new BusinessException(CompanionSearchErrorCode.COMPANION_CANDIDATE_UNAVAILABLE);
         }
@@ -80,36 +86,39 @@ public class CompanionRequest extends BaseTimeEntity {
         this.status = CompanionRequestStatus.PENDING;
     }
 
-    public Direction direction(long userId) {
-        if (senderId == userId) return Direction.SENT;
-        if (receiverId == userId) return Direction.RECEIVED;
-        throw new BusinessException(CompanionSearchErrorCode.COMPANION_REQUEST_NOT_FOUND);
-    }
-
-    public long otherMemberId(long userId) {
-        return direction(userId) == Direction.SENT ? receiverId : senderId;
-    }
-
-    public boolean respond(Decision decision, LocalDateTime now) {
+    public boolean respond(long userId, Decision decision, @Nullable ExpirationReason reason, LocalDate today,
+                           LocalDateTime now) {
+        requireReceiver(userId);
+        if (decision == null || today == null || now == null) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        expireIfUnavailable(periodOver(today) ? ExpirationReason.PERIOD_EXPIRED : reason);
         if (status == decision.status || status == CompanionRequestStatus.EXPIRED) return false;
         if (status != CompanionRequestStatus.PENDING) {
             throw new BusinessException(CompanionSearchErrorCode.COMPANION_REQUEST_ALREADY_ANSWERED);
         }
+        if (decision == Decision.ACCEPTED) {
+            senderSearch.validateCandidateSearch(today);
+            receiverSearch.validateCandidateSearch(today);
+        }
         status = decision.status;
         respondedAt = now;
+        if (decision == Decision.ACCEPTED) {
+            confirmSearches(today);
+        }
         return true;
     }
 
-    public void confirmSearches() {
-        ensureAccepted();
-        senderSearch.confirm();
-        receiverSearch.confirm();
+    private void requireReceiver(long userId) {
+        if (direction(userId) != Direction.RECEIVED) {
+            throw new BusinessException(CommonErrorCode.ACCESS_DENIED);
+        }
     }
 
-    private void ensureAccepted() {
-        if (status != CompanionRequestStatus.ACCEPTED) {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-        }
+    private void confirmSearches(LocalDate today) {
+        ensureAccepted();
+        senderSearch.confirm(today);
+        receiverSearch.confirm(today);
     }
 
     public void linkRoom(Long roomId) {
@@ -123,8 +132,62 @@ public class CompanionRequest extends BaseTimeEntity {
         this.roomId = roomId;
     }
 
-    public void expire() {
-        if (status == CompanionRequestStatus.PENDING) status = CompanionRequestStatus.EXPIRED;
+    public void expireIfUnavailable(@Nullable ExpirationReason reason) {
+        if (!isPending() || reason == null) return;
+        status = CompanionRequestStatus.EXPIRED;
+        expirationReason = reason;
+    }
+
+    private boolean periodOver(LocalDate today) {
+        return senderSearch.isPeriodOver(today) || receiverSearch.isPeriodOver(today);
+    }
+
+    public @Nullable ExpirationReason expirationReason(LocalDate today) {
+        if (status == CompanionRequestStatus.EXPIRED) {
+            return expirationReason == null ? ExpirationReason.UNKNOWN : expirationReason;
+        }
+        if (!isPending()) return null;
+        if (periodOver(today)) return ExpirationReason.PERIOD_EXPIRED;
+        if (hasSearchStatus(CompanionSearchStatus.CONFIRMED)) return ExpirationReason.MATCH_CONFIRMED;
+        if (hasSearchStatus(CompanionSearchStatus.CLOSED)) return ExpirationReason.RECRUITMENT_CLOSED;
+        if (!canMatch(today)) return ExpirationReason.CONDITIONS_CHANGED;
+        return null;
+    }
+
+    private boolean hasSearchStatus(CompanionSearchStatus expected) {
+        return senderSearch.getStatus() == expected || receiverSearch.getStatus() == expected;
+    }
+
+    public Direction direction(long userId) {
+        if (senderId == userId) return Direction.SENT;
+        if (receiverId == userId) return Direction.RECEIVED;
+        throw new BusinessException(CompanionSearchErrorCode.COMPANION_REQUEST_NOT_FOUND);
+    }
+
+    public long otherMemberId(long userId) {
+        return direction(userId) == Direction.SENT ? receiverId : senderId;
+    }
+
+    public boolean canMatch(LocalDate today) {
+        return senderSearch.canMatch(today) && receiverSearch.canMatch(today);
+    }
+
+    public Long matchingDestinationId() {
+        return senderSearch.getDestinationId();
+    }
+
+    public boolean isPending() {
+        return status == CompanionRequestStatus.PENDING;
+    }
+
+    public CompanionRequestStatus currentStatus(@Nullable ExpirationReason reason) {
+        return isPending() && reason != null ? CompanionRequestStatus.EXPIRED : status;
+    }
+
+    private void ensureAccepted() {
+        if (status != CompanionRequestStatus.ACCEPTED) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
     }
 
     public enum Direction { SENT, RECEIVED }

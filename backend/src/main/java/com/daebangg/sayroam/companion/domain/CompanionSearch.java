@@ -33,6 +33,9 @@ public class CompanionSearch extends BaseTimeEntity {
     public static final int MAX_INTRODUCTION_LENGTH = 200;
     public static final int MAX_ACTIVE_SEARCHES = 3;
 
+    // 저장 상태는 유지하고, 동행 확정을 제외한 모집은 종료일 다음 날부터 만료로 표시한다.
+    public enum CurrentStatus { ACTIVE, CLOSED, CONFIRMED, EXPIRED }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Getter
@@ -100,19 +103,43 @@ public class CompanionSearch extends BaseTimeEntity {
     @Builder
     private CompanionSearch(Long userId, Long destinationId, TravelPeriod period, Gender preferredGender,
                             AgeRange preferredAgeRange, String title, @Nullable String introduction,
-                            @Nullable Boolean showAge, @Nullable Boolean showGender) {
+                            @Nullable Boolean showAge, @Nullable Boolean showGender, LocalDate today) {
+        if (userId == null || userId <= 0) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
         this.userId = userId;
         this.status = CompanionSearchStatus.ACTIVE;
-        update(destinationId, period, preferredGender, preferredAgeRange, title, introduction, showAge, showGender);
+        update(destinationId, period, preferredGender, preferredAgeRange, title, introduction, showAge, showGender, today);
+    }
+
+    public CompanionRequest requestTo(long userId, CompanionSearch other, LocalDate today) {
+        requireOwnedBy(userId);
+        ensureRequestableWith(other, today);
+        return new CompanionRequest(this, other);
+    }
+
+    private void requireOwnedBy(long userId) {
+        if (this.userId != userId) {
+            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_NOT_FOUND);
+        }
+    }
+
+    private void ensureRequestableWith(CompanionSearch other, LocalDate today) {
+        if (other == null || !canMatch(today) || !other.canMatch(today)
+                || !destinationId.equals(other.destinationId) || !period.overlaps(other.period)) {
+            throw new BusinessException(CompanionSearchErrorCode.COMPANION_CANDIDATE_UNAVAILABLE);
+        }
     }
 
     public void update(Long destinationId, TravelPeriod period, Gender preferredGender, AgeRange preferredAgeRange,
                        String title, @Nullable String introduction, @Nullable Boolean showAge,
-                       @Nullable Boolean showGender) {
+                       @Nullable Boolean showGender, LocalDate today) {
         ensureNotConfirmed();
-        if (destinationId == null || period == null) {
+        if (destinationId == null || destinationId <= 0 || period == null) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
+        requireValidPeriod(period, today);
+        boolean expired = this.period != null && currentStatus(today) == CurrentStatus.EXPIRED;
         String normalizedTitle = normalizeText(title, MAX_TITLE_LENGTH);
         if (introduction != null) {
             this.introduction = normalizeText(introduction, MAX_INTRODUCTION_LENGTH);
@@ -123,19 +150,15 @@ public class CompanionSearch extends BaseTimeEntity {
         if (showGender != null) {
             this.showGender = showGender;
         }
+        // 만료된 모집은 날짜를 고쳐도 한도 확인과 명시적인 재개가 필요하다.
+        if (expired) status = CompanionSearchStatus.CLOSED;
         this.title = normalizedTitle;
         this.destinationId = destinationId;
         this.region = null;
         this.period = period;
         this.preferredGender = preferredGender;
-        this.preferredAgeRange = preferredAgeRange;
+        this.preferredAgeRange = preferredAgeRange == null ? new AgeRange(null, null) : preferredAgeRange;
         matchingRevision++;
-    }
-
-    private void ensureNotConfirmed() {
-        if (status == CompanionSearchStatus.CONFIRMED) {
-            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_CONFIRMED);
-        }
     }
 
     private String normalizeText(@Nullable String text, int maxLength) {
@@ -155,8 +178,85 @@ public class CompanionSearch extends BaseTimeEntity {
         matchingRevision++;
     }
 
+    private static void requireValidPeriod(TravelPeriod period, LocalDate today) {
+        if (today == null) throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        if (period.endDate().isBefore(today)) {
+            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_EXPIRED);
+        }
+    }
+
+    public boolean isPeriodOver(LocalDate today) {
+        return period.endDate().isBefore(today);
+    }
+
+    public CurrentStatus currentStatus(LocalDate today) {
+        if (status != CompanionSearchStatus.CONFIRMED && isPeriodOver(today)) return CurrentStatus.EXPIRED;
+        return switch (status) {
+            case ACTIVE -> CurrentStatus.ACTIVE;
+            case CLOSED -> CurrentStatus.CLOSED;
+            case CONFIRMED -> CurrentStatus.CONFIRMED;
+        };
+    }
+
+    public void changeStatus(CompanionSearchStatus status, LocalDate today) {
+        if (status == null || status == CompanionSearchStatus.CONFIRMED) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        ensureNotConfirmed();
+        requireValidPeriod(period, today);
+        if (isReopening(status, today)) {
+            if (destinationId == null) {
+                throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_DESTINATION_REQUIRED);
+            }
+            requireCompleteTravelStyle();
+        }
+        if (this.status != status) {
+            matchingRevision++;
+        }
+        this.status = status;
+    }
+
+    void confirm(LocalDate today) {
+        validateCandidateSearch(today);
+        status = CompanionSearchStatus.CONFIRMED;
+        matchingRevision++;
+    }
+
+    public boolean isReopening(@Nullable CompanionSearchStatus targetStatus, LocalDate today) {
+        return targetStatus == CompanionSearchStatus.ACTIVE && currentStatus(today) == CurrentStatus.CLOSED;
+    }
+
+    public boolean canMatch(LocalDate today) {
+        return currentStatus(today) == CurrentStatus.ACTIVE && destinationId != null;
+    }
+
+    public boolean canMatch(long revision, LocalDate today) {
+        return matchingRevision == revision && canMatch(today);
+    }
+
     public Map<String, Integer> travelStyleAnswers() {
         return travelStyle == null ? Map.of() : travelStyle.answers();
+    }
+
+    public CompanionMatchingStatus matchingStatus(@Nullable CompanionMatchingJob job, LocalDate today) {
+        if (!canMatch(today)) {
+            return CompanionMatchingStatus.SKIPPED;
+        }
+        if (job == null || job.getSearchId() != id || job.getMatchingRevision() != matchingRevision) {
+            return CompanionMatchingStatus.NOT_REQUESTED;
+        }
+        return CompanionMatchingStatus.from(job.getStatus());
+    }
+
+    public void validateCandidateSearch(LocalDate today) {
+        ensureNotConfirmed();
+        requireValidPeriod(period, today);
+        if (status != CompanionSearchStatus.ACTIVE) {
+            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_CLOSED);
+        }
+        if (destinationId == null) {
+            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_DESTINATION_REQUIRED);
+        }
     }
 
     public void requireCompleteTravelStyle() {
@@ -171,55 +271,9 @@ public class CompanionSearch extends BaseTimeEntity {
         }
     }
 
-    public void changeStatus(CompanionSearchStatus status) {
-        if (status == null || status == CompanionSearchStatus.CONFIRMED) {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-        }
-        ensureNotConfirmed();
-        if (isReopening(status) && destinationId == null) {
-            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_DESTINATION_REQUIRED);
-        }
-        if (isReopening(status)) {
-            requireCompleteTravelStyle();
-        }
-        if (this.status != status) {
-            matchingRevision++;
-        }
-        this.status = status;
-    }
-
-    public void confirm() {
-        validateCandidateSearch();
-        status = CompanionSearchStatus.CONFIRMED;
-        matchingRevision++;
-    }
-
-    public boolean isReopening(@Nullable CompanionSearchStatus targetStatus) {
-        return status == CompanionSearchStatus.CLOSED && targetStatus == CompanionSearchStatus.ACTIVE;
-    }
-
-    public boolean canMatch(long revision, LocalDate today) {
-        return matchingRevision == revision && status == CompanionSearchStatus.ACTIVE
-                && destinationId != null && !period.endDate().isBefore(today);
-    }
-
-    public CompanionMatchingStatus matchingStatus(@Nullable CompanionMatchingJob job, LocalDate today) {
-        if (!canMatch(matchingRevision, today)) {
-            return CompanionMatchingStatus.SKIPPED;
-        }
-        if (job == null || job.getSearchId() != id || job.getMatchingRevision() != matchingRevision) {
-            return CompanionMatchingStatus.NOT_REQUESTED;
-        }
-        return CompanionMatchingStatus.from(job.getStatus());
-    }
-
-    public void validateCandidateSearch() {
-        ensureNotConfirmed();
-        if (status != CompanionSearchStatus.ACTIVE) {
-            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_CLOSED);
-        }
-        if (destinationId == null) {
-            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_DESTINATION_REQUIRED);
+    private void ensureNotConfirmed() {
+        if (status == CompanionSearchStatus.CONFIRMED) {
+            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_CONFIRMED);
         }
     }
 }

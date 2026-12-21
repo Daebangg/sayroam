@@ -8,12 +8,13 @@ import type {
     RequestDecision,
 } from "@/hooks/matching.types";
 
+import { koreanDate, useKoreanDate } from "./useKoreanDate";
 import { pollWhileVisible } from "./pollWhileVisible";
 import { useRequestMutation } from "./useCompanionRequests";
 
 const SEARCH_DELAY_MS = 8_000;
 
-async function readCandidates(searchId: number, signal: AbortSignal) {
+async function readCandidates(searchId: number, today: string, signal: AbortSignal) {
     const candidates = new Map<number, CandidateResult["candidates"][number]>();
     for (let page = 0; ; page++) {
         const result = await api.call("listCompanionCandidates", {
@@ -21,7 +22,9 @@ async function readCandidates(searchId: number, signal: AbortSignal) {
             signal,
         });
         signal.throwIfAborted();
-        for (const candidate of result.candidates) candidates.set(candidate.searchId, candidate);
+        for (const candidate of result.candidates) {
+            if (candidate.overlapEndDate >= today) candidates.set(candidate.searchId, candidate);
+        }
         if (!result.hasNext || result.candidates.length === 0) break;
     }
     return candidates;
@@ -41,8 +44,11 @@ export function useRecruitmentResults(
     revision: number | undefined,
     waitForJob: boolean,
     reloadPost: () => void,
-    includeCandidates = true,
+    includeCandidates: boolean,
+    confirmed: boolean,
+    onAccepted: (request: CompanionRequest) => void,
 ) {
+    const today = useKoreanDate();
     const [state, setState] = useState<ResultState>({ phase: "searching" });
     const [attempt, setAttempt] = useState(0);
     const mutation = useRequestMutation<number>();
@@ -76,7 +82,7 @@ export function useRecruitmentResults(
                             return null;
                         }
                         if (status.status === "SKIPPED") {
-                            setState({ phase: "unavailable" });
+                            syncRevision();
                             return null;
                         }
                         if (
@@ -94,7 +100,7 @@ export function useRecruitmentResults(
                     }
                     const [candidateResult, historyResult] = await Promise.allSettled([
                         includeCandidates
-                            ? readCandidates(searchId, signal)
+                            ? readCandidates(searchId, today, signal)
                             : Promise.resolve(
                                   new Map<number, CandidateResult["candidates"][number]>(),
                               ),
@@ -105,6 +111,16 @@ export function useRecruitmentResults(
                     ]);
                     if (signal.aborted) return null;
                     if (readGeneration !== generation.current) return null;
+                    if (
+                        includeCandidates &&
+                        historyResult.status === "fulfilled" &&
+                        historyResult.value.some(
+                            (r) => r.status === "ACCEPTED" && r.roomId !== null,
+                        )
+                    ) {
+                        syncRevision();
+                        return null;
+                    }
                     if (candidateResult.status === "rejected") throw candidateResult.reason;
                     const candidates = candidateResult.value;
                     if (historyResult.status === "rejected") {
@@ -134,6 +150,10 @@ export function useRecruitmentResults(
                             candidates.set(candidate.searchId, {
                                 ...candidate,
                                 requestStatus: finalCandidateStatus ?? request.status,
+                                expirationReason:
+                                    finalCandidateStatus === "EXPIRED"
+                                        ? (candidate.expirationReason ?? request.expirationReason)
+                                        : request.expirationReason,
                                 direction: request.direction,
                                 requestId: request.requestId,
                                 canRequest: false,
@@ -146,7 +166,7 @@ export function useRecruitmentResults(
                         archived,
                         historyUnavailable: false,
                     });
-                    return null;
+                    return confirmed ? null : 15000;
                 } catch (error) {
                     if (!signal.aborted && readGeneration === generation.current)
                         setState({
@@ -160,14 +180,14 @@ export function useRecruitmentResults(
             },
             () => setState({ phase: "offline" }),
         );
-    }, [searchId, revision, waitForJob, attempt, includeCandidates]);
+    }, [searchId, revision, waitForJob, attempt, includeCandidates, confirmed, today]);
     return {
         state,
         busyId: mutation.busyKey,
         responseBusyId: responseMutation.busyKey,
         responseUncertain: responseMutation.uncertain,
         async respond(requestId: number, status: RequestDecision) {
-            if (state.phase !== "loaded" || state.historyUnavailable) return false;
+            if (confirmed || state.phase !== "loaded" || state.historyUnavailable) return false;
             const result = await responseMutation.run(requestId, (signal) =>
                 api.call("respondToCompanionRequest", {
                     params: { path: { requestId } },
@@ -177,6 +197,11 @@ export function useRecruitmentResults(
             );
             if (!result) return false;
             generation.current++;
+            if (result.status === "ACCEPTED") {
+                onAccepted(result);
+                reloadPost();
+                return true;
+            }
             setState((current) =>
                 current.phase !== "loaded"
                     ? current
@@ -187,6 +212,7 @@ export function useRecruitmentResults(
                                   ? {
                                         ...candidate,
                                         requestStatus: result.status,
+                                        expirationReason: result.expirationReason,
                                         direction: result.direction,
                                         canRequest: false,
                                     }
@@ -198,11 +224,18 @@ export function useRecruitmentResults(
                       },
             );
             setAttempt((value) => value + 1);
+            if (result.status === "EXPIRED")
+                return { expired: result.expirationReason ?? "UNKNOWN" };
             return result.status === status;
         },
         uncertain: mutation.uncertain,
         async send(candidateSearchId: number) {
-            if (state.phase !== "loaded" || state.historyUnavailable) return false;
+            if (confirmed || state.phase !== "loaded" || state.historyUnavailable) return false;
+            const candidate = state.candidates.find((item) => item.searchId === candidateSearchId);
+            if (!candidate || candidate.overlapEndDate < koreanDate()) {
+                setAttempt((n) => n + 1);
+                return { expired: "PERIOD_EXPIRED" as const };
+            }
             const result = await mutation.run(candidateSearchId, (signal) =>
                 api.call("sendCompanionRequest", {
                     params: { path: { searchId } },
@@ -225,12 +258,15 @@ export function useRecruitmentResults(
                                         direction: result.direction,
                                         requestId: result.requestId,
                                         requestStatus: result.status,
+                                        expirationReason: result.expirationReason,
                                     }
                                   : candidate,
                           ),
                       },
             );
             setAttempt((n) => n + 1);
+            if (result.status === "EXPIRED")
+                return { expired: result.expirationReason ?? "UNKNOWN" };
             return result.status === "PENDING" && result.direction === "SENT";
         },
         retryHistory: () => {
@@ -247,7 +283,13 @@ export function useRecruitmentResults(
     };
 }
 
-export function useMatchedRecruitments(posts: MatchingRegistration[], enabled: boolean) {
+export function useMatchedRecruitments(
+    posts: MatchingRegistration[],
+    enabled: boolean,
+    reload: () => void,
+) {
+    const refreshPosts = useEffectEvent(reload);
+    const [accepted, setAccepted] = useState<ReadonlyMap<number, CompanionRequest>>(new Map());
     const [matchedRevisions, setMatchedRevisions] = useState<ReadonlyMap<number, number | null>>(
         new Map(),
     );
@@ -284,6 +326,20 @@ export function useMatchedRecruitments(posts: MatchingRegistration[], enabled: b
             setFailed(
                 [...answers, ...requestAnswers].some((answer) => answer.status === "rejected"),
             );
+            const confirmations = new Map<number, CompanionRequest>();
+            let changed = false;
+            posts.forEach((post, index) => {
+                const result = requestAnswers[index];
+                if (result?.status !== "fulfilled") return;
+                const request = result.value.find(
+                    (item) => item.status === "ACCEPTED" && item.searchId === post.id,
+                );
+                if (!request) return;
+                if (post.status !== "CONFIRMED" && request.roomId !== null) changed = true;
+                if (post.status === "CONFIRMED") confirmations.set(post.id, request);
+            });
+            setAccepted(confirmations);
+            if (changed) refreshPosts();
             setRequestSearchIds(
                 (previous) =>
                     new Set(
@@ -325,5 +381,10 @@ export function useMatchedRecruitments(posts: MatchingRegistration[], enabled: b
             )
             .map((post) => post.id),
     );
-    return { matchedIds, resultIds: new Set([...matchedIds, ...requestSearchIds]), failed };
+    return {
+        accepted,
+        matchedIds,
+        resultIds: new Set([...matchedIds, ...requestSearchIds]),
+        failed,
+    };
 }

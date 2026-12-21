@@ -18,6 +18,8 @@ type RecruitmentDetailsPanelProps = {
     ownRecruitmentTitle?: string;
     requestAction?: ReactNode;
     hasCandidateMatches?: boolean;
+    confirmedMate?: NonNullable<CompanionRequest["candidate"]>;
+    onOpenChat?: () => void;
     onViewResults?: () => void;
     onEdit?: () => void;
     onFinish?: () => void;
@@ -55,6 +57,8 @@ function PanelContent({
     destination,
     onClose,
     onEdit,
+    confirmedMate,
+    onOpenChat,
     onViewResults,
     hasCandidateMatches = false,
     requestAction,
@@ -72,6 +76,14 @@ function PanelContent({
     const postId = registration?.id ?? candidate?.searchId;
     const status = registration?.status;
     const titleId = useId();
+    const start =
+        registration && confirmedMate
+            ? [registration.startDate, confirmedMate.startDate].sort()[1]
+            : undefined;
+    const end =
+        registration && confirmedMate
+            ? [registration.endDate, confirmedMate.endDate].sort()[0]
+            : undefined;
     const content = useRef<HTMLDivElement>(null);
     useEffect(() => {
         content.current?.scrollTo({ top: 0 });
@@ -109,15 +121,6 @@ function PanelContent({
                                         onClick={onFinish}
                                     />
                                 )}
-                                {status === "CLOSED" && onResume && (
-                                    <Tooltip content={resumeHint || t("matchingFlow.resume")}>
-                                        <RecruitmentTextAction
-                                            action="resume"
-                                            disabled={busy || resumeDisabled}
-                                            onClick={onResume}
-                                        />
-                                    </Tooltip>
-                                )}
                             </div>
                         )}
                         {candidate && (
@@ -137,6 +140,39 @@ function PanelContent({
                         </div>
                     )}
                 </header>
+                {confirmedMate && registration && (
+                    <section className="matching-confirmed-mate">
+                        <h3>{t("matchingFlow.confirmedMate")}</h3>
+                        <div className="matching-details-author">
+                            <Avatar src={confirmedMate.profileImageUrl} />
+                            <strong>{confirmedMate.nickname}</strong>
+                            {confirmedMate.age !== null && (
+                                <Tag
+                                    label={t("matchingFlow.ageValue", { count: confirmedMate.age })}
+                                />
+                            )}
+                            {confirmedMate.gender && (
+                                <Tag label={t(`settings.genderValues.${confirmedMate.gender}`)} />
+                            )}
+                        </div>
+                        {confirmedMate.title && <strong>{confirmedMate.title}</strong>}
+                        {confirmedMate.introduction && <p>{confirmedMate.introduction}</p>}
+                        {start && end && start <= end && (
+                            <div className="matching-confirmed-mate__dates">
+                                <Icon name="calendar" />
+                                {t("matchingFlow.sharedDates")}
+                                <strong>
+                                    {start === end
+                                        ? date(start)
+                                        : t("matchingFlow.dateRange", {
+                                              start: date(start),
+                                              end: date(end),
+                                          })}
+                                </strong>
+                            </div>
+                        )}
+                    </section>
+                )}
                 <dl className="matching-details-panel__meta">
                     <div>
                         <dt>
@@ -279,26 +315,49 @@ function PanelContent({
                 <RecruitmentStyleDetails candidate={candidate} registration={registration} />
             </div>
             <footer className="matching-details-panel__footer">
+                {status === "EXPIRED" && (
+                    <p className="request-expiration-reason">{t("matchingFlow.expiredHint")}</p>
+                )}
                 {registration && requestAction}
                 {onViewResults && (
                     <Button key={postId} variant="highlight" onClick={onViewResults}>
-                        {t("roamMatePreview.viewResults")}
+                        {t(status !== "ACTIVE" ? "rooms.history" : "roamMatePreview.viewResults")}
                     </Button>
                 )}
                 <div className="matching-details-panel__actions">
+                    {onOpenChat && (
+                        <Button variant="highlight" onClick={onOpenChat}>
+                            {t("mockup.openChat")}
+                        </Button>
+                    )}
                     {candidate && requestAction}
-                    {registration && status === "ACTIVE" && onEdit && (
+                    {registration && status !== "CONFIRMED" && onEdit && (
                         <Button
                             variant="edit"
                             disabled={busy || !registration.destinationId}
                             onClick={onEdit}
                         >
-                            {t("matchingFlow.edit")}
+                            {t(
+                                status === "EXPIRED"
+                                    ? "matchingFlow.editPeriod"
+                                    : "matchingFlow.edit",
+                            )}
                         </Button>
                     )}
                     <Button variant="close" onClick={onClose}>
                         {t("common.close")}
                     </Button>
+                    {status === "CLOSED" && onResume && (
+                        <Tooltip content={resumeHint || t("matchingFlow.resume")}>
+                            <Button
+                                variant="highlight"
+                                disabled={busy || resumeDisabled}
+                                onClick={onResume}
+                            >
+                                {t("matchingFlow.resume")}
+                            </Button>
+                        </Tooltip>
+                    )}
                 </div>
                 {failed && (
                     <p className="matching-error" role="alert">

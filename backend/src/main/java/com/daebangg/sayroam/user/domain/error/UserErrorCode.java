@@ -9,6 +9,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum UserErrorCode implements ErrorCode {
 
+    USER_ACCOUNT_NOT_FOUND(ErrorType.NOT_FOUND, "USER_ACCOUNT_NOT_FOUND", "Account was not found"),
+    USER_ACCOUNT_CHANGE_CONFLICT(ErrorType.CONFLICT, "USER_ACCOUNT_CHANGE_CONFLICT", "Account changed; verify again"),
+    USER_EMAIL_ALREADY_REGISTERED(ErrorType.CONFLICT, "USER_EMAIL_ALREADY_REGISTERED", "Email is already registered"),
+    USER_SOCIAL_ACCOUNT_CONFLICT(ErrorType.CONFLICT, "USER_SOCIAL_ACCOUNT_CONFLICT", "Social account is already linked"),
+    USER_SOCIAL_ACCOUNT_INVALID(ErrorType.INVALID, "USER_SOCIAL_ACCOUNT_INVALID", "Social account is invalid"),
+    USER_PASSWORD_CHANGE_NOT_ALLOWED(ErrorType.INVALID, "USER_PASSWORD_CHANGE_NOT_ALLOWED", "Password is not registered"),
+    USER_PASSWORD_HASH_INVALID(ErrorType.INVALID, "USER_PASSWORD_HASH_INVALID", "Password hash is invalid"),
+
     USER_NICKNAME_REQUIRED(
             ErrorType.INVALID,
             "USER_NICKNAME_REQUIRED",

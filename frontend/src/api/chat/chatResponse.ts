@@ -31,6 +31,32 @@ function chatMessage(value: unknown): value is ChatMessage {
     );
 }
 
+type RoomSummary = components["schemas"]["RoomSummaryResponse"];
+
+function roomSummary(value: unknown): value is RoomSummary {
+    return (
+        record(value) &&
+        id(value.roomId) &&
+        count(value.unreadCount) &&
+        (value.roomType === "COMPANION" || value.roomType === "TRIP") &&
+        (value.tripTitle === null || text(value.tripTitle)) &&
+        (value.companionNickname === null || text(value.companionNickname)) &&
+        (value.companionProfileImageUrl === null || text(value.companionProfileImageUrl)) &&
+        (value.lastMessage === null || text(value.lastMessage)) &&
+        (value.lastMessageAt === null ||
+            (text(value.lastMessageAt) && Number.isFinite(Date.parse(value.lastMessageAt))))
+    );
+}
+
+export function validateRoomList(
+    value: unknown,
+    status: number,
+): components["schemas"]["RoomListResponse"] {
+    if (!record(value) || !Array.isArray(value.rooms) || !value.rooms.every(roomSummary))
+        throw new ApiError("invalid-response", { status });
+    return { rooms: value.rooms };
+}
+
 function roomMember(value: unknown): value is RoomMember {
     return (
         record(value) &&

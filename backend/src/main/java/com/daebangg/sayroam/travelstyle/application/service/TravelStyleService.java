@@ -8,16 +8,15 @@ import com.daebangg.sayroam.travelstyle.domain.TravelStyleItem;
 import com.daebangg.sayroam.travelstyle.domain.TravelStyleItemRepository;
 import com.daebangg.sayroam.travelstyle.domain.UserTravelStyle;
 import com.daebangg.sayroam.travelstyle.domain.UserTravelStyleRepository;
-import com.daebangg.sayroam.user.domain.User;
-import com.daebangg.sayroam.user.domain.UserRepository;
+import com.daebangg.sayroam.user.application.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -25,24 +24,24 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class TravelStyleService {
-    private final UserRepository users;
-    private final TravelStyleItemRepository items;
-    private final UserTravelStyleRepository answers;
+    private final UserService userService;
+    private final TravelStyleItemRepository travelStyleItemRepository;
+    private final UserTravelStyleRepository userTravelStyleRepository;
 
     @Transactional(readOnly = true)
     public List<TravelStyleItemResult> findMine(long userId, long authVersion) {
-        requireCurrentUser(users.findByIdAndDeletedAtIsNull(userId), authVersion);
-        return toResults(items.findAllByActiveTrueOrderBySortOrderAscIdAsc(), findAnswers(userId));
+        userService.ensureCurrentUser(userId, authVersion);
+        return toResults(travelStyleItemRepository.findAllByActiveTrueOrderBySortOrderAscIdAsc(), findAnswers(userId));
     }
 
     @Transactional
     public List<TravelStyleItemResult> updateMine(long userId, long authVersion, UpdateTravelStyleCommand command) {
         // 최초 저장·수정과 회원 탈퇴가 같은 회원 행을 잠가 순서대로 처리된다.
-        requireCurrentUser(users.findForUpdateByIdAndDeletedAtIsNull(userId), authVersion);
+        userService.lockCurrentUser(userId, authVersion);
         if (command.answers().size() != TravelStyleItem.MATCHING_CODES.size()) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
-        List<TravelStyleItem> activeItems = items.findAllByActiveTrueOrderBySortOrderAscIdAsc();
+        List<TravelStyleItem> activeItems = travelStyleItemRepository.findAllByActiveTrueOrderBySortOrderAscIdAsc();
         Map<String, TravelStyleItem> itemsByCode = activeItems.stream()
                 .collect(Collectors.toMap(TravelStyleItem::getCode, Function.identity()));
         Map<Long, UserTravelStyle> answersByItemId = findAnswers(userId);
@@ -58,26 +57,25 @@ public class TravelStyleService {
         return toResults(activeItems, answersByItemId);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteForUser(long userId) {
+        userTravelStyleRepository.deleteByUserId(userId);
+    }
+
     private void applyAnswer(long userId, TravelStyleItem item, UpdateTravelStyleCommand.Answer update,
                              Map<Long, UserTravelStyle> answersByItemId) {
         Long itemId = item.getId();
         UserTravelStyle existing = answersByItemId.get(itemId);
         int score = update.score();
         if (existing == null) {
-            answersByItemId.put(itemId, answers.save(new UserTravelStyle(userId, item, score)));
+            answersByItemId.put(itemId, userTravelStyleRepository.save(new UserTravelStyle(userId, item, score)));
         } else {
             existing.changeScore(score);
         }
     }
 
-    private static void requireCurrentUser(Optional<User> user, long authVersion) {
-        if (user.filter(member -> member.isActiveWithAuthVersion(authVersion)).isEmpty()) {
-            throw new BusinessException(CommonErrorCode.UNAUTHENTICATED);
-        }
-    }
-
     private Map<Long, UserTravelStyle> findAnswers(long userId) {
-        return answers.findByUserId(userId).stream()
+        return userTravelStyleRepository.findByUserId(userId).stream()
                 .collect(Collectors.toMap(UserTravelStyle::getItemId, Function.identity()));
     }
 

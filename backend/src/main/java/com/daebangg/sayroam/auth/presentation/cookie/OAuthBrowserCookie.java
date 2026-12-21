@@ -1,6 +1,6 @@
 package com.daebangg.sayroam.auth.presentation.cookie;
 
-import com.daebangg.sayroam.auth.domain.OAuthSecrets;
+import com.daebangg.sayroam.auth.domain.OAuthSecret;
 import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
 import com.daebangg.sayroam.auth.domain.error.AuthException;
 import jakarta.servlet.http.Cookie;
@@ -16,7 +16,7 @@ public class OAuthBrowserCookie {
 
     public String prepare(HttpServletRequest request) {
         String value = readOptional(request);
-        return value == null ? OAuthSecrets.create() : value;
+        return value == null ? OAuthSecret.create().value() : value;
     }
 
     public String require(HttpServletRequest request) {
@@ -35,7 +35,7 @@ public class OAuthBrowserCookie {
         if (request.getCookies() != null) {
             for (Cookie cookie : request.getCookies()) {
                 if (name().equals(cookie.getName())) {
-                    if (value != null || !OAuthSecrets.isValid(cookie.getValue())) {
+                    if (value != null || !OAuthSecret.isValid(cookie.getValue())) {
                         throw new AuthException(AuthErrorCode.SOCIAL_AUTH_INVALID);
                     }
                     value = cookie.getValue();

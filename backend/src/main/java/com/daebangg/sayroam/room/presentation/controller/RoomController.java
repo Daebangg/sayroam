@@ -3,6 +3,7 @@ package com.daebangg.sayroam.room.presentation.controller;
 import com.daebangg.sayroam.auth.domain.AuthenticatedAccount;
 import com.daebangg.sayroam.room.application.service.RoomService;
 import com.daebangg.sayroam.room.presentation.api.RoomApi;
+import com.daebangg.sayroam.room.presentation.dto.RoomListResponse;
 import com.daebangg.sayroam.room.presentation.dto.RoomMemberListResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
@@ -17,6 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class RoomController implements RoomApi {
     private final RoomService roomService;
+
+    @Override
+    @GetMapping(value = "/api/rooms", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<RoomListResponse> findMyRooms(@AuthenticationPrincipal AuthenticatedAccount account) {
+        return ResponseEntity.ok(RoomListResponse.from(roomService.findMyRooms(account.userId())));
+    }
 
     @Override
     @GetMapping(value = "/api/rooms/{roomId}/members", produces = MediaType.APPLICATION_JSON_VALUE)

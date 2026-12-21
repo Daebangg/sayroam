@@ -17,12 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class PasswordChangeController implements PasswordChangeApi {
-    private final PasswordChangeService service;
-    private final RefreshTokenCookie refreshCookie;
+    private final PasswordChangeService passwordChangeService;
+    private final RefreshTokenCookie refreshTokenCookie;
 
-    public PasswordChangeController(PasswordChangeService service, RefreshTokenCookie refreshCookie) {
-        this.service = service;
-        this.refreshCookie = refreshCookie;
+    public PasswordChangeController(PasswordChangeService passwordChangeService, RefreshTokenCookie refreshTokenCookie) {
+        this.passwordChangeService = passwordChangeService;
+        this.refreshTokenCookie = refreshTokenCookie;
     }
 
     @Override
@@ -30,8 +30,8 @@ public class PasswordChangeController implements PasswordChangeApi {
     public ResponseEntity<Void> change(
             @AuthenticationPrincipal AuthenticatedAccount account,
             @Valid @RequestBody PasswordChangeRequest body) {
-        service.change(account.userId(), account.authVersion(), body.accountProof(), body.newPassword());
+        passwordChangeService.change(account.userId(), account.authVersion(), body.accountProof(), body.newPassword());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.clear().toString()).build();
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.clear().toString()).build();
     }
 }

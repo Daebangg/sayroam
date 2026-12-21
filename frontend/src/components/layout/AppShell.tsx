@@ -1,6 +1,8 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { RoamDiscoveryLandscape } from "@/components/features/matching/RoamDiscoveryLandscape";
-import { ChatSidebar, ChatSidebarButton } from "@/components/features/chat/ChatSidebar";
+import { LiveChatContext, type ChatTarget } from "@/hooks/chatContext";
+import { PreviewChatContext, usePreviewChat } from "@/hooks/usePreviewChat";
+import { type ChatSidebarProps, ChatSidebarButton } from "@/components/features/chat/ChatSidebar";
 import { ProfileMenu } from "@/components/features/profile/ProfileMenu";
 import { useTranslation } from "react-i18next";
 import { Brand, Icon, Tooltip } from "@/components/ui";
@@ -12,35 +14,90 @@ import { Link, NavLink, useNavigate, useLocation, useMatch, useNavigation } from
 import type { ResolvedTheme } from "@/hooks/useTheme";
 
 type AppShellProps = {
+    ChatSidebar: ComponentType<ChatSidebarProps>;
     notificationInbox: ReactNode;
     setupActive?: boolean;
     mockupScreen: MockupScreen | null;
     isHome: boolean;
     theme: ResolvedTheme;
     onOpenAuth: () => void;
-    member: { nickname: string; email: string | null; profileImageUrl?: string | null } | null;
+    onRequireLogin: (path: string, openChat?: boolean) => void;
+    resumeChat: boolean;
+    member: {
+        userId: number;
+        nickname: string;
+        email: string | null;
+        profileImageUrl?: string | null;
+    } | null;
     authBusy: boolean;
+    loading: boolean;
     onLogout: () => void;
     children: ReactNode;
 };
 
+function RouteProgress() {
+    const { t } = useTranslation();
+    return (
+        <div className="route-progress" role="status">
+            <span className="visually-hidden">{t("pageState.loading.label")}</span>
+        </div>
+    );
+}
+
 export function AppShell({
+    ChatSidebar,
     notificationInbox,
     setupActive = false,
     mockupScreen,
     isHome,
     theme,
     onOpenAuth,
+    onRequireLogin,
+    resumeChat,
     member,
     authBusy,
+    loading,
     onLogout,
     children,
 }: AppShellProps) {
     const [chatOpen, setChatOpen] = useState(false);
+    const previewChat = usePreviewChat(setChatOpen);
+    const userId = mockupScreen ? undefined : member?.userId;
+    const [owner, setOwner] = useState(userId);
+    const [current, select] = useState<ChatTarget>();
+    if (owner !== userId) {
+        setOwner(userId);
+        select(undefined);
+        setChatOpen(userId !== undefined && resumeChat);
+    }
+    const liveChat =
+        userId === undefined
+            ? null
+            : {
+                  userId,
+                  current,
+                  open(room: ChatTarget) {
+                      select(room);
+                      setChatOpen(true);
+                  },
+                  showList: () => select(undefined),
+              };
     const pageContent = useRef<HTMLDivElement>(null);
     const chatId = useId();
     const chatTrigger = useRef<HTMLButtonElement>(null);
-    const chat = { id: chatId, open: chatOpen, setOpen: setChatOpen, trigger: chatTrigger };
+    const chat = {
+        id: chatId,
+        open: chatOpen,
+        setOpen: setChatOpen,
+        trigger: chatTrigger,
+        toggle() {
+            if (!member && !mockupScreen) {
+                onRequireLogin(pagePaths.rooms, true);
+                return;
+            }
+            setChatOpen((value) => !value);
+        },
+    };
     const navigate = useNavigate();
     const navigation = useNavigation();
     const { t, i18n } = useTranslation();
@@ -110,28 +167,11 @@ export function AppShell({
             </a>
             <div
                 className={`app-shell ${discoveryActive ? "app-shell--discovery" : ""} ${isHome ? "app-shell--home" : ""} ${mockupScreen === "welcome" || mockupScreen === "onboarding" ? "app-shell--intro" : ""}`}
-                onClick={(event) => {
-                    const target = event.target;
-                    if (!chatOpen || event.defaultPrevented || !(target instanceof Element)) return;
-                    if (target !== event.currentTarget && !target.closest(".app-shell__content"))
-                        return;
-                    if (
-                        target.closest(
-                            "a, button, input, textarea, select, label, form, article, dialog, [popover], [role='button'], [role='menu'], [contenteditable='true'], [tabindex='0'], .trip-map",
-                        )
-                    )
-                        return;
-                    setChatOpen(false);
-                }}
             >
                 {(setupActive || (!isHome && mockupScreen !== "home")) && (
                     <RoamDiscoveryLandscape subtle={!discoveryActive} />
                 )}
-                {navigation.state !== "idle" && (
-                    <div className="route-progress" role="status">
-                        <span className="visually-hidden">{t("pageState.loading.title")}</span>
-                    </div>
-                )}
+                {(loading || navigation.state !== "idle") && <RouteProgress />}
                 <header
                     className={`site-header ${inSettings || setupActive ? "site-header--settings" : ""}`}
                 >
@@ -152,6 +192,20 @@ export function AppShell({
                                 <Tooltip key={item.to} content={t(item.label)} touchHint>
                                     <NavLink
                                         aria-label={t(item.label)}
+                                        onClick={(event) => {
+                                            if (
+                                                member ||
+                                                mockupScreen ||
+                                                event.button !== 0 ||
+                                                event.metaKey ||
+                                                event.ctrlKey ||
+                                                event.altKey ||
+                                                event.shiftKey
+                                            )
+                                                return;
+                                            event.preventDefault();
+                                            onRequireLogin(item.to);
+                                        }}
                                         to={mockupScreen ? mockupUrl(item.icon) : item.to}
                                         aria-current={
                                             mockupScreen
@@ -192,10 +246,17 @@ export function AppShell({
                         />
                     </div>
                 </header>
-                <ChatSidebar {...chat} />
-                <div ref={pageContent} className="app-shell__content">
-                    {children}
-                </div>
+                <PreviewChatContext.Provider value={mockupScreen ? previewChat : null}>
+                    <LiveChatContext.Provider value={liveChat}>
+                        <ChatSidebar
+                            key={userId ?? (mockupScreen ? "preview" : "guest")}
+                            {...chat}
+                        />
+                        <div ref={pageContent} className="app-shell__content">
+                            {children}
+                        </div>
+                    </LiveChatContext.Provider>
+                </PreviewChatContext.Provider>
             </div>
         </div>
     );

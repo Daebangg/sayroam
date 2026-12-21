@@ -1,6 +1,6 @@
 package com.daebangg.sayroam.auth.application.service;
 
-import com.daebangg.sayroam.auth.application.port.out.AccountLookup;
+import com.daebangg.sayroam.auth.application.port.out.AuthQueryRepository;
 import com.daebangg.sayroam.auth.domain.AuthenticatedAccount;
 import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
 import com.daebangg.sayroam.auth.domain.error.AuthException;
@@ -18,7 +18,7 @@ class AccountAuthenticationServiceTest {
     private static final long USER_ID = 7L;
     private static final long AUTH_VERSION = 3L;
 
-    private final AccountLookup accounts = mock(AccountLookup.class);
+    private final AuthQueryRepository accounts = mock(AuthQueryRepository.class);
     private final AccountAuthenticationService service = new AccountAuthenticationService(accounts);
 
     @Test

@@ -3,8 +3,15 @@ import type { ThemePreference } from "@/hooks/useTheme";
 import type { Language } from "@/i18n/locale";
 import type { AccountPurpose, ProfileDetailsUpdate } from "@/hooks/account.types";
 
+export type TripPlanDraft = {
+    destinationQuery: string;
+    schedule: { start: string; end: string };
+};
+
 export type PageContext = {
     onOpenAuth: () => void;
+    tripPlanDraft: TripPlanDraft | undefined;
+    onPlanLogin: (draft: TripPlanDraft) => void;
     onLanguageChange: () => void;
     member: AuthState["user"];
     themePreference: ThemePreference;

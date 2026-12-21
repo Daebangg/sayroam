@@ -25,15 +25,23 @@ import type {
     RequestDecision,
 } from "@/hooks/matching.types";
 
+type ExpirationReason = NonNullable<CompanionRequest["expirationReason"]>;
+type RequestOutcome = boolean | { expired: ExpirationReason };
+
 type DiscoveryProps = {
+    confirmed?: boolean;
+    onOpenChat?: (request: CompanionRequest) => void;
     phase: "searching" | "found" | "empty";
     candidates: CandidateResult["candidates"];
     archived?: CompanionRequest[];
     destination: string;
     requestActions?:
         | {
-              send: (candidateId: number) => boolean | Promise<boolean>;
-              respond: (requestId: number, status: RequestDecision) => boolean | Promise<boolean>;
+              send: (candidateId: number) => RequestOutcome | Promise<RequestOutcome>;
+              respond: (
+                  requestId: number,
+                  status: RequestDecision,
+              ) => RequestOutcome | Promise<RequestOutcome>;
               responseBusyId?: number | undefined;
               responseUncertain?: ReadonlySet<number>;
               busyId?: number | undefined;
@@ -87,6 +95,8 @@ export function RecruitmentDiscovery({
     phase: resultPhase,
     candidates,
     archived = [],
+    confirmed = false,
+    onOpenChat,
     destination,
     onBack,
     initialRequestId,
@@ -176,6 +186,7 @@ export function RecruitmentDiscovery({
 
     const dialogTitleId = useId();
     const [recipientId, setRecipientId] = useState<number>();
+    const [expirationNotice, setExpirationNotice] = useState<ExpirationReason>();
     const [sentNotice, setSentNotice] = useState<number>();
     const recipient = candidates.find(
         (candidate) =>
@@ -184,7 +195,9 @@ export function RecruitmentDiscovery({
     async function confirmRequest() {
         if (!recipient || !requestActions || historyUnavailable) return;
         setRecipientId(undefined);
-        if (await requestActions.send(recipient.searchId)) setSentNotice(recipient.searchId);
+        const outcome = await requestActions.send(recipient.searchId);
+        if (typeof outcome === "object") setExpirationNotice(outcome.expired);
+        else if (outcome) setSentNotice(recipient.searchId);
     }
     const [response, setResponse] = useState<{ requestId: number; status: RequestDecision }>();
     const [responseNotice, setResponseNotice] = useState<RequestDecision>();
@@ -193,7 +206,7 @@ export function RecruitmentDiscovery({
         const entry = entries.find(
             (item) => (item.candidate?.requestId ?? item.archivedRequest?.requestId) === requestId,
         );
-        if (!entry || historyUnavailable) return;
+        if (confirmed || !entry || historyUnavailable) return;
         setResponse({ requestId, status });
     }
     async function confirmResponse() {
@@ -205,18 +218,44 @@ export function RecruitmentDiscovery({
         )
             return;
         const { requestId, status } = response;
-        if (await requestActions.respond(requestId, status)) {
-            setResponseNotice(status);
-        }
+        const outcome = await requestActions.respond(requestId, status);
+        if (typeof outcome === "object") {
+            if (statusFilter === "RECEIVED") setStatusFilter("EXPIRED");
+            if (selectedAction?.requestId !== requestId) setExpirationNotice(outcome.expired);
+        } else if (outcome) setResponseNotice(status);
         setResponse(undefined);
     }
+    const accepted = archived.find((item) => item.status === "ACCEPTED");
     function requestAction(
         candidate: Pick<
             Candidate,
-            "searchId" | "requestId" | "requestStatus" | "direction" | "canRequest"
+            | "searchId"
+            | "requestId"
+            | "requestStatus"
+            | "expirationReason"
+            | "direction"
+            | "canRequest"
         >,
         placement: "card" | "details",
     ) {
+        if (accepted && accepted.requestId === candidate.requestId && onOpenChat) {
+            return accepted.roomId ? (
+                <Button
+                    variant="brand"
+                    className={placement === "card" ? "matching-card-action" : undefined}
+                    onClick={() => onOpenChat(accepted)}
+                >
+                    {t("mockup.openChat")}
+                </Button>
+            ) : (
+                <div className="companion-request-actions">
+                    <span>{t("rooms.unlinked")}</span>
+                    <Button variant="soft" onClick={onRecheckHistory}>
+                        {t("companionRequests.recheck")}
+                    </Button>
+                </div>
+            );
+        }
         return (
             requestActions && (
                 <CandidateRequestAction
@@ -226,7 +265,9 @@ export function RecruitmentDiscovery({
                     candidate={candidate}
                     busyId={requestActions.busyId}
                     actionsDisabled={
-                        historyUnavailable || requestActions.responseBusyId !== undefined
+                        confirmed ||
+                        historyUnavailable ||
+                        requestActions.responseBusyId !== undefined
                     }
                     onApply={setRecipientId}
                     recheck={
@@ -263,6 +304,7 @@ export function RecruitmentDiscovery({
                   searchId: selectedArchived.candidateSearchId,
                   requestId: selectedArchived.requestId,
                   requestStatus: selectedArchived.status,
+                  expirationReason: selectedArchived.expirationReason,
                   direction: selectedArchived.direction,
               }
             : undefined);
@@ -307,7 +349,9 @@ export function RecruitmentDiscovery({
                             <DiscoveryWordmark state={phase} />
                         </h1>
                         <p className="roam-discovery-description">
-                            {t(`roamMatePreview.${phase}.description`)}
+                            {confirmed
+                                ? t("rooms.confirmedHint")
+                                : t(`roamMatePreview.${phase}.description`)}
                         </p>
                     </div>
                     {phase === "found" && (
@@ -371,7 +415,11 @@ export function RecruitmentDiscovery({
                             </Button>
                         )}
                         <Button variant="highlight" onClick={onKeepRecruiting}>
-                            {t("roamMatePreview.empty.keep")}
+                            {t(
+                                confirmed
+                                    ? "matchingEntry.mineTitle"
+                                    : "roamMatePreview.empty.keep",
+                            )}
                         </Button>
                         {onCloseRecruitment && (
                             <Button variant="danger-soft" onClick={() => setConfirmingClose(true)}>
@@ -464,6 +512,7 @@ export function RecruitmentDiscovery({
                                                         searchId: request.candidateSearchId,
                                                         requestId: request.requestId,
                                                         requestStatus: request.status,
+                                                        expirationReason: request.expirationReason,
                                                         direction: request.direction,
                                                     },
                                                     "card",
@@ -530,13 +579,19 @@ export function RecruitmentDiscovery({
                     leaveLabel={t("profileSetup.leave")}
                 />
             )}
-            {response && (
+            {response && responseEntry?.group === "RECEIVED" && !confirmed && (
                 <CompanionResponseDialog
                     status={response.status}
                     candidate={responseEntry?.profile ?? null}
                     busy={requestActions?.responseBusyId !== undefined}
                     onCancel={() => setResponse(undefined)}
                     onConfirm={() => void confirmResponse()}
+                />
+            )}
+            {expirationNotice && (
+                <Toast
+                    message={t(`companionRequests.expirationReasons.${expirationNotice}`)}
+                    onDismiss={() => setExpirationNotice(undefined)}
                 />
             )}
             {responseNotice && (

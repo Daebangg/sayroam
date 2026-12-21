@@ -93,7 +93,7 @@ V20은 기존 알림 유형과 대상 ENUM을 유지하며 `COMPANION_MATCH_FOUN
 모집별 최신 탐색 작업 조회를 위한 `(search_id, id)` 인덱스를 추가합니다. 기존 알림 내용·읽음·삭제 상태는
 변경하지 않으며 과거 후보 발견에 대한 알림을 일괄 생성하지 않습니다. 새 앱 실행 전에 V20까지 적용합니다.
 DB ENUM의 미사용 과거 값은 데이터 보존을 위해 유지하되 Java·공개 API는 `WELCOME`·`COMPANION_MATCH_FOUND`만 지원하고 과거 미사용 유형은 조회·상태 변경에서 제외합니다. 새 알림을 지원하는 프론트를 먼저 또는 함께 배포해야 합니다. 상세 내용은
-[백그라운드 매칭 안내](../docs/companion-background-matching.md)를 참고하세요.
+[백그라운드 매칭 안내](../docs/domain/companion/background-matching.md)를 참고하세요.
 
 V27은 `room.room_type`에 `TRIP`·`COMPANION` 유형을 추가합니다. 기존 방은 여행 연결을 우선하여
 `TRIP`으로, 여행 연결 없이 동행 요청에만 연결된 방은 `COMPANION`으로 채웁니다. 어느 쪽에도

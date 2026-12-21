@@ -1,3 +1,4 @@
+import { notifyRoomRead } from "./useRoomList";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/api";
 import type { ChatMessage, TripChatStatus } from "../../chat.types";
@@ -83,7 +84,7 @@ export function useChatUnread({
                         params: { path: { roomId: room } },
                         body: { lastReadMessageId: messageId },
                     })
-                    .then(() => undefined),
+                    .then(notifyRoomRead),
             { idleMs: READ_IDLE_MS, maxWaitMs: READ_MAX_WAIT_MS },
         );
         sender.current = current;

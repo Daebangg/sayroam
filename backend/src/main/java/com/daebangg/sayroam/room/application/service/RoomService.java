@@ -3,6 +3,7 @@ package com.daebangg.sayroam.room.application.service;
 import com.daebangg.sayroam.global.exception.BusinessException;
 import com.daebangg.sayroam.room.application.dto.ReadPositionResult;
 import com.daebangg.sayroam.room.application.dto.RoomMemberProfileResult;
+import com.daebangg.sayroam.room.application.dto.RoomSummaryResult;
 import com.daebangg.sayroam.room.application.port.out.RoomMemberQueryRepository;
 import com.daebangg.sayroam.room.domain.Room;
 import com.daebangg.sayroam.room.domain.RoomMember;
@@ -89,6 +90,10 @@ public class RoomService {
 
     public ReadPositionResult getReadPosition(Long roomId, Long userId) {
         return ReadPositionResult.from(getJoinedMember(roomId, userId));
+    }
+
+    public List<RoomSummaryResult> findMyRooms(Long userId) {
+        return roomMemberQueryRepository.findJoinedRoomSummaries(userId);
     }
 
     public List<RoomMemberProfileResult> findMembers(Long roomId, Long userId) {

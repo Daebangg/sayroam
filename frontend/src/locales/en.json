@@ -98,12 +98,7 @@
         "logout": "Sign out",
         "retryProfile": "Check member details again",
         "retryLogout": "Try signing out again",
-        "checking": "Checking your session",
-        "checkingDescription": "Please wait while we check your sign-in status.",
-        "requiredTitle": "Sign in to continue",
-        "requiredDescription": "This page is for members. After signing in, you will return to this page.",
-        "unavailableTitle": "Could not check your session",
-        "unavailableDescription": "Check your connection, then sign in again.",
+        "loginPrompt": "Please sign in",
         "statusLabel": "Sign-in status",
         "signupTitle": "Create an account",
         "signupDescription": "Create your account and get ready for your next journey.",
@@ -307,6 +302,17 @@
         "people": "{{current}} / {{total}}"
     },
     "rooms": {
+        "emptyHint": "Join a trip or confirm a Roam Mate to start chatting here.",
+        "noTrips": "No trip chats yet.",
+        "noCompanions": "No Roam Mate chats yet.",
+        "clearSearch": "Clear search",
+        "alone": "No other members are available to chat.",
+        "loading": "Loading chats",
+        "loadError": "Could not load chats.",
+        "empty": "You have no chats yet.",
+        "confirmedHint": "Your match is confirmed. New requests and reopening are disabled.",
+        "unlinked": "No linked chat was found.",
+        "history": "View requests",
         "heading": "My rooms",
         "create": "Create a room",
         "swiss": "Mount Fuji hiking team",
@@ -491,6 +497,20 @@
         }
     },
     "mockup": {
+        "chat": {
+            "back": "Back to chat list",
+            "search": "Search names or trips",
+            "filter": "Chat filters",
+            "all": "All",
+            "unread": "Unread",
+            "trip": "Trips",
+            "companion": "Roam Mates",
+            "empty": "No matching chats.",
+            "caughtUp": "No unread chats."
+        },
+        "roomReady": "Your chat with {{name}} is ready",
+        "openChat": "Open chat",
+        "firstMessage": "Send your first message.",
         "toolbar": "Design preview",
         "screen": "Choose a screen",
         "screens": {
@@ -503,6 +523,8 @@
             "rooms": "My rooms",
             "notifications": "Notification inbox",
             "matching-searching": "Roam Mate · Discovery flow",
+            "chat-list": "Chat · Conversations",
+            "companion-chat": "Confirmed Roam Mate · 1:1 chat",
             "matching-found": "Roam Mate · Potential Roam Mates",
             "matching-delayed": "Roam Mate · Delayed search",
             "matching-empty": "Roam Mate · No candidates"
@@ -826,6 +848,8 @@
         "invalid": "Please check your input."
     },
     "matchingFlow": {
+        "confirmedMate": "Confirmed Roam Mate",
+        "sharedDates": "Dates together",
         "lastUpdated": "Last updated",
         "searchMyPosts": "Search title or destination",
         "statusFilter": "Recruitment status",
@@ -892,6 +916,9 @@
         "noRegistrations": "You have no registrations yet",
         "active": "Open",
         "closed": "Closed",
+        "expired": "Expired",
+        "expiredHint": "Your trip dates have passed. Edit the dates to reopen recruitment.",
+        "editPeriod": "Edit dates",
         "edit": "Edit",
         "close": "Close recruitment",
         "styleLabels": {
@@ -973,6 +1000,7 @@
         "resume": "Reopen recruitment",
         "resumeConfirmation": "Reopen this recruitment post?",
         "resumedNotice": "Recruitment reopened.",
+        "alreadyConfirmed": "A Roam Mate has already been confirmed for this listing.",
         "closedNotice": "Recruitment closed.",
         "activeLimit": "You can have up to 3 active recruitments.\nClose an existing recruitment before creating or reopening one.",
         "travelStyleRequired": "Select all four travel style preferences in the recruitment form.\nThen you can create or reopen the recruitment.",
@@ -1222,6 +1250,14 @@
         "unavailable": "This request history is unavailable.",
         "loadError": "Could not load requests.",
         "statusLabel": "Request status",
+        "expirationReasons": {
+            "PERIOD_EXPIRED": "The overlapping travel dates have passed.",
+            "RECRUITMENT_CLOSED": "Recruitment has closed.",
+            "MATCH_CONFIRMED": "Another match was confirmed.",
+            "CONDITIONS_CHANGED": "The updated preferences no longer match.",
+            "DESTINATION_UNAVAILABLE": "This destination is no longer available.",
+            "UNKNOWN": "This request has expired."
+        },
         "hints": {
             "sent": "Waiting for a response to your Roam Mate request",
             "incoming": "You can accept or decline the incoming Roam Mate request",

@@ -1139,23 +1139,9 @@ p {
     background: #080a1038;
     backdrop-filter: blur(8px);
 }
-.workspace-page,
-.brand-page {
-    animation: page-enter 260ms cubic-bezier(0.2, 0.65, 0.35, 1) both;
-}
 @keyframes ui-spin {
     to {
         transform: rotate(360deg);
-    }
-}
-@keyframes page-enter {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
     }
 }
 @media (max-width: 700px) {
@@ -1167,8 +1153,6 @@ p {
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .workspace-page,
-    .brand-page,
     .ui-spinner {
         animation: none;
     }
@@ -4741,6 +4725,22 @@ p {
     }
 }
 
+.root-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    min-height: 100dvh;
+}
+.root-loading .brand {
+    width: min(200px, 50vw);
+}
+.root-loading .ui-spinner {
+    width: 24px;
+    height: 24px;
+    border-width: 2px;
+}
 .route-progress {
     position: fixed;
     z-index: 60;
@@ -6950,6 +6950,8 @@ p {
     animation: matching-panel-enter 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .chat-sidebar {
+    flex-direction: column;
+    justify-content: space-between;
     inset: 64px auto 0 0;
     width: var(--chat-width, 100%);
     height: calc(100dvh - 64px);
@@ -6969,8 +6971,6 @@ p {
 }
 .chat-sidebar:not([hidden]) {
     display: flex;
-    flex-direction: column;
-    justify-content: space-between;
     translate: 0 0;
     transition: translate 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -6988,6 +6988,184 @@ p {
 .chat-sidebar__header h2 {
     margin: 0;
     font-size: 19px;
+}
+.preview-chat-list:not([hidden]) {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding-inline: 20px;
+}
+.chat-sidebar:has(.preview-chat-list) .chat-sidebar__header {
+    padding-bottom: 8px;
+}
+.preview-chat-search {
+    position: relative;
+}
+.preview-chat-search > .icon {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    translate: 0 -50%;
+    width: 18px;
+    height: 18px;
+    color: var(--secondary-text);
+    pointer-events: none;
+}
+.preview-chat-search .ui-input {
+    min-width: 0;
+    min-height: 38px;
+    padding-left: 40px;
+    background: color-mix(in srgb, var(--border) 60%, var(--surface));
+}
+.preview-chat-search .ui-input:not(:hover, :focus) {
+    border-color: transparent;
+}
+.preview-chat-scroll {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    margin-inline: -10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: var(--space-5);
+}
+.preview-chat-scroll > .preview-chat-row {
+    flex-shrink: 0;
+}
+.chat-list-empty {
+    display: grid;
+    justify-items: center;
+    margin-block: auto;
+    gap: 8px;
+    padding: 32px 14px;
+    text-align: center;
+    word-break: keep-all;
+    font-size: 14px;
+}
+.chat-list-empty__icon {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    margin-bottom: 6px;
+    border-radius: 50%;
+    background: var(--active-bg);
+}
+.chat-list-empty__icon .icon {
+    width: 32px;
+    height: 32px;
+}
+.chat-list-empty p {
+    margin: 0;
+    color: var(--secondary-text);
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-line;
+}
+.chat-list-empty .ui-button-plain {
+    color: var(--accent-text);
+    font-size: 13px;
+    padding: 6px;
+}
+.preview-chat-row {
+    position: relative;
+    border-bottom: 0;
+    min-height: 68px;
+    padding: 10px;
+    border-radius: 14px;
+    isolation: isolate;
+}
+.preview-chat-row::before {
+    content: "";
+    position: absolute;
+    inset: 3px 0;
+    z-index: -1;
+    border-radius: inherit;
+    transition: background-color 150ms ease;
+}
+.preview-chat-row:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: auto 10px 0;
+    height: 1px;
+    background: var(--border);
+    opacity: 0.6;
+}
+.preview-chat-row > :is(.travel-artwork, .ui-avatar) {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+}
+.preview-chat-row .preview-chat-name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.preview-chat-name strong {
+    color: var(--text);
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.preview-chat-name .ui-badge {
+    flex: none;
+    padding: 2px 6px;
+}
+.preview-chat-row .room-preview-row__body {
+    gap: 3px;
+}
+.preview-chat-row .room-preview-row__body > span:last-child {
+    font-size: 13px;
+    line-height: 1.5;
+}
+.preview-chat-row[data-unread] .room-preview-row__body > span:last-child {
+    font-weight: 600;
+    color: var(--text);
+}
+.preview-chat-row .room-preview-row__aside {
+    align-self: start;
+    padding-top: 3px;
+    font-size: 11px;
+}
+.preview-chat-row .ui-notification-badge {
+    background: var(--primary);
+    min-width: 19px;
+    height: 19px;
+}
+.preview-chat-row:is(:hover, :focus-visible)::before {
+    background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+@container (max-width: 255px) {
+    .preview-chat-row {
+        gap: 6px;
+    }
+    .preview-chat-row > :is(.travel-artwork, .ui-avatar) {
+        width: 34px;
+        height: 34px;
+    }
+    .preview-chat-name .ui-badge {
+        padding: 2px 4px;
+    }
+    .preview-chat-row .preview-chat-name {
+        flex-wrap: wrap;
+    }
+}
+.chat-sidebar > .trip-chat {
+    position: static;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+}
+.chat-sidebar .trip-side-panel__header > div {
+    flex: 1;
+}
+.preview-chat-back .icon {
+    rotate: 180deg;
 }
 .chat-sidebar__composer {
     padding: 16px 20px max(20px, env(safe-area-inset-bottom));
@@ -7049,7 +7227,8 @@ p {
 .matching-details-panel__actions > .companion-request-actions {
     flex-basis: 100%;
 }
-.matching-details-panel__actions > .ui-button {
+.matching-details-panel__actions > .ui-button,
+.matching-details-panel__actions > .ui-tooltip-trigger > .ui-button {
     flex: 1;
 }
 .matching-details-panel .matching-conditions-summary > div {
@@ -7151,6 +7330,9 @@ p {
     :root:has(.chat-sidebar:not([hidden])) {
         overflow: hidden;
     }
+    .app-shell:has(.chat-sidebar:not([hidden])) .mockup-toolbar {
+        display: none;
+    }
     .app-shell:has(.chat-sidebar:not([hidden])) .matching-details-panel {
         visibility: hidden;
     }
@@ -7175,7 +7357,7 @@ p {
     transition: none;
 }
 .matching-workspace--mine .matching-registration-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(268px, 30%)), 1fr));
     gap: var(--space-3);
     align-content: start;
     grid-template-rows: repeat(3, minmax(176px, 216px));
@@ -7233,17 +7415,11 @@ p {
     width: min(1200px, 100% - var(--details-width) - 64px);
     margin-inline: 32px auto;
 }
-@media (min-width: 701px) {
-    .app-shell:has(.chat-sidebar:not([hidden]))
-        .matching-workspace--details
-        .matching-registration-grid {
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-    }
+.matching-registration .recruitment-heading-row {
+    flex-wrap: wrap;
 }
-@media (max-width: 899px) {
-    .matching-workspace--mine .matching-registration-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+.matching-registration .recruitment-status-badge {
+    white-space: nowrap;
 }
 @media (max-width: 700px) {
     .panel-list-layout,
@@ -7253,11 +7429,6 @@ p {
     }
     .matching-workspace--mine {
         padding-bottom: 88px;
-    }
-}
-@media (max-width: 599px) {
-    .matching-workspace--mine .matching-registration-grid {
-        grid-template-columns: minmax(0, 1fr);
     }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -7988,6 +8159,37 @@ p {
     min-width: 0;
     color: var(--text);
     font-weight: 550;
+}
+.matching-confirmed-mate {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 16px;
+    border-radius: var(--radius-card);
+    background: var(--active-bg);
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.matching-confirmed-mate h3,
+.matching-confirmed-mate p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--secondary-text);
+}
+.matching-confirmed-mate .matching-details-author,
+.matching-confirmed-mate__dates {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.matching-confirmed-mate__dates {
+    font-size: 12px;
+}
+.matching-confirmed-mate__dates .icon {
+    width: 16px;
+    height: 16px;
 }
 .matching-details-panel__meta {
     display: grid;
@@ -9495,6 +9697,26 @@ p {
     width: 15px;
     height: 15px;
 }
+.preview-chat-tabs.roam-status-filters {
+    width: 100%;
+    margin: 10px 0 4px;
+    padding-inline: 0;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+.preview-chat-tabs .roam-status-chip {
+    flex: 0 0 auto;
+    padding-inline: 7px;
+    gap: 4px;
+    color: var(--secondary-text);
+}
+@container (max-width: 319px) {
+    .preview-chat-tabs.roam-status-filters {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
 .roam-match-filters .ui-filter-chips {
     margin: 0;
 }
@@ -10732,6 +10954,7 @@ div.trip-chat__notice .ui-button-plain {
 .trip-chat__form .ui-field {
     flex: 1;
 }
+.preview-chat-search .ui-field > label,
 .trip-chat__form .ui-field > label,
 .chat-sidebar__composer .ui-field > label {
     position: absolute;
@@ -10889,6 +11112,14 @@ div.trip-chat__notice .ui-button-plain {
     filter: drop-shadow(0 0 0.6px var(--status-ink));
 }
 
+.request-expiration-reason {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--secondary-text);
+    overflow-wrap: anywhere;
+}
 .candidate-request-status > span {
     display: inline-flex;
 }

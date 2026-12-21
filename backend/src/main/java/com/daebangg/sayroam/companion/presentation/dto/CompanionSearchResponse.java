@@ -1,8 +1,8 @@
 package com.daebangg.sayroam.companion.presentation.dto;
 
 import com.daebangg.sayroam.companion.application.dto.CompanionSearchResult;
-import com.daebangg.sayroam.companion.domain.CompanionSearchStatus;
 import com.daebangg.sayroam.companion.domain.CompanionMatchingStatus;
+import com.daebangg.sayroam.companion.domain.CompanionSearch;
 import com.daebangg.sayroam.user.domain.Gender;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +24,8 @@ public record CompanionSearchResponse(
         @Schema(enumAsRef = true) @Nullable Gender preferredGender,
         @Schema(types = {"integer", "null"}, format = "int32") Integer preferredMinAge,
         @Schema(types = {"integer", "null"}, format = "int32") Integer preferredMaxAge,
-        CompanionSearchStatus status,
+        @Schema(description = "한국 시간 기준 종료일 다음 날부터 ACTIVE와 CLOSED는 EXPIRED로 표시합니다. 동행 확정된 CONFIRMED는 유지합니다.")
+        CompanionSearch.CurrentStatus status,
         @Schema(types = {"string", "null"}) String title,
         Instant updatedAt,
         @Schema(types = {"string", "null"}) @Nullable String introduction,
@@ -40,7 +41,8 @@ public record CompanionSearchResponse(
     public static CompanionSearchResponse from(CompanionSearchResult result) {
         return new CompanionSearchResponse(result.id(), result.destinationId(), result.legacyRegion(),
                 result.startDate(), result.endDate(), result.preferredGender(),
-                result.preferredMinAge(), result.preferredMaxAge(), result.status(), result.title(), result.updatedAt().toInstant(ZoneOffset.UTC),
+                result.preferredMinAge(), result.preferredMaxAge(), result.status(),
+                result.title(), result.updatedAt().toInstant(ZoneOffset.UTC),
                 result.introduction(), result.showAge(), result.showGender(), result.travelStyle(),
                 result.matchingRevision(), result.matchingStatus());
     }

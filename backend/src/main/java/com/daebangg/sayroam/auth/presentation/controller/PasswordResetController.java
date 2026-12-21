@@ -1,5 +1,7 @@
 package com.daebangg.sayroam.auth.presentation.controller;
 
+import com.daebangg.sayroam.auth.application.dto.PasswordResetVerificationResult;
+import com.daebangg.sayroam.auth.application.dto.VerificationRequestResult;
 import com.daebangg.sayroam.auth.application.service.PasswordResetService;
 import com.daebangg.sayroam.auth.presentation.api.PasswordResetApi;
 import com.daebangg.sayroam.auth.presentation.cookie.RefreshTokenCookie;
@@ -18,19 +20,19 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class PasswordResetController implements PasswordResetApi {
-    private final PasswordResetService service;
-    private final RefreshTokenCookie refreshCookie;
+    private final PasswordResetService passwordResetService;
+    private final RefreshTokenCookie refreshTokenCookie;
 
-    public PasswordResetController(PasswordResetService service, RefreshTokenCookie refreshCookie) {
-        this.service = service;
-        this.refreshCookie = refreshCookie;
+    public PasswordResetController(PasswordResetService passwordResetService, RefreshTokenCookie refreshTokenCookie) {
+        this.passwordResetService = passwordResetService;
+        this.refreshTokenCookie = refreshTokenCookie;
     }
 
     @Override
     @PostMapping(value = "/api/auth/password-reset-verifications", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<EmailVerificationResponse> request(@Valid @RequestBody EmailRequest body, HttpServletRequest request,
             @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
-        PasswordResetService.IssuedRequest issued = service.request(body.email(), request.getRemoteAddr(), EmailLanguage.fromAcceptLanguage(acceptLanguage));
+        VerificationRequestResult issued = passwordResetService.request(body.email(), request.getRemoteAddr(), EmailLanguage.fromAcceptLanguage(acceptLanguage));
         return ResponseEntity.accepted().cacheControl(CacheControl.noStore())
                 .body(new EmailVerificationResponse(issued.verificationId(), issued.expiresInSeconds(), issued.resendAfterSeconds()));
     }
@@ -38,7 +40,7 @@ public class PasswordResetController implements PasswordResetApi {
     @Override
     @PostMapping(value = "/api/auth/password-reset-verifications/verify", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PasswordResetConfirmResponse> confirm(@Valid @RequestBody EmailVerificationConfirmRequest body) {
-        PasswordResetService.ConfirmedRequest confirmed = service.confirm(body.email(), body.verificationId().toString(), body.code());
+        PasswordResetVerificationResult confirmed = passwordResetService.confirm(body.email(), body.verificationId().toString(), body.code());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new PasswordResetConfirmResponse(confirmed.resetProof(), confirmed.expiresInSeconds()));
     }
@@ -46,8 +48,8 @@ public class PasswordResetController implements PasswordResetApi {
     @Override
     @PostMapping(value = "/api/auth/password-reset", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> reset(@Valid @RequestBody PasswordResetRequest body) {
-        service.reset(body.email(), body.resetProof(), body.newPassword());
+        passwordResetService.reset(body.email(), body.resetProof(), body.newPassword());
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore())
-                .header(HttpHeaders.SET_COOKIE, refreshCookie.clear().toString()).build();
+                .header(HttpHeaders.SET_COOKIE, refreshTokenCookie.clear().toString()).build();
     }
 }

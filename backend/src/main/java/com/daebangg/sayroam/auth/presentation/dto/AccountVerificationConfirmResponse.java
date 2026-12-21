@@ -1,6 +1,6 @@
 package com.daebangg.sayroam.auth.presentation.dto;
 
-import com.daebangg.sayroam.auth.application.service.AccountVerificationService;
+import com.daebangg.sayroam.auth.application.dto.AccountVerificationProofResult;
 import com.daebangg.sayroam.auth.domain.AccountVerificationPurpose;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -10,7 +10,7 @@ public record AccountVerificationConfirmResponse(
         String accountProof,
         AccountVerificationPurpose purpose,
         @Schema(description = "증명 만료까지 남은 초") long expiresInSeconds) {
-    public static AccountVerificationConfirmResponse from(AccountVerificationService.ConfirmedRequest confirmed) {
+    public static AccountVerificationConfirmResponse from(AccountVerificationProofResult confirmed) {
         return new AccountVerificationConfirmResponse(confirmed.accountProof(), confirmed.purpose(),
                 confirmed.expiresInSeconds());
     }

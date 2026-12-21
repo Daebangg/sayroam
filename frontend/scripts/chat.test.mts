@@ -5,7 +5,11 @@ import { runOneAtATime } from "../src/hooks/api/chat/runOneAtATime.ts";
 import { createReadPositionSender } from "../src/hooks/api/chat/readPositionSender.ts";
 import { createSummaryLoader, type ChatSummary } from "../src/hooks/api/chat/summaryLoader.ts";
 import { latestMessageId, unreadCount } from "../src/hooks/api/chat/unreadCount.ts";
-import { parseUserEvent, type ChatMessage } from "../src/api/chat/chatResponse.ts";
+import {
+    parseUserEvent,
+    validateRoomList,
+    type ChatMessage,
+} from "../src/api/chat/chatResponse.ts";
 import type { OutgoingMessage } from "../src/hooks/api/chat/outbox.ts";
 
 function deferred() {
@@ -427,4 +431,38 @@ test("응답이 시간 안에 오지 않으면 실패로 바꿈", async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     assert.equal(shown[0]?.status, "failed");
+});
+
+test("채팅방 목록은 빈 여행방과 동행방을 구분하고 잘못된 방 ID와 읽지 않은 개수를 거부한다", () => {
+    const room = {
+        roomId: 73,
+        roomType: "COMPANION",
+        companionNickname: "노을",
+        companionProfileImageUrl: null,
+        tripTitle: null,
+        lastMessage: "안녕",
+        lastMessageAt: "2026-12-12T03:00:00Z",
+        unreadCount: 1,
+    };
+    const rooms = [
+        room,
+        {
+            ...room,
+            roomId: 92,
+            roomType: "TRIP",
+            companionNickname: null,
+            lastMessage: null,
+            lastMessageAt: null,
+            unreadCount: 0,
+        },
+    ];
+    assert.deepEqual(validateRoomList({ rooms }, 200), { rooms });
+    for (const invalid of [
+        { roomId: 0 },
+        { roomType: "OTHER" },
+        { unreadCount: -1 },
+        { lastMessageAt: "invalid" },
+    ]) {
+        assert.throws(() => validateRoomList({ rooms: [{ ...room, ...invalid }] }, 200));
+    }
 });
