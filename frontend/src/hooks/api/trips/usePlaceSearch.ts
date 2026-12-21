@@ -20,6 +20,8 @@ const DEBOUNCE_MS = 300;
 export const PLACE_QUERY_MAX_LENGTH = 100;
 /** 서버는 이보다 짧은 단어를 빼고 가게를 찾는다. */
 const STORE_WORD_MIN_LENGTH = 2;
+/** 가게 검색이 끝나지 않아도 관광공사 결과를 볼 수 있게, 이 시간이 지나면 실패로 본다. */
+const STORE_SEARCH_TIMEOUT_MS = 10_000;
 
 function hasStoreWord(keyword: string): boolean {
     return keyword.split(/[\s"]+/).some((word) => word.length >= STORE_WORD_MIN_LENGTH);
@@ -38,7 +40,7 @@ async function searchStores(
     if (!hasStoreWord(query)) return [];
     const response = await api.call("searchStores", {
         params: { query: { query, destinationId } },
-        signal,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(STORE_SEARCH_TIMEOUT_MS)]),
     });
     return response.stores.map((place) => ({ ...place, source: "STORE" }));
 }

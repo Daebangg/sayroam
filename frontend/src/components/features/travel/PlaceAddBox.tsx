@@ -116,7 +116,9 @@ export function PlaceAddBox({
                 </p>
             )}
             {search.storeQueryTooShort && (
-                <p className="place-add-box__message">{t("tripDetail.storeQueryTooShort")}</p>
+                <p className="place-add-box__message" role="status">
+                    {t("tripDetail.storeQueryTooShort")}
+                </p>
             )}
             <div className="place-add-box__custom">
                 {picking ? (
