@@ -38,6 +38,7 @@ function roomSummary(value: unknown): value is RoomSummary {
         record(value) &&
         id(value.roomId) &&
         count(value.unreadCount) &&
+        (value.roomStatus === "ACTIVE" || value.roomStatus === "CLOSED") &&
         (value.roomType === "COMPANION" || value.roomType === "TRIP") &&
         (value.tripTitle === null || text(value.tripTitle)) &&
         (value.companionNickname === null || text(value.companionNickname)) &&

@@ -78,7 +78,9 @@ const groupIcons = {
 function statusGroup(
     status: Candidate["requestStatus"],
     direction: Candidate["direction"],
-): StatusGroup {
+): StatusGroup | undefined {
+    // 취소된 동행은 기존 상태 필터에 섞지 않고 전체 목록에서만 보여 준다.
+    if (status === "CANCELLED") return undefined;
     if (status === "PENDING") return direction === "RECEIVED" ? "RECEIVED" : "SENT";
     return status ?? "UNSENT";
 }
@@ -174,6 +176,7 @@ export function RecruitmentDiscovery({
     const visible = groups
         .filter((group) => statusFilter === "ALL" || group.value === statusFilter)
         .flatMap((group) => group.entries);
+    if (statusFilter === "ALL") visible.push(...styleMatches.filter((item) => !item.group));
     const statusButtons = [
         { value: "ALL" as const, count: styleMatches.length },
         ...groups

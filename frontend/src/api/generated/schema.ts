@@ -421,6 +421,26 @@ export interface paths {
         patch: operations["respondToCompanionRequest"];
         trace?: never;
     };
+    "/api/companion-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 확정된 동행 취소
+         * @description 두 당사자 모두 한국 시간 기준 함께하는 일정의 마지막 날까지 취소할 수 있습니다. 양쪽 모집은 종료되고 자동 재개되지 않습니다. 상대방에게만 알림을 보내며 기존 채팅방은 대화 조회와 읽음 처리만 가능합니다. 재시도해도 모집 상태와 알림은 변경되지 않습니다.
+         */
+        post: operations["cancelCompanionMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/companion-searches": {
         parameters: {
             query?: never;
@@ -664,6 +684,7 @@ export interface paths {
         /**
          * 참여 중인 채팅방 목록 조회
          * @description 현재 참여 중인 여행·롬 메이트 방을 최근 메시지순으로 조회합니다.
+         *     종료된 방도 목록에 포함하며 roomStatus로 메시지 전송 가능 여부를 구분합니다.
          *     현재 참여 시점부터 볼 수 있는 메시지만 반영하며 읽은 위치를 변경하지 않습니다.
          *     보이는 메시지가 없는 방은 목록 뒤에 최근 참여순으로 표시합니다.
          */
@@ -1151,7 +1172,9 @@ export interface components {
             | "CHAT_CONTENT_BLANK"
             | "CHAT_CONTENT_TOO_LONG"
             | "CHAT_MESSAGE_NOT_FOUND"
+            | "COMPANION_CANCELLATION_UNAVAILABLE"
             | "COMPANION_CANDIDATE_UNAVAILABLE"
+            | "COMPANION_PERIOD_ENDED"
             | "COMPANION_REQUEST_ALREADY_ANSWERED"
             | "COMPANION_REQUEST_NOT_FOUND"
             | "COMPANION_SEARCH_CLOSED"
@@ -1201,6 +1224,8 @@ export interface components {
             | "REFRESH_TOKEN_INVALID"
             | "REFRESH_TOKEN_REUSED"
             | "ROOM_ACCESS_DENIED"
+            | "ROOM_CLOSED"
+            | "ROOM_NOT_FOUND"
             | "SIGNUP_PROOF_ALREADY_USED"
             | "SIGNUP_PROOF_EXPIRED"
             | "SIGNUP_PROOF_INVALID"
@@ -1412,16 +1437,16 @@ export interface components {
             requestId: number;
             /**
              * Format: int64
-             * @description 수락된 요청의 채팅방 ID. 수락 전 또는 채팅 연결 전의 과거 요청은 null
+             * @description 수락 시 생성된 채팅방 ID. 확정 취소 후에도 유지됩니다. 수락 전 또는 채팅 연결 전의 과거 요청은 null
              */
             roomId: number | null;
             /** Format: int64 */
             searchId: number;
             /** @enum {string} */
-            status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED";
+            status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELLED";
         };
         /** @enum {string} */
-        CompanionRequestStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED";
+        CompanionRequestStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELLED";
         CompanionSearchListResponse: {
             searches: components["schemas"]["CompanionSearchResponse"][];
         };
@@ -1754,7 +1779,8 @@ export interface components {
             | "COMPANION_MATCH_FOUND"
             | "COMPANION_REQUEST"
             | "COMPANION_ACCEPTED"
-            | "COMPANION_REJECTED";
+            | "COMPANION_REJECTED"
+            | "COMPANION_CANCELLED";
         PasswordChangeRequest: {
             /** @description PASSWORD_CHANGE 본인 확인에서 발급한 일회성 증명 */
             accountProof: string;
@@ -1901,6 +1927,8 @@ export interface components {
         };
         /** @enum {string} */
         RoomMemberStatus: "JOINED" | "LEFT" | "KICKED";
+        /** @enum {string} */
+        RoomStatus: "ACTIVE" | "CLOSED";
         RoomSummaryResponse: {
             /** @description 동행 상대 닉네임. 여행 방이면 null */
             companionNickname: string | null;
@@ -1915,6 +1943,8 @@ export interface components {
             lastMessageAt: string | null;
             /** Format: int64 */
             roomId: number;
+            /** @description ACTIVE는 전송 가능, CLOSED는 기존 대화 조회와 읽음 처리만 가능 */
+            roomStatus: components["schemas"]["RoomStatus"];
             roomType: components["schemas"]["RoomType"];
             /** @description 여행 이름. 이름이 없거나 동행 방이면 null */
             tripTitle: string | null;
@@ -2371,6 +2401,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
+        /** @description 409: COMPANION_CANCELLATION_UNAVAILABLE(확정된 동행이 아님), COMPANION_PERIOD_ENDED(함께하는 일정 종료) */
+        CompanionCancellationConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ApiProblem"];
+            };
+        };
         /** @description 409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), COMPANION_SEARCH_CLOSED(종료), COMPANION_SEARCH_CONFIRMED(동행 확정), COMPANION_SEARCH_DESTINATION_REQUIRED(기준 여행지 선택 필요), TRAVEL_STYLE_REQUIRED(STYLE 정렬에 4문항 응답 필요) */
         CompanionCandidateSearchUnavailable: {
             headers: {
@@ -2763,6 +2802,15 @@ export interface components {
         };
         /** @description 403: ROOM_ACCESS_DENIED. 없는 방이거나 현재 참여 중인 멤버가 아님 */
         RoomAccessDenied: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ApiProblem"];
+            };
+        };
+        /** @description 409: ROOM_CLOSED. 종료된 방에는 새 메시지를 보낼 수 없음 */
+        RoomClosed: {
             headers: {
                 [name: string]: unknown;
             };
@@ -3630,6 +3678,32 @@ export interface operations {
             409: components["responses"]["CompanionRequestAlreadyAnswered"];
         };
     };
+    cancelCompanionMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 취소된 요청(CANCELLED). 이미 취소된 경우에도 현재 요청을 반환 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanionRequestResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["CompanionRequestNotFound"];
+            409: components["responses"]["CompanionCancellationConflict"];
+        };
+    };
     createCompanionSearch: {
         parameters: {
             query?: never;
@@ -3780,7 +3854,7 @@ export interface operations {
     listCompanionRequests: {
         parameters: {
             query?: {
-                status?: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED";
+                status?: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELLED";
             };
             header?: never;
             path: {
@@ -4218,6 +4292,7 @@ export interface operations {
             400: components["responses"]["ChatMessageBadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["RoomAccessDenied"];
+            409: components["responses"]["RoomClosed"];
             500: components["responses"]["InternalServerError"];
             503: components["responses"]["AuthenticationUnavailable"];
         };
@@ -4776,6 +4851,13 @@ export const apiRoutes = {
         auth: "required",
         csrf: false,
         responses: { "204": false },
+    },
+    cancelCompanionMatch: {
+        method: "post",
+        path: "/api/companion-requests/{requestId}/cancel",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
     },
     change: {
         method: "patch",

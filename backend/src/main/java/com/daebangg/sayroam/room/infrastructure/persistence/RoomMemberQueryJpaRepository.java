@@ -14,7 +14,7 @@ public interface RoomMemberQueryJpaRepository extends RoomMemberQueryRepository,
     @Override
     @Query("""
             select new com.daebangg.sayroam.room.application.dto.RoomSummaryResult(
-                r.id, r.type, t.title, u.nickname, u.profileImageUrl, latest.content, latest.createdAt,
+                r.id, r.type, r.status, t.title, u.nickname, u.profileImageUrl, latest.content, latest.createdAt,
                 (select count(msg.id) from ChatMessage msg
                  where msg.roomId = r.id and msg.createdAt >= me.joinedAt
                    and msg.id > coalesce(me.lastReadMessageId, 0) and msg.senderId <> me.userId))

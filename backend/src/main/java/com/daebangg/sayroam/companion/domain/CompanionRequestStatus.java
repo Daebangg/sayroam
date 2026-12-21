@@ -4,5 +4,6 @@ public enum CompanionRequestStatus {
     PENDING,
     ACCEPTED,
     REJECTED,
-    EXPIRED
+    EXPIRED,
+    CANCELLED
 }

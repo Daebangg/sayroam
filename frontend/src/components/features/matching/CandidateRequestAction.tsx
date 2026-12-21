@@ -20,6 +20,7 @@ const statusIcons = {
     PENDING: "journey-pace",
     ACCEPTED: "check",
     REJECTED: "close",
+    CANCELLED: "close",
     EXPIRED: "calendar",
 } as const satisfies Record<NonNullable<Candidate["requestStatus"]>, IconName>;
 

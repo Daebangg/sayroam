@@ -7,6 +7,7 @@ import com.daebangg.sayroam.room.application.dto.RoomSummaryResult;
 import com.daebangg.sayroam.room.application.service.RoomService;
 import com.daebangg.sayroam.room.domain.Room;
 import com.daebangg.sayroam.room.domain.RoomMemberStatus;
+import com.daebangg.sayroam.room.domain.RoomStatus;
 import com.daebangg.sayroam.room.domain.RoomType;
 import com.daebangg.sayroam.room.domain.error.RoomErrorCode;
 import com.daebangg.sayroam.room.domain.event.RoomMemberJoined;
@@ -77,6 +78,40 @@ class RoomServiceTest extends DatabaseIntegrationTest {
         assertThat(tripRoomId).isNotEqualTo(companionRoomId);
         assertThat(roomRepository.findById(tripRoomId)).map(Room::getType).contains(RoomType.TRIP);
         assertThat(roomRepository.findById(companionRoomId)).map(Room::getType).contains(RoomType.COMPANION);
+    }
+
+    @Test
+    void 방을_반복해서_종료해도_대상_방만_종료되고_참여자는_유지된다() {
+        Long member = saveUser();
+        Long trip = createRoomJoinedBy(member);
+        Long companion = roomService.createForCompanion();
+        roomService.join(companion, member);
+
+        roomService.close(companion);
+        roomService.close(companion);
+
+        assertThat(roomRepository.findById(companion)).map(Room::getStatus).contains(RoomStatus.CLOSED);
+        assertThat(roomRepository.findById(trip)).map(Room::getStatus).contains(RoomStatus.ACTIVE);
+        assertThatCode(() -> roomService.ensureJoined(companion, member)).doesNotThrowAnyException();
+        assertThat(events.stream(RoomMemberLeft.class)).isEmpty();
+    }
+
+    @Test
+    void 호출한_트랜잭션이_취소되면_방_종료도_취소된다() {
+        Long roomId = roomService.createForTrip();
+        transactionTemplate.executeWithoutResult(status -> {
+            roomService.close(roomId);
+            entityManager.flush();
+            status.setRollbackOnly();
+        });
+        assertThat(roomRepository.findById(roomId)).map(Room::getStatus).contains(RoomStatus.ACTIVE);
+    }
+
+    @Test
+    void 존재하지_않는_방은_종료할_수_없다() {
+        assertThatThrownBy(() -> roomService.close(Long.MAX_VALUE))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(RoomErrorCode.ROOM_NOT_FOUND));
     }
 
     @Test

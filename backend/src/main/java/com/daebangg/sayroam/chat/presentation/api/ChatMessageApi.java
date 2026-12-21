@@ -35,6 +35,7 @@ public interface ChatMessageApi {
             @ApiResponse(responseCode = "400", ref = "#/components/responses/ChatMessageBadRequest"),
             @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized"),
             @ApiResponse(responseCode = "403", ref = "#/components/responses/RoomAccessDenied"),
+            @ApiResponse(responseCode = "409", ref = "#/components/responses/RoomClosed"),
             @ApiResponse(responseCode = "503", ref = "#/components/responses/AuthenticationUnavailable"),
             @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalServerError")
     })

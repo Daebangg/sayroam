@@ -43,6 +43,22 @@ public class RoomService {
     }
 
     @Transactional
+    public void close(Long roomId) {
+        lockRoom(roomId).close();
+    }
+
+    @Transactional
+    public void ensureWritable(Long roomId, Long userId) {
+        ensureJoined(roomId, userId);
+        lockRoom(roomId).ensureWritable();
+    }
+
+    private Room lockRoom(Long roomId) {
+        return roomRepository.findByIdForUpdate(roomId)
+                .orElseThrow(() -> new BusinessException(RoomErrorCode.ROOM_NOT_FOUND));
+    }
+
+    @Transactional
     public void join(Long roomId, Long userId) {
         LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         Optional<RoomMember> member = roomMemberRepository.findByRoomIdAndUserId(roomId, userId);

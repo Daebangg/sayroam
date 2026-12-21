@@ -9,6 +9,7 @@ export const notificationMessageKeys = {
     COMPANION_REQUEST: "request",
     COMPANION_ACCEPTED: "accepted",
     COMPANION_REJECTED: "rejected",
+    COMPANION_CANCELLED: "cancelled",
 } as const satisfies Record<NotificationMessage["type"], string>;
 
 export function localizeNotificationContent(

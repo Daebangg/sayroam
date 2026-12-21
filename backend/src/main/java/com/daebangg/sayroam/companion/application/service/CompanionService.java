@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -154,11 +155,7 @@ public class CompanionService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public CompanionRequestResult respond(long userId, long requestId, CompanionRequest.Decision decision) {
-        long otherId = companionRequestRepository.findOtherMemberId(userId, requestId).orElseThrow(this::requestNotFound);
-        lockMembers(userId, otherId);
-        List<Long> searchIds = companionRequestRepository.findSearchIdsForMember(userId, requestId);
-        if (searchIds.size() != 2) throw requestNotFound();
-        searchIds.forEach(this::lockSearch);
+        List<Long> searchIds = lockRequestParticipantsAndSearches(userId, requestId);
         // 단건 요청을 먼저 잠그지 않고, 두 모집의 대기 요청을 ID 순으로 함께 잠근다.
         List<CompanionRequest> pending = companionRequestRepository.findPendingForUpdate(searchIds);
         CompanionRequest request = ownedRequest(userId, requestId);
@@ -178,6 +175,30 @@ public class CompanionService {
                     accepted ? "Your Roam Mate request was accepted." : "Your Roam Mate request was declined.");
         }
         return result(request, userId, today);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public CompanionRequestResult cancel(long userId, long requestId) {
+        lockRequestParticipantsAndSearches(userId, requestId);
+        CompanionRequest request = ownedRequest(userId, requestId);
+        Instant now = Instant.now();
+        LocalDate today = LocalDate.ofInstant(now, KOREA_ZONE);
+        if (request.cancel(userId, today, LocalDateTime.ofInstant(now, ZoneOffset.UTC))) {
+            // 채팅 연결 도입 전에 수락한 요청은 방이 없을 수 있다.
+            if (request.getRoomId() != null) roomService.close(request.getRoomId());
+            notify(request.otherMemberId(userId), request, NotificationType.COMPANION_CANCELLED,
+                    "Your Roam Mate cancelled the match. You can reopen recruitment from My Recruitments.");
+        }
+        return result(request, userId, today);
+    }
+
+    private List<Long> lockRequestParticipantsAndSearches(long userId, long requestId) {
+        long otherId = companionRequestRepository.findOtherMemberId(userId, requestId).orElseThrow(this::requestNotFound);
+        lockMembers(userId, otherId);
+        List<Long> searchIds = companionRequestRepository.findSearchIdsForMember(userId, requestId);
+        if (searchIds.size() != 2) throw requestNotFound();
+        searchIds.forEach(this::lockSearch);
+        return searchIds;
     }
 
     private CompanionRequest ownedRequest(long userId, long requestId) {

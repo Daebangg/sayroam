@@ -9,6 +9,12 @@ import com.daebangg.sayroam.companion.domain.ExpirationReason;
 import com.daebangg.sayroam.companion.domain.CompanionRequestStatus;
 import com.daebangg.sayroam.companion.domain.CompanionSearch;
 import com.daebangg.sayroam.companion.domain.CompanionSearchStatus;
+import com.daebangg.sayroam.companion.domain.error.CompanionSearchErrorCode;
+import com.daebangg.sayroam.global.exception.BusinessException;
+import com.daebangg.sayroam.notification.application.dto.NotificationListQuery;
+import com.daebangg.sayroam.notification.application.dto.NotificationResult;
+import com.daebangg.sayroam.notification.application.service.NotificationService;
+import com.daebangg.sayroam.notification.domain.NotificationType;
 import com.daebangg.sayroam.support.DatabaseIntegrationTest;
 import com.daebangg.sayroam.user.domain.Role;
 import com.daebangg.sayroam.user.domain.User;
@@ -24,6 +30,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
@@ -37,12 +44,15 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @AutoConfigureMockMvc
 class CompanionRequestIntegrationTest extends DatabaseIntegrationTest {
     @Autowired CompanionService companionService;
+    @Autowired NotificationService notificationService;
+    @Autowired TransactionTemplate transactionTemplate;
     @Autowired UserRepository users;
     @Autowired AccessTokenIssuer tokens;
     @Autowired JdbcTemplate jdbc;
@@ -167,6 +177,7 @@ class CompanionRequestIntegrationTest extends DatabaseIntegrationTest {
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.rooms.length()").value(1))
                         .andExpect(jsonPath("$.rooms[0].roomId").value(accepted.roomId()))
+                        .andExpect(jsonPath("$.rooms[0].roomStatus").value("ACTIVE"))
                         .andExpect(jsonPath("$.rooms[0].roomType").value("COMPANION"))
                         .andExpect(jsonPath("$.rooms[0].companionNickname").value(other.getNickname()))
                         .andExpect(jsonPath("$.rooms[0].lastMessageAt").isEmpty())
@@ -212,6 +223,118 @@ class CompanionRequestIntegrationTest extends DatabaseIntegrationTest {
                 .isEqualTo("EXPIRED");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE receiver_id = ? AND type = 'COMPANION_ACCEPTED'",
                 Long.class, sender.getId())).isZero();
+    }
+
+    @Test
+    void cancelMatchRequiresParticipantAndReturnsSameRoomOnRetry() throws Exception {
+        CompanionRequestResult accepted = acceptRequest();
+        String path = "/api/companion-requests/" + accepted.requestId() + "/cancel";
+        mvc.perform(post(path).servletPath(path)).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).servletPath(path).header("Authorization", bearer(outsider)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("COMPANION_REQUEST_NOT_FOUND"));
+        for (User actor : List.of(receiver, sender)) {
+            mvc.perform(post(path).servletPath(path).header("Authorization", bearer(actor)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.requestId").value(accepted.requestId()))
+                    .andExpect(jsonPath("$.status").value("CANCELLED"))
+                    .andExpect(jsonPath("$.direction").value(actor == receiver ? "RECEIVED" : "SENT"))
+                    .andExpect(jsonPath("$.roomId").value(accepted.roomId()));
+            mvc.perform(get("/api/rooms").servletPath("/api/rooms").header("Authorization", bearer(actor)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.rooms[0].roomId").value(accepted.roomId()))
+                    .andExpect(jsonPath("$.rooms[0].roomStatus").value("CLOSED"));
+        }
+        assertThat(cancellationNotifications(sender.getId())).containsExactly(accepted.requestId());
+        assertThat(cancellationNotifications(receiver.getId())).isEmpty();
+    }
+
+    @Test
+    void pendingRequestCannotBeCancelledAsMatch() throws Exception {
+        long id = companionService.send(sender.getId(), source, target).requestId();
+        String path = "/api/companion-requests/" + id + "/cancel";
+        mvc.perform(post(path).servletPath(path).header("Authorization", bearer(sender)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMPANION_CANCELLATION_UNAVAILABLE"));
+    }
+
+    private CompanionRequestResult acceptRequest() {
+        long id = companionService.send(sender.getId(), source, target).requestId();
+        return companionService.respond(receiver.getId(), id, CompanionRequest.Decision.ACCEPTED);
+    }
+
+    private List<Long> cancellationNotifications(long userId) {
+        return notificationService.findAll(new NotificationListQuery(userId, null, 20, false)).stream()
+                .filter(item -> item.type() == NotificationType.COMPANION_CANCELLED)
+                .map(NotificationResult::targetId).toList();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void cancellationClosesBothSearchesAndRoomAndNotifiesOnlyTheOtherMember(boolean bySender) {
+        CompanionRequestResult accepted = acceptRequest();
+        long id = accepted.requestId();
+        long actor = bySender ? sender.getId() : receiver.getId();
+        long other = bySender ? receiver.getId() : sender.getId();
+
+        assertThat(companionService.cancel(actor, id).status()).isEqualTo(CompanionRequestStatus.CANCELLED);
+        assertThat(companionService.find(other, id).status()).isEqualTo(CompanionRequestStatus.CANCELLED);
+        assertThat(jdbc.queryForList("SELECT status FROM companion_search WHERE id IN (?, ?)", String.class, source, target))
+                .containsExactly("CLOSED", "CLOSED");
+        assertThat(jdbc.queryForObject("SELECT status FROM room WHERE id = ?", String.class, accepted.roomId()))
+                .isEqualTo("CLOSED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM room_member WHERE room_id = ? AND status = 'JOINED'",
+                Integer.class, accepted.roomId())).isEqualTo(2);
+
+        companionService.changeStatus(sender.getId(), source, CompanionSearchStatus.ACTIVE);
+        companionService.cancel(other, id);
+        assertThat(jdbc.queryForObject("SELECT status FROM companion_search WHERE id = ?", String.class, source))
+                .isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT cancelled_by FROM companion_request WHERE id = ? AND cancelled_at IS NOT NULL",
+                Long.class, id)).isEqualTo(actor);
+        assertThat(cancellationNotifications(actor)).isEmpty();
+        assertThat(cancellationNotifications(other)).containsExactly(id);
+    }
+
+    @Test
+    void cancellationByOutsiderIsHiddenAndRollbackRestoresAllChanges() {
+        CompanionRequestResult accepted = acceptRequest();
+        long id = accepted.requestId();
+        assertThatThrownBy(() -> companionService.cancel(outsider.getId(), id))
+                .isInstanceOfSatisfying(BusinessException.class, error ->
+                        assertThat(error.getErrorCode()).isEqualTo(CompanionSearchErrorCode.COMPANION_REQUEST_NOT_FOUND));
+
+        transactionTemplate.executeWithoutResult(transaction -> {
+            companionService.cancel(sender.getId(), id);
+            assertThat(cancellationNotifications(receiver.getId())).containsExactly(id);
+            transaction.setRollbackOnly();
+        });
+        assertThat(companionService.find(sender.getId(), id).status()).isEqualTo(CompanionRequestStatus.ACCEPTED);
+        assertThat(jdbc.queryForList("SELECT status FROM companion_search WHERE id IN (?, ?)", String.class, source, target))
+                .containsExactly("CONFIRMED", "CONFIRMED");
+        assertThat(jdbc.queryForObject("SELECT status FROM room WHERE id = ?", String.class, accepted.roomId()))
+                .isEqualTo("ACTIVE");
+        assertThat(cancellationNotifications(receiver.getId())).isEmpty();
+    }
+
+    @Test
+    void concurrentCancellationsNotifyOnce() throws Exception {
+        long id = acceptRequest().requestId();
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<CompanionRequestResult> first = pool.submit(() -> {
+                start.await();
+                return companionService.cancel(sender.getId(), id);
+            });
+            Future<CompanionRequestResult> second = pool.submit(() -> {
+                start.await();
+                return companionService.cancel(receiver.getId(), id);
+            });
+            start.countDown();
+            assertThat(first.get(15, TimeUnit.SECONDS).status()).isEqualTo(CompanionRequestStatus.CANCELLED);
+            assertThat(second.get(15, TimeUnit.SECONDS).status()).isEqualTo(CompanionRequestStatus.CANCELLED);
+        }
+        assertThat(cancellationNotifications(sender.getId()).size() + cancellationNotifications(receiver.getId()).size())
+                .isOne();
     }
 
     @Test

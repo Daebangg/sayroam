@@ -50,6 +50,7 @@ export function ChatRoomList({
                   unreadCount: room.unread,
                   lastMessage: last?.content ?? (room.trip ? t(room.trip.message) : null),
                   lastMessageAt: last?.createdAt ?? null,
+                  roomStatus: "ACTIVE",
                   roomType: room.trip ? "TRIP" : "COMPANION",
                   tripTitle: room.trip ? t(room.trip.title) : null,
                   companionNickname: room.mate?.nickname ?? null,

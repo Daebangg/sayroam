@@ -310,8 +310,13 @@ test("인증 무효화 후 늦은 조회 응답이 다른 계정 상태를 복�
     assert.deepEqual(controller.getSnapshot().notifications, []);
 });
 
-test("요청·수락·거절 알림이 포함된 목록에서 요청 상세 대상을 보존한다", () => {
-    const types = ["COMPANION_REQUEST", "COMPANION_ACCEPTED", "COMPANION_REJECTED"] as const;
+test("요청·수락·거절·확정 취소 알림이 포함된 목록에서 요청 상세 대상을 보존한다", () => {
+    const types = [
+        "COMPANION_REQUEST",
+        "COMPANION_ACCEPTED",
+        "COMPANION_REJECTED",
+        "COMPANION_CANCELLED",
+    ] as const;
     const notifications = types.map((type, index) => ({
         ...notification(4 - index),
         type,

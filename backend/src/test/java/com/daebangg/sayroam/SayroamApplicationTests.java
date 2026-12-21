@@ -50,15 +50,15 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
                 SELECT COUNT(*) FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
                 """, Integer.class)).isEqualTo(21);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("29");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("32");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                Integer.class)).isEqualTo(29);
+                Integer.class)).isEqualTo(32);
     }
 
     @Test
-    void 버전_27은_기존_방의_연결을_유지하며_여행과_동행_유형을_채운다() {
+    void 기존_방의_연결을_유지하며_유형과_활성_상태를_채운다() {
         try (MySQLContainer mysql = new MySQLContainer("mysql:8.4")
                 .withCommand("--log-bin-trust-function-creators=1")) {
             mysql.start();
@@ -119,6 +119,15 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
                     """)).isInstanceOf(DataAccessException.class);
             upgraded.validate();
             assertThat(upgraded.migrate().migrationsExecuted).isZero();
+
+            Flyway.configure().dataSource(source).target("31").load().migrate();
+            assertThat(db.queryForList("SELECT status FROM room ORDER BY id", String.class))
+                    .containsExactly("ACTIVE", "ACTIVE", "ACTIVE", "ACTIVE");
+            db.update("UPDATE room SET status = 'CLOSED' WHERE id = 2");
+            assertThat(db.queryForObject("SELECT content FROM chat_message WHERE room_id = 2", String.class))
+                    .isEqualTo("기존 대화");
+            assertThat(db.queryForObject("SELECT COUNT(*) FROM room_member WHERE room_id = 2", Integer.class))
+                    .isEqualTo(2);
         }
     }
 

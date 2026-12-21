@@ -17,7 +17,7 @@ public record CompanionRequestResponse(long requestId, long searchId, long candi
                                        @Schema(description = "만료된 요청의 사유. 그 외에는 null", enumAsRef = true)
                                        @Nullable ExpirationReason expirationReason,
                                        CompanionRequest.Direction direction,
-                                       @Schema(description = "수락된 요청의 채팅방 ID. 수락 전 또는 채팅 연결 전의 과거 요청은 null")
+                                       @Schema(description = "수락 시 생성된 채팅방 ID. 확정 취소 후에도 유지됩니다. 수락 전 또는 채팅 연결 전의 과거 요청은 null")
                                        @Nullable Long roomId,
                                        @Nullable RequestCandidate candidate) {
     public static CompanionRequestResponse from(CompanionRequestResult result) {

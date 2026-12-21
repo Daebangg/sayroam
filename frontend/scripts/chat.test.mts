@@ -437,6 +437,7 @@ test("채팅방 목록은 빈 여행방과 동행방을 구분하고 잘못된 �
     const room = {
         roomId: 73,
         roomType: "COMPANION",
+        roomStatus: "CLOSED",
         companionNickname: "노을",
         companionProfileImageUrl: null,
         tripTitle: null,
@@ -450,6 +451,7 @@ test("채팅방 목록은 빈 여행방과 동행방을 구분하고 잘못된 �
             ...room,
             roomId: 92,
             roomType: "TRIP",
+            roomStatus: "ACTIVE",
             companionNickname: null,
             lastMessage: null,
             lastMessageAt: null,
@@ -460,6 +462,8 @@ test("채팅방 목록은 빈 여행방과 동행방을 구분하고 잘못된 �
     for (const invalid of [
         { roomId: 0 },
         { roomType: "OTHER" },
+        { roomStatus: "OTHER" },
+        { roomStatus: undefined },
         { unreadCount: -1 },
         { lastMessageAt: "invalid" },
     ]) {
