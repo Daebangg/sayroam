@@ -1170,6 +1170,10 @@
                 "title": "Roam Mate request accepted",
                 "content": "Your Roam Mate accepted your request. View your matching results."
             },
+            "cancelled": {
+                "title": "Your Roam Mate cancelled the match",
+                "content": "Recruitment has closed. If your trip hasn’t ended, you can reopen it from My Recruitments."
+            },
             "rejected": {
                 "title": "Roam Mate request declined",
                 "content": "You can also find it under declined requests."
@@ -1243,6 +1247,7 @@
         "incoming": "Incoming request",
         "ACCEPTED": "Roam Mate confirmed",
         "REJECTED": "Declined",
+        "CANCELLED": "Cancelled match",
         "EXPIRED": "Expired",
         "missingProfile": "The other recruitment is unavailable.",
         "uncertain": "The result is unknown. Check the current status.",
@@ -1264,6 +1269,7 @@
             "ACCEPTED": "The Roam Mate request has been accepted",
             "REJECTED_SENT": "The other person declined your Roam Mate request",
             "REJECTED_RECEIVED": "You declined this Roam Mate request",
+            "CANCELLED": "This match was cancelled.",
             "EXPIRED": "This request has expired and can no longer receive a response"
         },
         "historyUnavailable": "Request status is unavailable. Check the current status to continue."
