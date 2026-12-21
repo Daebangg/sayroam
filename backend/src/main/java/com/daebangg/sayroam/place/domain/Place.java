@@ -38,29 +38,36 @@ public class Place extends BaseTimeEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
+    @Getter
     private PlaceSource source;
 
     // 직접 고른 장소(CUSTOM)는 NULL
     @Column(name = "source_id", length = MAX_SOURCE_ID_LENGTH)
+    @Getter
     private String sourceId;
 
     @Embedded
+    @Getter
     private PlaceName name;
 
     // 직접 고른 장소(CUSTOM)는 NULL
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
+    @Getter
     private PlaceCategory category;
 
     // 직접 고른 장소(CUSTOM)는 NULL
     @Column(name = "source_category_code", length = MAX_SOURCE_CATEGORY_CODE_LENGTH)
+    @Getter
     private String sourceCategoryCode;
 
     // 출처에 주소가 없으면 NULL
     @Column(length = MAX_ADDRESS_LENGTH)
+    @Getter
     private String address;
 
     @Embedded
+    @Getter
     private Coordinate coordinate;
 
     private Place(PlaceSource source, String sourceId, PlaceName name, PlaceCategory category,

@@ -20,6 +20,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -82,6 +85,29 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 같은_장소를_동시에_처음_담아도_모두_같은_장소를_준다() {
+        // given
+        CyclicBarrier bothNotFound = new CyclicBarrier(2);
+        given(placeCatalog.find(SOURCE_ID)).willAnswer(invocation -> {
+            // 두 요청 모두 저장된 장소가 없다고 확인한 뒤에 저장하게 한다.
+            bothNotFound.await(10, TimeUnit.SECONDS);
+            return Optional.of(tourPlace(SOURCE_ID));
+        });
+
+        // when
+        CompletableFuture<Long> first = CompletableFuture.supplyAsync(
+                () -> placeService.register(PlaceSource.TOUR, SOURCE_ID), Thread::startVirtualThread);
+        CompletableFuture<Long> second = CompletableFuture.supplyAsync(
+                () -> placeService.register(PlaceSource.TOUR, SOURCE_ID), Thread::startVirtualThread);
+        Long firstId = first.orTimeout(30, TimeUnit.SECONDS).join();
+        Long secondId = second.orTimeout(30, TimeUnit.SECONDS).join();
+
+        // then
+        assertThat(firstId).isEqualTo(secondId);
+        assertThat(placeJpaRepository.count()).isEqualTo(1);
+    }
+
+    @Test
     void TourAPI에서_찾을_수_없는_장소면_PLACE_NOT_FOUND로_거부한다() {
         // given
         given(placeCatalog.find(SOURCE_ID)).willReturn(Optional.empty());
@@ -102,7 +128,12 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
         Long placeId = placeService.register(PlaceSource.STORE, STORE_ID);
 
         // then
-        assertThat(placeJpaRepository.findById(placeId)).isPresent();
+        Place expected = storeJpaRepository.findById(STORE_ID).orElseThrow().toPlace();
+        assertThat(placeJpaRepository.findById(placeId).orElseThrow())
+                .usingRecursiveComparison()
+                .ignoringFields("id", "createdAt", "updatedAt")
+                .ignoringFieldsMatchingRegexes(".*_hibernate_.*")
+                .isEqualTo(expected);
         assertThat(placeJpaRepository.countBySource(PlaceSource.STORE)).isEqualTo(1);
         verify(placeCatalog, never()).find(any());
     }

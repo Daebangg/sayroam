@@ -33,9 +33,15 @@ public class PlaceService {
     @Transactional
     public Long register(PlaceSource source, String sourceId) {
         return placeRepository.findBySourceAndSourceId(source, sourceId)
-                .orElseGet(() -> placeRepository.save(findFromSource(source, sourceId)
-                        .orElseThrow(() -> new BusinessException(PlaceErrorCode.PLACE_NOT_FOUND))))
+                .orElseGet(() -> saveFromSource(source, sourceId))
                 .getId();
+    }
+
+    private Place saveFromSource(PlaceSource source, String sourceId) {
+        Place place = findFromSource(source, sourceId)
+                .orElseThrow(() -> new BusinessException(PlaceErrorCode.PLACE_NOT_FOUND));
+        placeRepository.saveIfAbsent(place);
+        return placeRepository.findLatestBySourceAndSourceId(source, sourceId).orElseThrow();
     }
 
     private Optional<Place> findFromSource(PlaceSource source, String sourceId) {
