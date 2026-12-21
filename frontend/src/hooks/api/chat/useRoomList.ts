@@ -3,10 +3,10 @@ import { pollWhileVisible } from "../matching/pollWhileVisible";
 import { useEffect, useState } from "react";
 import { api } from "@/api/api";
 
-// 목록을 다시 여는 GET이 직전 방의 읽음 저장보다 먼저 끝날 수 있다.
+// 읽음 저장과 동행 취소가 완료되면 열린 목록과 대화방의 상태를 다시 조회한다.
 const changed = new EventTarget();
-export function notifyRoomRead() {
-    changed.dispatchEvent(new Event("read"));
+export function notifyRoomChange() {
+    changed.dispatchEvent(new Event("change"));
 }
 
 export function useRoomList(enabled: boolean) {
@@ -16,7 +16,7 @@ export function useRoomList(enabled: boolean) {
     useEffect(() => {
         if (!enabled) return;
         const update = () => refresh((n) => n + 1);
-        changed.addEventListener("read", update);
+        changed.addEventListener("change", update);
         const stop = pollWhileVisible(
             async (signal) => {
                 try {
@@ -34,7 +34,7 @@ export function useRoomList(enabled: boolean) {
         );
         return () => {
             stop();
-            changed.removeEventListener("read", update);
+            changed.removeEventListener("change", update);
         };
     }, [enabled, revision]);
     return {

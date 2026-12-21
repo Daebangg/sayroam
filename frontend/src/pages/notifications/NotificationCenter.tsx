@@ -10,7 +10,7 @@ import { formatDate } from "@/i18n/locale";
 import {
     companionRequestUrl,
     recruitmentResultsUrl,
-    matchingNotificationState,
+    matchingNotificationNavigation,
 } from "@/routing/paths";
 
 export function NotificationCenter({ enabled }: { enabled: boolean }) {
@@ -37,14 +37,14 @@ export function NotificationCenter({ enabled }: { enabled: boolean }) {
                 item.targetId !== null && {
                     action: {
                         to: companionRequestUrl(item.targetId),
-                        state: matchingNotificationState(location),
+                        ...matchingNotificationNavigation(location),
                     },
                 }),
             ...(match && item.targetType === "COMPANION_SEARCH" && item.targetId !== null
                 ? {
                       action: {
                           to: recruitmentResultsUrl(item.targetId),
-                          state: matchingNotificationState(location),
+                          ...matchingNotificationNavigation(location),
                       },
                   }
                 : {}),

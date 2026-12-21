@@ -65,9 +65,7 @@ export function RecruitmentResultsPage({
         return navigate(pagePaths.matching, { replace: true, state: { matchingView: "mine" } });
     }
     function back() {
-        const steps = location.state?.resultsBackSteps;
-        if (Number.isSafeInteger(steps) && steps > 0) void navigate(-steps);
-        else if (from) void navigate(-1);
+        if (from || location.state?.fromMatchingMain) void navigate(-1);
         else void list();
     }
     const leaveUnavailablePost = useEffectEvent(() => {

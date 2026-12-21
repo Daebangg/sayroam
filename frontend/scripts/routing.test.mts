@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMemberPath, legacyPageUrl } from "../src/routing/paths.ts";
+import {
+    isMemberPath,
+    legacyPageUrl,
+    matchingNotificationNavigation,
+} from "../src/routing/paths.ts";
 
 test("여행·여행 상세·여행 메이트·내 방·계정·프로필은 보호하고 대소문자·끝 슬래시를 처리", () => {
     for (const path of [
@@ -93,5 +97,52 @@ test("목업 쿼리로 실제 회원 전용 경로를 공개 화면으로 바꾸
     ]) {
         assert.equal(isMemberPath(path), true);
         assert.equal(getMockupScreen(path, "?preview=home"), null);
+    }
+});
+
+test("매칭 알림 이동은 모집 목록과 결과만 교체하고 진입 화면과 작성 화면은 유지한다", () => {
+    for (const [pathname, search, results] of [
+        ["/matching", "", "?searchId=3"],
+        ["/brand", "?preview=matching", "?preview=matching-found"],
+    ] as const) {
+        const move = (matchingView?: string) =>
+            matchingNotificationNavigation({ pathname, search, state: { matchingView } });
+        assert.equal(move("mine").replace, true);
+        assert.equal(move("find").replace, false);
+        assert.equal(move().replace, false);
+        assert.equal(
+            matchingNotificationNavigation({ pathname, search: results, state: null }).replace,
+            true,
+        );
+    }
+    assert.equal(
+        matchingNotificationNavigation({
+            pathname: "/matching",
+            search: "?view=requests&searchId=3",
+            state: null,
+        }).replace,
+        false,
+    );
+});
+
+test("취소 알림은 목록에서 연 결과만 복원하고 반복 이동해도 이전 결과를 중첩하지 않는다", () => {
+    for (const [pathname, search] of [
+        ["/matching", "?searchId=7"],
+        ["/brand", "?preview=matching-found"],
+    ] as const) {
+        const results = { pathname, search };
+        const first = matchingNotificationNavigation({
+            ...results,
+            state: { hasMineParent: true, searchId: 7 },
+        });
+        assert.equal(first.state.previousResult?.to, pathname + search);
+        assert.equal(first.state.previousResult?.state.searchId, 7);
+        const repeat = matchingNotificationNavigation({ ...results, state: first.state });
+        assert.equal(repeat.state.previousResult?.to, pathname + search);
+        assert.ok(!("previousResult" in (repeat.state.previousResult?.state ?? {})));
+        assert.equal(
+            matchingNotificationNavigation({ ...results, state: null }).state.previousResult,
+            undefined,
+        );
     }
 });

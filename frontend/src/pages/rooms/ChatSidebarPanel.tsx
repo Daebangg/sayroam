@@ -4,6 +4,7 @@ import { Avatar, Button, Icon, ModalCloseButton, Tooltip } from "@/components/ui
 import { PreviewChatContext } from "@/hooks/usePreviewChat";
 import { ChatRoomList } from "./ChatRoomList";
 import { LiveChatContext, type ChatTarget } from "@/hooks/chatContext";
+import { useRoomList } from "@/hooks/api/chat/useRoomList";
 import { useTripChat } from "@/hooks/api/chat/useTripChat";
 import { useChatUnread } from "@/hooks/api/chat/useChatUnread";
 import { TripChatPanel } from "@/components/features/travel/TripChatPanel";
@@ -121,6 +122,7 @@ export function ChatSidebarPanel({ id, open, setOpen, toggle, trigger }: ChatSid
                               ]
                             : room.messages
                     }
+                    readOnlyNotice={room.closed ? t("mockup.cancelledChat") : undefined}
                     outgoing={[]}
                     syncFailed={false}
                     onSend={chat.send}
@@ -174,6 +176,13 @@ function LiveRoom({
         reading: open && chat.status === "ready",
     });
     const companion = target.roomType === "COMPANION";
+    const { rooms } = useRoomList(
+        open && companion && target.roomStatus !== "CLOSED" && !chat.roomClosed,
+    );
+    const closed =
+        target.roomStatus === "CLOSED" ||
+        chat.roomClosed ||
+        rooms?.some((room) => room.roomId === target.roomId && room.roomStatus === "CLOSED");
     const mate = companion
         ? chat.members.find((member) => member.userId !== myUserId && member.status === "JOINED")
         : undefined;
@@ -199,6 +208,7 @@ function LiveRoom({
             connection={chat.connection}
             members={chat.members}
             messages={chat.messages}
+            readOnlyNotice={closed ? t("mockup.cancelledChat") : undefined}
             outgoing={chat.outgoing}
             syncFailed={chat.syncFailed}
             onSend={chat.send}

@@ -16,6 +16,7 @@ const MESSAGE_MAX_LENGTH = 500;
 const BOTTOM_THRESHOLD_PX = 80;
 
 type TripChatPanelProps = {
+    readOnlyNotice?: string | undefined;
     headerStart?: ReactNode;
     title: string;
     myUserId: number;
@@ -36,6 +37,7 @@ type TripChatPanelProps = {
 
 export function TripChatPanel({
     headerStart,
+    readOnlyNotice,
     title,
     myUserId,
     status,
@@ -65,9 +67,11 @@ export function TripChatPanel({
     );
     const joinedCount = members.filter((member) => member.status === "JOINED").length;
     // 참여 멤버가 나뿐이면 대화할 사람이 없어 채팅 대신 초대를 안내한다.
-    const alone = status === "ready" && joinedCount <= 1 && connection !== "left";
+    const alone =
+        !readOnlyNotice && status === "ready" && joinedCount <= 1 && connection !== "left";
     // 메시지는 HTTP로 보내므로 실시간 연결이 다시 맺어지는 중에도 보낼 수 있다. 대화를 다 받기 전이거나 방이 닫혔으면 막는다.
-    const canSend = status === "ready" && connection !== "closed" && connection !== "left";
+    const canSend =
+        !readOnlyNotice && status === "ready" && connection !== "closed" && connection !== "left";
     const text = draft.trim();
 
     useLayoutEffect(() => {
@@ -166,7 +170,13 @@ export function TripChatPanel({
                             }}
                         >
                             {messages.length === 0 && outgoing.length === 0 && (
-                                <li className="trip-chat__empty">{t("tripDetail.chatEmpty")}</li>
+                                <li className="trip-chat__empty">
+                                    {t(
+                                        readOnlyNotice
+                                            ? "mockup.noMessages"
+                                            : "tripDetail.chatEmpty",
+                                    )}
+                                </li>
                             )}
                             {messages.map((message) => {
                                 const time = (
@@ -251,31 +261,37 @@ export function TripChatPanel({
                             ))}
                         </ol>
                     )}
-                    <form
-                        className="trip-chat__form"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            if (!text || !canSend) return;
-                            justSent.current = true;
-                            onSend(text);
-                            setDraft("");
-                        }}
-                    >
-                        <TextField
-                            label={t("tripDetail.chatInputLabel")}
-                            placeholder={t("tripDetail.chatInputPlaceholder")}
-                            value={draft}
-                            maxLength={MESSAGE_MAX_LENGTH}
-                            onChange={(event) => setDraft(event.currentTarget.value)}
-                        />
-                        <Button
-                            type="submit"
-                            aria-label={t("tripDetail.chatSend")}
-                            disabled={!text || !canSend}
+                    {readOnlyNotice ? (
+                        <p className="trip-chat__notice" role="status">
+                            {readOnlyNotice}
+                        </p>
+                    ) : (
+                        <form
+                            className="trip-chat__form"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                if (!text || !canSend) return;
+                                justSent.current = true;
+                                onSend(text);
+                                setDraft("");
+                            }}
                         >
-                            <Icon name="arrow" variant="outline" />
-                        </Button>
-                    </form>
+                            <TextField
+                                label={t("tripDetail.chatInputLabel")}
+                                placeholder={t("tripDetail.chatInputPlaceholder")}
+                                value={draft}
+                                maxLength={MESSAGE_MAX_LENGTH}
+                                onChange={(event) => setDraft(event.currentTarget.value)}
+                            />
+                            <Button
+                                type="submit"
+                                aria-label={t("tripDetail.chatSend")}
+                                disabled={!text || !canSend}
+                            >
+                                <Icon name="arrow" variant="outline" />
+                            </Button>
+                        </form>
+                    )}
                 </>
             )}
         </section>

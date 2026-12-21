@@ -5,7 +5,12 @@ import type { components } from "@/api/generated/schema";
 export type RoomSummary = components["schemas"]["RoomSummaryResponse"];
 export type ChatTarget = Pick<
     RoomSummary,
-    "roomId" | "roomType" | "companionNickname" | "companionProfileImageUrl" | "tripTitle"
+    | "roomId"
+    | "roomType"
+    | "roomStatus"
+    | "companionNickname"
+    | "companionProfileImageUrl"
+    | "tripTitle"
 >;
 
 export const LiveChatContext = createContext<{
@@ -17,7 +22,7 @@ export const LiveChatContext = createContext<{
 
 export function companionTarget(request: CompanionRequest): ChatTarget | null {
     if (
-        request.status !== "ACCEPTED" ||
+        (request.status !== "ACCEPTED" && request.status !== "CANCELLED") ||
         !request.roomId ||
         !Number.isSafeInteger(request.roomId) ||
         request.roomId < 1
@@ -25,6 +30,7 @@ export function companionTarget(request: CompanionRequest): ChatTarget | null {
         return null;
     return {
         roomType: "COMPANION",
+        roomStatus: request.status === "CANCELLED" ? "CLOSED" : "ACTIVE",
         roomId: request.roomId,
         companionNickname: request.candidate?.nickname ?? null,
         companionProfileImageUrl: request.candidate?.profileImageUrl ?? null,

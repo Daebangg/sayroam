@@ -13,6 +13,7 @@ import type {
 } from "../../chat.types";
 
 type TripChat = {
+    roomClosed: boolean;
     status: TripChatStatus;
     connection: ChatConnection;
     /** 서버에 저장된 메시지. messageId 오름차순 */
@@ -51,6 +52,7 @@ function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMes
  * 패널을 닫아도 받은 메시지를 유지해 다시 열면 바로 보여 준다. 메시지는 HTTP로 보내고 응답으로 확인한다.
  */
 export function useTripChat(roomId: number | null, myUserId: number): TripChat {
+    const [closedRoomId, setClosedRoomId] = useState<number>();
     const [status, setStatus] = useState<TripChatStatus>("loading");
     const [connection, setConnection] = useState<ChatConnection>("connecting");
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -176,7 +178,9 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
                 .catch((error: unknown) => {
                     if (signal.aborted) return;
                     outbox.failAttempt(clientMessageId, attempt);
-                    closeIfLeft(error);
+                    if (error instanceof ApiError && error.problem?.code === "ROOM_CLOSED")
+                        setClosedRoomId(room);
+                    else closeIfLeft(error);
                 });
         };
 
@@ -248,6 +252,7 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
 
     if (roomId === null)
         return {
+            roomClosed: false,
             status: "idle",
             connection: "closed",
             messages: [],
@@ -262,6 +267,7 @@ export function useTripChat(roomId: number | null, myUserId: number): TripChat {
             reload,
         };
     return {
+        roomClosed: closedRoomId === roomId,
         status,
         connection,
         messages,

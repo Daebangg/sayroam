@@ -50,7 +50,7 @@ export function ChatRoomList({
                   unreadCount: room.unread,
                   lastMessage: last?.content ?? (room.trip ? t(room.trip.message) : null),
                   lastMessageAt: last?.createdAt ?? null,
-                  roomStatus: "ACTIVE",
+                  roomStatus: room.closed ? "CLOSED" : "ACTIVE",
                   roomType: room.trip ? "TRIP" : "COMPANION",
                   tripTitle: room.trip ? t(room.trip.title) : null,
                   companionNickname: room.mate?.nickname ?? null,
@@ -183,11 +183,13 @@ function RoomRows({
     const { t, i18n } = useTranslation();
     return rooms.map((room) => {
         const trip = room.roomType === "TRIP";
+        const cancelled = !trip && room.roomStatus === "CLOSED";
         return (
             <Button
                 key={room.roomId}
                 variant="plain"
                 className="room-preview-row preview-chat-row"
+                data-cancelled={cancelled || undefined}
                 data-unread={room.unreadCount > 0 || undefined}
                 onClick={() => open(room)}
             >
@@ -200,11 +202,15 @@ function RoomRows({
                     <span className="preview-chat-name">
                         <strong>{title(room)}</strong>
                         <Badge
-                            tone={trip ? "success" : "brand"}
+                            tone={cancelled ? "neutral" : trip ? "success" : "brand"}
                             label={t(trip ? "navigation.trips" : "navigation.matching")}
                         />
+                        {cancelled && <Badge tone="warm" label={t("mockup.cancelledMatch")} />}
                     </span>
-                    <span>{room.lastMessage ?? t("mockup.firstMessage")}</span>
+                    <span>
+                        {room.lastMessage ??
+                            t(cancelled ? "mockup.noMessages" : "mockup.firstMessage")}
+                    </span>
                 </span>
                 <span className="room-preview-row__aside">
                     {room.lastMessageAt ? (

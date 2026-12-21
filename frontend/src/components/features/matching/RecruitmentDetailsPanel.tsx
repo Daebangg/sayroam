@@ -1,6 +1,5 @@
 import { RecruitmentStyleDetails } from "./RecruitmentStyleDetails";
 import { RecruitmentUpdatedDate } from "./RecruitmentUpdatedDate";
-import { RecruitmentTextAction } from "./RecruitmentTextAction";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { DetailsSidebar } from "@/components/layout/DetailsSidebar";
 import { useTranslation } from "react-i18next";
@@ -17,14 +16,18 @@ type RecruitmentDetailsPanelProps = {
     onClose: () => void;
     ownRecruitmentTitle?: string;
     requestAction?: ReactNode;
+    completed?: boolean;
     hasCandidateMatches?: boolean;
+    cancellation?: { byMate?: boolean; nickname?: string | undefined; openHistory?: () => void };
     confirmedMate?: NonNullable<CompanionRequest["candidate"]>;
+    onCancelMatch?: () => void;
     onOpenChat?: () => void;
     onViewResults?: () => void;
     onEdit?: () => void;
     onFinish?: () => void;
     onResume?: () => void;
     resumeDisabled?: boolean;
+    limitReached?: boolean;
     resumeHint?: string;
     errorMessage?: string;
     busy: boolean;
@@ -57,8 +60,11 @@ function PanelContent({
     destination,
     onClose,
     onEdit,
+    cancellation,
+    completed = false,
     confirmedMate,
     onOpenChat,
+    onCancelMatch,
     onViewResults,
     hasCandidateMatches = false,
     requestAction,
@@ -66,6 +72,7 @@ function PanelContent({
     onFinish,
     onResume,
     resumeDisabled = false,
+    limitReached = false,
     resumeHint,
     errorMessage,
     busy,
@@ -110,18 +117,10 @@ function PanelContent({
                     )}
                     <div className="recruitment-heading-row">
                         {registration && (
-                            <div className="matching-details-panel__status">
-                                <RecruitmentStatusBadge
-                                    status={hasCandidateMatches ? "MATCHED" : registration.status}
-                                />
-                                {status === "ACTIVE" && onFinish && (
-                                    <RecruitmentTextAction
-                                        action="close"
-                                        disabled={busy}
-                                        onClick={onFinish}
-                                    />
-                                )}
-                            </div>
+                            <RecruitmentStatusBadge
+                                completed={completed}
+                                status={hasCandidateMatches ? "MATCHED" : registration.status}
+                            />
                         )}
                         {candidate && (
                             <div className="matching-details-author">
@@ -140,6 +139,35 @@ function PanelContent({
                         </div>
                     )}
                 </header>
+                {cancellation && (
+                    <section className="matching-cancellation">
+                        <strong>
+                            {cancellation.nickname
+                                ? t(
+                                      cancellation.byMate
+                                          ? "mockup.cancelledByMate"
+                                          : "mockup.matchCancelledBy",
+                                      { name: cancellation.nickname },
+                                  )
+                                : t("mockup.cancelledMatch")}
+                        </strong>
+                        {status === "CLOSED" && (
+                            <p>
+                                {limitReached
+                                    ? t("matchingFlow.activeLimit")
+                                    : resumeDisabled
+                                      ? resumeHint
+                                      : t("matchingFlow.afterCancellation")}
+                            </p>
+                        )}
+                        {cancellation.openHistory && (
+                            <Button variant="plain" onClick={cancellation.openHistory}>
+                                <Icon name="conversation" />
+                                {t("mockup.viewHistory")}
+                            </Button>
+                        )}
+                    </section>
+                )}
                 {confirmedMate && registration && (
                     <section className="matching-confirmed-mate">
                         <h3>{t("matchingFlow.confirmedMate")}</h3>
@@ -324,16 +352,43 @@ function PanelContent({
                         {t(status !== "ACTIVE" ? "rooms.history" : "roamMatePreview.viewResults")}
                     </Button>
                 )}
-                <div className="matching-details-panel__actions">
-                    {onOpenChat && (
-                        <Button variant="highlight" onClick={onOpenChat}>
-                            {t("mockup.openChat")}
+                {onCancelMatch && onOpenChat && (
+                    <Button variant="highlight" onClick={onOpenChat}>
+                        {t("mockup.openChat")}
+                    </Button>
+                )}
+                {status === "CLOSED" && onResume && (
+                    <Tooltip content={resumeHint || t("matchingFlow.resume")}>
+                        <Button
+                            variant="highlight"
+                            disabled={busy || resumeDisabled}
+                            onClick={onResume}
+                        >
+                            {t("matchingFlow.resume")}
                         </Button>
+                    </Tooltip>
+                )}
+                <div className="matching-details-panel__actions">
+                    {onCancelMatch ? (
+                        <Button variant="delete" disabled={busy} onClick={onCancelMatch}>
+                            {t("matchingFlow.cancelMatch")}
+                        </Button>
+                    ) : (
+                        onOpenChat && (
+                            <Button variant="highlight" onClick={onOpenChat}>
+                                {t("mockup.openChat")}
+                            </Button>
+                        )
                     )}
                     {candidate && requestAction}
                     {registration && status !== "CONFIRMED" && onEdit && (
                         <Button
                             variant="edit"
+                            className={
+                                status === "ACTIVE" && onFinish
+                                    ? "matching-details-panel__edit-wide"
+                                    : ""
+                            }
                             disabled={busy || !registration.destinationId}
                             onClick={onEdit}
                         >
@@ -344,20 +399,14 @@ function PanelContent({
                             )}
                         </Button>
                     )}
+                    {status === "ACTIVE" && onFinish && (
+                        <Button variant="delete" disabled={busy} onClick={onFinish}>
+                            {t("matchingFlow.close")}
+                        </Button>
+                    )}
                     <Button variant="close" onClick={onClose}>
                         {t("common.close")}
                     </Button>
-                    {status === "CLOSED" && onResume && (
-                        <Tooltip content={resumeHint || t("matchingFlow.resume")}>
-                            <Button
-                                variant="highlight"
-                                disabled={busy || resumeDisabled}
-                                onClick={onResume}
-                            >
-                                {t("matchingFlow.resume")}
-                            </Button>
-                        </Tooltip>
-                    )}
                 </div>
                 {failed && (
                     <p className="matching-error" role="alert">

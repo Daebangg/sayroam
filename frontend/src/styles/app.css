@@ -5834,19 +5834,6 @@ p {
     width: 14px;
     height: 14px;
 }
-.matching-registration__manage {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-}
-.matching-registration__manage .recruitment-text-action + .recruitment-text-action::before {
-    content: "";
-    flex: 0 0 1px;
-    height: 10px;
-    margin-inline-end: var(--space-1);
-    background: currentColor;
-    opacity: 0.65;
-}
 @media (max-width: 700px) {
     .matching-workspace {
         width: calc(100% - 32px);
@@ -7085,6 +7072,15 @@ p {
     border-radius: inherit;
     transition: background-color 150ms ease;
 }
+.preview-chat-row[data-cancelled]::before {
+    background-color: color-mix(in srgb, #df8730 7%, transparent);
+}
+.preview-chat-row[data-cancelled] .ui-badge--warm {
+    background: color-mix(in srgb, #df8730 20%, var(--surface));
+}
+:root[data-theme="dark"] .preview-chat-row[data-cancelled] .ui-badge--warm {
+    color: #ffd794;
+}
 .preview-chat-row:not(:last-child)::after {
     content: "";
     position: absolute;
@@ -7136,6 +7132,9 @@ p {
 }
 .preview-chat-row:is(:hover, :focus-visible)::before {
     background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+.preview-chat-row[data-cancelled]:is(:hover, :focus-visible)::before {
+    background-color: color-mix(in srgb, #df8730 13%, transparent);
 }
 @container (max-width: 255px) {
     .preview-chat-row {
@@ -7206,6 +7205,9 @@ p {
     min-width: 0;
     width: 100%;
 }
+.matching-details-panel__edit-wide {
+    grid-column: 1 / -1;
+}
 .matching-details-panel__actions > .companion-request-actions {
     grid-column: 1 / -1;
 }
@@ -7228,7 +7230,7 @@ p {
     flex-basis: 100%;
 }
 .matching-details-panel__actions > .ui-button,
-.matching-details-panel__actions > .ui-tooltip-trigger > .ui-button {
+.matching-details-panel__footer > .ui-tooltip-trigger > .ui-button {
     flex: 1;
 }
 .matching-details-panel .matching-conditions-summary > div {
@@ -7472,12 +7474,6 @@ p {
     scrollbar-gutter: stable;
 }
 
-.matching-details-panel__status {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-}
-
 .matching-end-dialog {
     width: min(100% - 32px, 440px);
 }
@@ -7493,6 +7489,10 @@ p {
     font-size: 13px;
     line-height: 1.6;
     overflow-wrap: anywhere;
+}
+.matching-end-dialog__title[data-action="cancelMatch"] {
+    word-break: keep-all;
+    text-wrap: pretty;
 }
 .matching-end-dialog__actions {
     display: flex;
@@ -8159,6 +8159,30 @@ p {
     min-width: 0;
     color: var(--text);
     font-weight: 550;
+}
+.matching-cancellation {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+    padding: var(--space-4);
+    border-radius: var(--radius-card);
+    background: color-mix(in srgb, #df8730 10%, var(--surface));
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.matching-cancellation p {
+    margin: 0;
+    color: var(--secondary-text);
+}
+.matching-cancellation .ui-button-plain {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 32px;
+    color: var(--accent-text);
+    font-weight: 600;
 }
 .matching-confirmed-mate {
     display: grid;
@@ -10095,6 +10119,7 @@ body:has(.matching-details-panel) .mockup-toolbar {
     flex-wrap: wrap;
     gap: 4px 12px;
 }
+.matching-registration__actions > .ui-tooltip-trigger:has(.matching-card-action),
 .matching-registration__actions .matching-card-action {
     margin-inline-end: auto;
     z-index: 1;

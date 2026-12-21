@@ -2,10 +2,11 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Modal } from "@/components/ui";
 
-export type RecruitmentAction = "edit" | "close" | "resume";
+export type RecruitmentAction = "edit" | "close" | "resume" | "cancelMatch";
 
 type RecruitmentActionDialogProps = {
     title: string;
+    mateName?: string | undefined;
     action: RecruitmentAction;
     hasMatches: boolean;
     errorMessage?: string;
@@ -17,6 +18,7 @@ type RecruitmentActionDialogProps = {
 
 export function RecruitmentActionDialog({
     title,
+    mateName,
     action,
     hasMatches,
     errorMessage,
@@ -28,24 +30,28 @@ export function RecruitmentActionDialog({
     const { t } = useTranslation();
     const id = useId();
     const heading = {
+        cancelMatch: "matchingFlow.cancelMatchTitle",
         edit: "matchingFlow.editMatchedConfirmation",
         close: "matchingFlow.endConfirmation",
         resume: "matchingFlow.resumeConfirmation",
     } as const;
     const buttons = {
+        cancelMatch: "matchingFlow.cancelMatch",
         edit: "matchingFlow.edit",
         close: "matchingFlow.close",
         resume: "matchingFlow.resume",
     } as const;
     const description =
-        hasMatches && action !== "resume"
-            ? t(
-                  action === "edit"
-                      ? "matchingFlow.editMatchedWarning"
-                      : "matchingFlow.endMatchedWarning",
-                  { title },
-              )
-            : title;
+        action === "cancelMatch"
+            ? t("matchingFlow.cancelMatchHint", { name: mateName })
+            : hasMatches && action !== "resume"
+              ? t(
+                    action === "edit"
+                        ? "matchingFlow.editMatchedWarning"
+                        : "matchingFlow.endMatchedWarning",
+                    { title },
+                )
+              : title;
     return (
         <Modal
             open
@@ -55,7 +61,9 @@ export function RecruitmentActionDialog({
             className="matching-end-dialog"
         >
             <h2 id={id}>{t(heading[action])}</h2>
-            <p className="matching-end-dialog__title">{description}</p>
+            <p className="matching-end-dialog__title" data-action={action}>
+                {description}
+            </p>
             {failed && (
                 <p role="alert" className="matching-error">
                     {errorMessage ?? t("matchingFlow.endFailed")}
@@ -63,10 +71,16 @@ export function RecruitmentActionDialog({
             )}
             <div className="matching-end-dialog__actions">
                 <Button variant="cancel" disabled={busy} onClick={onCancel}>
-                    {t("common.cancel")}
+                    {t(action === "cancelMatch" ? "matchingFlow.keepMatch" : "common.cancel")}
                 </Button>
                 <Button
-                    variant={action === "close" ? "delete" : action === "edit" ? "edit" : "confirm"}
+                    variant={
+                        action === "close" || action === "cancelMatch"
+                            ? "delete"
+                            : action === "edit"
+                              ? "edit"
+                              : "confirm"
+                    }
                     loading={busy}
                     onClick={onConfirm}
                 >

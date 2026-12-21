@@ -12,8 +12,22 @@ const badges = {
     CONFIRMED: { label: "companionRequests.ACCEPTED", tone: "warm" },
 } as const;
 
-export function RecruitmentStatusBadge({ status }: { status: RecruitmentStatus }) {
+export function RecruitmentStatusBadge({
+    status,
+    completed,
+}: {
+    status: RecruitmentStatus;
+    completed?: boolean;
+}) {
     const { t } = useTranslation();
+    if (completed)
+        return (
+            <Badge
+                className="recruitment-status-badge"
+                tone="neutral"
+                label={t("matchingFlow.completed")}
+            />
+        );
     const { label, tone } = badges[status];
     return <Badge className="recruitment-status-badge" tone={tone} label={t(label)} />;
 }

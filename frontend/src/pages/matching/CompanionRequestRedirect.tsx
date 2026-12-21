@@ -26,6 +26,20 @@ export function CompanionRequestRedirect({ id }: { id: number }) {
             />
         );
     if (!request) return <RecruitmentResultsLoading />;
+    if (request.status === "CANCELLED") {
+        return (
+            <Navigate
+                to={pagePaths.matching}
+                state={{
+                    matchingView: "mine",
+                    previousResult: location.state?.previousResult,
+                    cancelledRequestId: request.requestId,
+                    searchId: request.searchId,
+                }}
+                replace
+            />
+        );
+    }
     return (
         <Navigate
             to={`${recruitmentResultsUrl(request.searchId)}&selectedRequestId=${request.requestId}`}

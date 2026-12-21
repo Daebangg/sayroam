@@ -1,18 +1,22 @@
 import { createContext, useState } from "react";
 import { roomPreviews, type PreviewRoom } from "@/data/preview";
-import { previewCompanionRoom } from "@/data/previewCompanion";
-import type { Candidate } from "./matching.types";
+import { cancelledCompanionRoom, previewCompanionRoom } from "@/data/previewCompanion";
+import type { Candidate, MatchingRegistration } from "./matching.types";
 import type { ChatMessage } from "./chat.types";
 
 export type PreviewChatRoom = {
     roomId: number;
     messages: ChatMessage[];
     unread: number;
-} & ({ mate: Candidate; trip?: never } | { trip: PreviewRoom; mate?: never });
+    closed?: boolean;
+} & ({ searchId: number; mate: Candidate; trip?: never } | { trip: PreviewRoom; mate?: never });
 
 type PreviewChat = {
+    searches: MatchingRegistration[] | undefined;
+    setSearches: (posts: MatchingRegistration[]) => void;
     rooms: PreviewChatRoom[];
     current: PreviewChatRoom | undefined;
+    cancelMatch: (searchId: number) => void;
     create: (searchId: number, candidate: Candidate) => void;
     open: (roomId: number) => void;
     showList: () => void;
@@ -22,10 +26,13 @@ type PreviewChat = {
 
 export const PreviewChatContext = createContext<PreviewChat | null>(null);
 
-// 목업에서는 모집마다 하나의 방만 만들고 모집 ID를 방 식별자로 사용한다.
+// 재모집 후에도 이전 대화를 보존하기 위해 채팅방 ID와 모집 ID를 분리한다.
 export function usePreviewChat(setOpen: (open: boolean) => void): PreviewChat {
+    // 화면을 이동해도 모집과 채팅방이 같은 시점의 확정 상태를 유지한다.
+    const [searches, setSearches] = useState<MatchingRegistration[]>();
     const [rooms, setRooms] = useState<PreviewChatRoom[]>(() => [
         previewCompanionRoom,
+        cancelledCompanionRoom,
         ...roomPreviews.map((trip, index) => ({
             roomId: -(index + 1),
             trip,
@@ -46,6 +53,8 @@ export function usePreviewChat(setOpen: (open: boolean) => void): PreviewChat {
         setOpen(true);
     }
     return {
+        searches,
+        setSearches,
         rooms,
         current,
         open,
@@ -54,20 +63,37 @@ export function usePreviewChat(setOpen: (open: boolean) => void): PreviewChat {
             select(undefined);
             setOpen(true);
         },
-        create(searchId, mate) {
+        cancelMatch(searchId) {
             setRooms((previous) =>
-                previous.some((room) => room.roomId === searchId)
-                    ? previous
-                    : [{ roomId: searchId, mate, unread: 0, messages: [] }, ...previous],
+                previous.map((room) =>
+                    room.mate && room.searchId === searchId && !room.closed
+                        ? {
+                              ...room,
+                              closed: true,
+                              mate: { ...room.mate, requestStatus: "CANCELLED" as const },
+                          }
+                        : room,
+                ),
             );
-            open(searchId);
+        },
+        create(searchId, mate) {
+            const active = rooms.find(
+                (room) => room.mate && room.searchId === searchId && !room.closed,
+            );
+            if (active) return open(active.roomId);
+            const roomId = Math.max(...rooms.map((room) => room.roomId)) + 1;
+            setRooms((previous) => [
+                { roomId, searchId, mate, unread: 0, messages: [] },
+                ...previous,
+            ]);
+            open(roomId);
         },
         send(content) {
             if (!current) return;
             const createdAt = new Date().toISOString();
             setRooms((previous) => {
                 const room = previous.find((item) => item.roomId === current.roomId);
-                if (!room) return previous;
+                if (!room || room.closed) return previous;
                 const message: ChatMessage = {
                     roomId: room.roomId,
                     messageId: room.messages.length + 1,
