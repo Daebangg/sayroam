@@ -134,6 +134,14 @@ export function useRecruitmentResults(
                         return null;
                     }
                     const history = historyResult.value;
+                    if (
+                        confirmed &&
+                        history.some((r) => r.status === "CANCELLED") &&
+                        !history.some((r) => r.status === "ACCEPTED")
+                    ) {
+                        syncRevision();
+                        return null;
+                    }
                     const archived = history.filter(
                         (request) => !candidates.has(request.candidateSearchId),
                     );
@@ -149,7 +157,10 @@ export function useRecruitmentResults(
                                     : undefined;
                             candidates.set(candidate.searchId, {
                                 ...candidate,
-                                requestStatus: finalCandidateStatus ?? request.status,
+                                requestStatus:
+                                    request.status === "CANCELLED"
+                                        ? request.status
+                                        : (finalCandidateStatus ?? request.status),
                                 expirationReason:
                                     finalCandidateStatus === "EXPIRED"
                                         ? (candidate.expirationReason ?? request.expirationReason)
@@ -166,7 +177,7 @@ export function useRecruitmentResults(
                         archived,
                         historyUnavailable: false,
                     });
-                    return confirmed ? null : 15000;
+                    return 15000;
                 } catch (error) {
                     if (!signal.aborted && readGeneration === generation.current)
                         setState({
@@ -340,7 +351,16 @@ export function useMatchedRecruitments(
                 const request = result.value.find(
                     (item) => item.status === "ACCEPTED" && item.searchId === post.id,
                 );
-                if (!request) return;
+                if (!request) {
+                    if (
+                        post.status === "CONFIRMED" &&
+                        result.value.some(
+                            (item) => item.searchId === post.id && item.status === "CANCELLED",
+                        )
+                    )
+                        changed = true;
+                    return;
+                }
                 if (post.status !== "CONFIRMED" && request.roomId !== null) changed = true;
                 if (post.status === "CONFIRMED") confirmations.set(post.id, request);
             });

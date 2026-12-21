@@ -227,7 +227,7 @@ export function MatchingPreview({ screen }: { screen: Screen }) {
             },
             cancelMatch: (id) => {
                 chat?.cancelMatch(id);
-                void status(id, "CLOSED");
+                return status(id, "CLOSED");
             },
             matchedIds,
             confirmedMates: new Map([...activeRooms].map(([id, room]) => [id, room.mate])),
@@ -241,7 +241,18 @@ export function MatchingPreview({ screen }: { screen: Screen }) {
     const params = new URLSearchParams(location.search);
     const searchId = Number(params.get("searchId")) || location.state?.searchId || sample.id;
     const post = searches.find((post) => post.id === searchId) ?? sample;
-    const candidates = candidatesFor(post);
+    const candidates = candidatesFor(post).map((candidate) => {
+        const cancelled = chat?.rooms.some(
+            (room) =>
+                room.closed &&
+                room.mate &&
+                room.searchId === post.id &&
+                room.mate.searchId === candidate.searchId,
+        );
+        return cancelled
+            ? { ...candidate, requestStatus: "CANCELLED" as const, canRequest: false }
+            : candidate;
+    });
     async function goToList(edit: boolean) {
         await navigate(mockupUrl("matching"), { replace: true, state: { matchingView: "mine" } });
         if (edit)

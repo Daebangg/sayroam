@@ -228,7 +228,6 @@ export function RecruitmentDiscovery({
         } else if (outcome) setResponseNotice(status);
         setResponse(undefined);
     }
-    const accepted = archived.find((item) => item.status === "ACCEPTED");
     function requestAction(
         candidate: Pick<
             Candidate,
@@ -241,12 +240,28 @@ export function RecruitmentDiscovery({
         >,
         placement: "card" | "details",
     ) {
-        if (accepted && accepted.requestId === candidate.requestId && onOpenChat) {
-            return accepted.roomId ? (
+        const request = archived.find((item) => item.requestId === candidate.requestId);
+        if (
+            request?.status === "CANCELLED" &&
+            request.roomId &&
+            onOpenChat &&
+            placement === "details"
+        ) {
+            return (
+                <div className="companion-request-actions">
+                    <span>{t("mockup.cancelledMatch")}</span>
+                    <Button variant="soft" onClick={() => onOpenChat(request)}>
+                        {t("mockup.viewHistory")}
+                    </Button>
+                </div>
+            );
+        }
+        if (request?.status === "ACCEPTED" && onOpenChat) {
+            return request.roomId ? (
                 <Button
                     variant="brand"
                     className={placement === "card" ? "matching-card-action" : undefined}
-                    onClick={() => onOpenChat(accepted)}
+                    onClick={() => onOpenChat(request)}
                 >
                     {t("mockup.openChat")}
                 </Button>

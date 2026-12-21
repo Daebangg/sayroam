@@ -70,7 +70,7 @@ const emptyDraft: MatchingDraft = {
 
 type MatchingData = Omit<
     ReturnType<typeof useCompanionMatching>,
-    "preview" | "clearCandidates" | "candidates" | "activeCount" | "today"
+    "cancelMatch" | "preview" | "clearCandidates" | "candidates" | "activeCount" | "today"
 >;
 type Cancellation = {
     byMate?: boolean;
@@ -82,7 +82,7 @@ export type RecruitmentPreview = {
     getCancellation: (searchId: number, requestId?: number) => Cancellation | undefined;
     data: MatchingData;
     openChat: (id: number) => void;
-    cancelMatch: (id: number) => void;
+    cancelMatch: (id: number, requestId: number) => Promise<boolean>;
     confirmedMates: ReadonlyMap<number, Candidate>;
     matchedIds: ReadonlySet<number>;
     openResults: (id: number) => void;
@@ -238,7 +238,8 @@ function MatchingSession({
         Number.isSafeInteger(location.state.searchId)
             ? location.state.searchId
             : undefined;
-    if (initialSearchId && matching.catalogLoading) return <RecruitmentResultsLoading />;
+    if (initialSearchId && matching.catalogLoading && !matching.searches.length)
+        return <RecruitmentResultsLoading />;
     function getCancellation(searchId: number, requestId?: number): Cancellation | undefined {
         if (preview) return preview.getCancellation(searchId, requestId);
         // 알림에서는 해당 요청을, 목록에서는 채팅방이 연결된 가장 최근 취소 이력을 연다.
@@ -282,7 +283,7 @@ function MatchingSession({
             }
             accepted={available.accepted}
             confirmedMates={preview?.confirmedMates}
-            cancelMatch={preview?.cancelMatch}
+            cancelMatch={preview?.cancelMatch ?? ((_, requestId) => live.cancelMatch(requestId))}
             resultIds={preview?.matchedIds ?? available.resultIds}
             openResults={preview?.openResults ?? ((id) => openResults(id, "list"))}
             startDiscovery={preview?.startDiscovery ?? openResults}
@@ -310,7 +311,7 @@ type MatchingWorkspaceProps = {
     today: string;
     matchedIds: RecruitmentPreview["matchedIds"];
     accepted: ReadonlyMap<number, CompanionRequest>;
-    cancelMatch: RecruitmentPreview["cancelMatch"] | undefined;
+    cancelMatch: RecruitmentPreview["cancelMatch"];
     confirmedMates: RecruitmentPreview["confirmedMates"] | undefined;
     resultIds: ReadonlySet<number>;
     openChat: RecruitmentPreview["openChat"] | undefined;
@@ -469,6 +470,18 @@ function MatchingWorkspace({
             day: "numeric",
             timeZone: "UTC",
         }).format(new Date(`${value}T00:00:00Z`));
+    function mateFor(id: number) {
+        return confirmedMates?.get(id) ?? accepted.get(id)?.candidate;
+    }
+    function matchRequestId(id: number) {
+        return confirmedMates?.get(id)?.requestId ?? accepted.get(id)?.requestId;
+    }
+    function completed(post: MatchingRegistration) {
+        return (
+            post.status === "CONFIRMED" &&
+            (post.endDate < today || (mateFor(post.id)?.endDate ?? post.endDate) < today)
+        );
+    }
     function listingStatus(post: MatchingRegistration) {
         return post.status === "ACTIVE" && matchedIds.has(post.id) ? "MATCHED" : post.status;
     }
@@ -503,9 +516,18 @@ function MatchingWorkspace({
         currentPage * myPageSize,
         (currentPage + 1) * myPageSize,
     );
-    const [pendingAction, setPendingAction] = useState<{ id: number; action: RecruitmentAction }>();
+    const [pendingAction, setPendingAction] = useState<{
+        id: number;
+        action: RecruitmentAction;
+        requestId?: number | undefined;
+    }>();
     const [statusNotice, setStatusNotice] = useState<
-        "cancelledNotice" | "closedNotice" | "resumedNotice" | "activeLimit" | "travelStyleRequired"
+        | "cancellationUnavailable"
+        | "cancelledNotice"
+        | "closedNotice"
+        | "resumedNotice"
+        | "activeLimit"
+        | "travelStyleRequired"
     >();
     const [endFailed, setEndFailed] = useState(false);
     const pendingRegistration = matching.searches.find((item) => item.id === pendingAction?.id);
@@ -528,10 +550,7 @@ function MatchingWorkspace({
         return confirmedMates?.has(id) || (request && companionTarget(request));
     }
     const selectedMate =
-        selectedRegistration?.status === "CONFIRMED"
-            ? (confirmedMates?.get(selectedRegistration.id) ??
-              accepted.get(selectedRegistration.id)?.candidate)
-            : undefined;
+        selectedRegistration?.status === "CONFIRMED" ? mateFor(selectedRegistration.id) : undefined;
     const selectedDestination = matching.destinations.find(
         (value) => String(value.id) === destinationId,
     );
@@ -651,16 +670,30 @@ function MatchingWorkspace({
         }
         if (action === "resume" && !matching.canCreate) return;
         setEndFailed(false);
-        setPendingAction({ id, action });
+        setPendingAction({ id, action, requestId: matchRequestId(id) });
     }
     async function confirmAction(): Promise<void> {
         if (!pendingAction || !pendingRegistration || matching.busy || matching.catalogLoading)
             return;
         if (pendingAction.action === "cancelMatch") {
+            const { id, requestId } = pendingAction;
+            if (
+                !requestId ||
+                requestId !== matchRequestId(id) ||
+                pendingRegistration.status !== "CONFIRMED" ||
+                completed(pendingRegistration)
+            ) {
+                setPendingAction(undefined);
+                setStatusNotice("cancellationUnavailable");
+                return;
+            }
+            const ok = await cancelMatch(id, requestId);
+            if (!ok && matching.getFailureReason() !== "matchingFlow.cancellationUnavailable") {
+                setEndFailed(true);
+                return;
+            }
             setPendingAction(undefined);
-            if (pendingRegistration.status !== "CONFIRMED" || !cancelMatch) return;
-            cancelMatch(pendingAction.id);
-            setStatusNotice("cancelledNotice");
+            setStatusNotice(ok ? "cancelledNotice" : "cancellationUnavailable");
             return;
         }
         if (pendingRegistration.status === "CONFIRMED") {
@@ -1620,6 +1653,7 @@ function MatchingWorkspace({
                                             <div>
                                                 <div className="recruitment-heading-row">
                                                     <RecruitmentStatusBadge
+                                                        completed={completed(registration)}
                                                         status={listingStatus(registration)}
                                                     />
                                                     <RecruitmentUpdatedDate
@@ -1818,9 +1852,11 @@ function MatchingWorkspace({
                                               hasCandidateMatches: matchedIds.has(
                                                   selectedRegistration.id,
                                               ),
+                                              completed: completed(selectedRegistration),
                                               ...(selectedMate && { confirmedMate: selectedMate }),
                                               ...(selectedMate &&
-                                                  cancelMatch && {
+                                                  !completed(selectedRegistration) &&
+                                                  matchRequestId(selectedRegistration.id) && {
                                                       onCancelMatch: () =>
                                                           requestAction(
                                                               selectedRegistration.id,
@@ -1887,7 +1923,9 @@ function MatchingWorkspace({
                 <Toast
                     message={t(`matchingFlow.${statusNotice}`)}
                     tone={
-                        statusNotice === "activeLimit" || statusNotice === "travelStyleRequired"
+                        statusNotice === "activeLimit" ||
+                        statusNotice === "cancellationUnavailable" ||
+                        statusNotice === "travelStyleRequired"
                             ? "error"
                             : "success"
                     }
@@ -1897,14 +1935,22 @@ function MatchingWorkspace({
             {view === "mine" &&
                 pendingAction &&
                 pendingRegistration &&
-                pendingRegistration.status !== "EXPIRED" && (
+                pendingRegistration.status !== "EXPIRED" &&
+                (pendingAction.action !== "cancelMatch" ||
+                    (pendingRegistration.status === "CONFIRMED" &&
+                        pendingAction.requestId === matchRequestId(pendingRegistration.id) &&
+                        !completed(pendingRegistration))) && (
                     <RecruitmentActionDialog
                         title={pendingRegistration.title || t("matchingFlow.untitled")}
-                        mateName={confirmedMates?.get(pendingRegistration.id)?.nickname}
+                        mateName={mateFor(pendingRegistration.id)?.nickname}
                         busy={matching.busy || matching.catalogLoading}
                         action={pendingAction.action}
                         hasMatches={listingStatus(pendingRegistration) === "MATCHED"}
-                        errorMessage={t(matching.errorKey)}
+                        errorMessage={t(
+                            pendingAction.action === "cancelMatch"
+                                ? "matchingFlow.cancelFailed"
+                                : matching.errorKey,
+                        )}
                         failed={endFailed}
                         onCancel={() => {
                             if (!matching.busy) setPendingAction(undefined);

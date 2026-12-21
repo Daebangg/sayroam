@@ -16,6 +16,7 @@ type RecruitmentDetailsPanelProps = {
     onClose: () => void;
     ownRecruitmentTitle?: string;
     requestAction?: ReactNode;
+    completed?: boolean;
     hasCandidateMatches?: boolean;
     cancellation?: { byMate?: boolean; nickname?: string | undefined; openHistory?: () => void };
     confirmedMate?: NonNullable<CompanionRequest["candidate"]>;
@@ -60,6 +61,7 @@ function PanelContent({
     onClose,
     onEdit,
     cancellation,
+    completed = false,
     confirmedMate,
     onOpenChat,
     onCancelMatch,
@@ -116,6 +118,7 @@ function PanelContent({
                     <div className="recruitment-heading-row">
                         {registration && (
                             <RecruitmentStatusBadge
+                                completed={completed}
                                 status={hasCandidateMatches ? "MATCHED" : registration.status}
                             />
                         )}

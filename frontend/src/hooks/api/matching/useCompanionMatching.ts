@@ -1,3 +1,4 @@
+import { notifyRoomChange } from "../chat/useRoomList";
 import { useKoreanDate } from "./useKoreanDate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CandidateQuery, CandidateResult } from "@/hooks/matching.types";
@@ -9,6 +10,7 @@ export const ACTIVE_RECRUITMENT_LIMIT = 3;
 
 type MatchingErrorKey =
     | "matchingFlow.alreadyConfirmed"
+    | "matchingFlow.cancellationUnavailable"
     | "matchingFlow.expiredHint"
     | "matchingFlow.saveError"
     | "matchingFlow.activeLimit"
@@ -18,6 +20,8 @@ type MatchingErrorKey =
     | "matchingFlow.catalogError";
 
 const errorKeys: Readonly<Record<string, MatchingErrorKey>> = {
+    COMPANION_CANCELLATION_UNAVAILABLE: "matchingFlow.cancellationUnavailable",
+    COMPANION_PERIOD_ENDED: "matchingFlow.cancellationUnavailable",
     COMPANION_SEARCH_EXPIRED: "matchingFlow.expiredHint",
     COMPANION_SEARCH_LIMIT_EXCEEDED: "matchingFlow.activeLimit",
     TRAVEL_STYLE_REQUIRED: "matchingFlow.travelStyleRequired",
@@ -223,6 +227,19 @@ export function useCompanionMatching(userId: number | undefined, onAlreadyConfir
                 }
             });
             return ok ? saved : undefined;
+        },
+        async cancelMatch(requestId: number) {
+            const ok = await run(async (signal) => {
+                const result = await api.call("cancelCompanionMatch", {
+                    params: { path: { requestId } },
+                    signal,
+                });
+                if (result.status !== "CANCELLED" || result.requestId !== requestId)
+                    throw new Error("Unexpected cancellation response");
+                if (!signal.aborted) notifyRoomChange();
+            });
+            if (ok || failureReason.current === "matchingFlow.cancellationUnavailable") reload();
+            return ok;
         },
         close: (searchId: number) => changeStatus(searchId, "CLOSED"),
         resume: (searchId: number) => changeStatus(searchId, "ACTIVE"),
