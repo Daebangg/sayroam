@@ -50,11 +50,11 @@ class StompLoggingInterceptorTest {
         AnsiOutput.setEnabled(AnsiOutput.Enabled.NEVER);
         try (LogCapture capture = new LogCapture(WebSocketLog.class)) {
             MessageChannel channel = mock(MessageChannel.class);
-            interceptor.postSend(frame(StompCommand.SEND, "/app/rooms/987/messages"), channel, true);
+            interceptor.postSend(frame(StompCommand.SUBSCRIBE, "/user/queue/events"), channel, true);
             interceptor.postSend(frame(StompCommand.SUBSCRIBE, "/topic/rooms/987/members"), channel, true);
             interceptor.postSend(frame(StompCommand.UNSUBSCRIBE, null), channel, true);
-            interceptor.postSend(frame(StompCommand.SEND, "/private-destination"), channel, true);
-            interceptor.postSend(frame(StompCommand.SEND, "/private-destination"), channel, false);
+            interceptor.postSend(frame(StompCommand.SUBSCRIBE, "/private-destination"), channel, true);
+            interceptor.postSend(frame(StompCommand.SUBSCRIBE, "/private-destination"), channel, false);
 
             assertThat(capture.events()).hasSize(4).allSatisfy(event -> {
                 assertThat(event.getLevel()).isEqualTo(Level.DEBUG);
@@ -66,9 +66,12 @@ class StompLoggingInterceptorTest {
             });
             WebSocketLogConverter converter = new WebSocketLogConverter();
             assertThat(converter.convert(capture.events().getFirst()))
-                    .isEqualTo("WS SEND /app/rooms/{roomId}/messages · session=session-");
+                    .isEqualTo("WS SUBSCRIBE /user/queue/events · session=session-");
+            // 허용하지 않는 목적지는 경로 값을 남기지 않는다.
+            assertThat(converter.convert(capture.events().get(1)))
+                    .isEqualTo("WS SUBSCRIBE UNMAPPED · session=session-");
             assertThat(capture.events().stream().map(converter::convert).toList().toString())
-                    .contains("/topic/rooms/{roomId}/members", "UNMAPPED")
+                    .contains("UNMAPPED")
                     .doesNotContain("987", "private-destination", "private-token", "private-body");
         } finally {
             AnsiOutput.setEnabled(previous);

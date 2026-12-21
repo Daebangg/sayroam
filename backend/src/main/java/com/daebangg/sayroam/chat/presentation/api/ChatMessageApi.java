@@ -1,6 +1,7 @@
 package com.daebangg.sayroam.chat.presentation.api;
 
 import com.daebangg.sayroam.auth.domain.AuthenticatedAccount;
+import com.daebangg.sayroam.chat.presentation.dto.ChatMessageRequest;
 import com.daebangg.sayroam.chat.presentation.dto.ChatMessageResponse;
 import com.daebangg.sayroam.chat.presentation.dto.ChatMessageSummaryResponse;
 import com.daebangg.sayroam.chat.presentation.dto.ReadPositionRequest;
@@ -21,6 +22,27 @@ import java.util.List;
 
 @Tag(name = "Chat")
 public interface ChatMessageApi {
+    @Operation(operationId = "sendChatMessage", summary = "메시지 전송",
+            description = """
+                    참여 중인 방에 메시지를 저장합니다. 저장되면 방에 참여 중인 회원(보낸 회원 포함)의
+                    실시간 채널로 MESSAGE_CREATED 이벤트가 전달됩니다.
+                    clientMessageId는 클라이언트가 만든 UUID로, 같은 값으로 다시 보내면 새로 저장하지 않고
+                    저장된 메시지를 같은 201로 돌려줍니다. 응답을 받지 못했으면 같은 clientMessageId로 재시도합니다.
+                    """,
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "저장 성공 또는 이미 저장된 메시지"),
+            @ApiResponse(responseCode = "400", ref = "#/components/responses/ChatMessageBadRequest"),
+            @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized"),
+            @ApiResponse(responseCode = "403", ref = "#/components/responses/RoomAccessDenied"),
+            @ApiResponse(responseCode = "503", ref = "#/components/responses/AuthenticationUnavailable"),
+            @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalServerError")
+    })
+    ResponseEntity<ChatMessageResponse> send(
+            @Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount account,
+            @Parameter(description = "방 ID", example = "7") Long roomId,
+            ChatMessageRequest request);
+
     @Operation(summary = "놓친 메시지 조회",
             description = """
                     afterId 이후 메시지를 ID 오름차순으로 조회합니다. 입장 이후 메시지만 조회됩니다.

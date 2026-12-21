@@ -1,6 +1,7 @@
 package com.daebangg.sayroam.global.config;
 
 import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
+import com.daebangg.sayroam.chat.domain.error.ChatErrorCode;
 import com.daebangg.sayroam.common.domain.error.TravelPeriodErrorCode;
 import com.daebangg.sayroam.companion.domain.error.CompanionSearchErrorCode;
 import com.daebangg.sayroam.global.exception.CommonErrorCode;
@@ -62,7 +63,7 @@ public class OpenApiConfig {
         errorCode.setEnum(Stream.of(CommonErrorCode.values(), AuthErrorCode.values(),
                         RoomErrorCode.values(), UserErrorCode.values(),
                         TravelPeriodErrorCode.values(), TripErrorCode.values(), CompanionSearchErrorCode.values(),
-                        PlaceErrorCode.values(), NotificationErrorCode.values())
+                        PlaceErrorCode.values(), NotificationErrorCode.values(), ChatErrorCode.values())
                 .flatMap(Arrays::stream).map(ErrorCode::getCode).distinct().sorted().toList());
         errorCode.setDescription("백엔드에 정의된 업무·공통 오류 코드. Spring 기본 요청 오류와 향후 추가 코드는 별도 문자열로 받을 수 있습니다.");
         // ProblemDetail의 동적 확장 필드도 프론트엔드 타입 생성기에 명시적으로 노출한다.
@@ -203,6 +204,7 @@ public class OpenApiConfig {
                 .addResponses("SignupProofExpired", problemResponse("410: SIGNUP_PROOF_EXPIRED. 없거나 만료된 증명. 새 이메일 인증 필요"))
                 .addResponses("SignupUnavailable", problemResponse("503: EMAIL_VERIFICATION_UNAVAILABLE 또는 SIGNUP_UNAVAILABLE. 증명 소비·DB 커밋 결과가 불확실할 수 있음. 자동 재시도 없이 새 인증 필요; 계정은 이미 생성됐을 수도 있음"))
                 .addResponses("RoomAccessDenied", problemResponse("403: ROOM_ACCESS_DENIED. 없는 방이거나 현재 참여 중인 멤버가 아님"))
+                .addResponses("ChatMessageBadRequest", problemResponse("400: CHAT_CLIENT_MESSAGE_ID_INVALID(UUID 형식 아님), CHAT_CONTENT_BLANK(내용 없음), CHAT_CONTENT_TOO_LONG(500자 초과) 또는 Spring 요청 오류"))
                 .addResponses("ChatMessageNotFound", problemResponse("404: CHAT_MESSAGE_NOT_FOUND. 없는 메시지이거나 다른 방의 메시지. 둘을 구분하지 않음"))
                 .addResponses("TripBadRequest", problemResponse("400: INVALID_INPUT(여행지·시작일·종료일 누락, errors 포함), TRIP_DESTINATION_UNAVAILABLE(목록에 없거나 비활성인 여행지), TRAVEL_PERIOD_END_BEFORE_START(종료일이 시작일보다 앞섬), TRIP_TITLE_TOO_LONG(여행 이름 30자 초과) 또는 Spring 요청 오류(날짜 형식 오류). 날짜는 yyyy-MM-dd"))
                 .addResponses("TripUpdateBadRequest", problemResponse("400: TRIP_TITLE_TOO_LONG(여행 이름 30자 초과) 또는 Spring 요청 오류"))

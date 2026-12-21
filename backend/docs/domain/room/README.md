@@ -24,7 +24,7 @@
 
 - 나가기는 상태를 LEFT로 바꾸고 나간 시각을 기록합니다. 멤버 행이나 방·여행·메시지를 삭제하지 않습니다. 이미 나간 회원의 재요청은 참여 상태 오류입니다.
 - 멤버 목록에는 나간 회원도 포함하여 과거 메시지의 발신자를 찾을 수 있게 합니다.
-- 일반 나가기가 커밋되면 본인의 `/user/queue/rooms`로 LEFT 알림을 보냅니다. 클라이언트는 그 방의 메시지·멤버 구독만 해제하고 탭의 공용 연결은 유지합니다. 5초 뒤에도 해당 방 구독이 남은 세션만 서버가 종료합니다.
+- 일반 나가기가 커밋되면 본인의 모든 연결로 `ROOM_LEFT`를, 남은 회원에게 `MEMBER_CHANGED`를 `/user/queue/events`로 보냅니다. 클라이언트는 그 방 화면만 닫고 연결은 유지합니다. 나간 회원에게는 그 방의 이벤트를 더 보내지 않습니다.
 - 회원 탈퇴 시 전체 방을 나가며, 개별 RoomMemberLeft 대신 계정 무효화 이벤트가 연결 종료를 담당합니다.
 
 ### 다른 도메인과의 경계
@@ -34,7 +34,7 @@
 
 ## 검증
 
-`RoomServiceTest`, `RoomControllerTest`, `RoomMemberTest`, `RoomSubscriptionRevokerTest`에서 참여·재참여·권한·나가기 알림과 남은 구독의 연결 종료를 확인합니다.
+`RoomServiceTest`, `RoomControllerTest`, `RoomMemberTest`, `RoomMemberPushListenerTest`에서 참여·재참여·권한과 멤버 변화·나가기 이벤트를 확인합니다.
 
 ## 관련 문서
 

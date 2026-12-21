@@ -39,8 +39,6 @@ public class StompAuthInterceptor implements ChannelInterceptor {
             accessor.setUser(authenticate(accessor));
         } else if (StompCommand.SUBSCRIBE.equals(command)) {
             ensureActive(validPrincipalOf(accessor));
-        } else if (StompCommand.SEND.equals(command)) {
-            validPrincipalOf(accessor);
         }
         return message;
     }
