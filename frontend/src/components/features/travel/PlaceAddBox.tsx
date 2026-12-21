@@ -1,11 +1,13 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon, Spinner, TextField } from "@/components/ui";
-import type { PickedLocation, SearchedPlace } from "@/hooks/trip.types";
+import type { FoundPlace, PickedLocation } from "@/hooks/trip.types";
 
 export type PlaceSearchState = {
-    places: SearchedPlace[];
+    places: FoundPlace[];
     status: "idle" | "loading" | "ready" | "failed";
+    partial: boolean;
+    storeQueryTooShort: boolean;
 };
 
 type PlaceAddBoxProps = {
@@ -15,7 +17,7 @@ type PlaceAddBoxProps = {
     onQueryChange: (query: string) => void;
     search: PlaceSearchState;
     adding: boolean;
-    onAddPlace: (place: SearchedPlace) => void;
+    onAddPlace: (place: FoundPlace) => void;
     picking: boolean;
     picked: PickedLocation | null;
     onStartPicking: () => void;
@@ -87,7 +89,7 @@ export function PlaceAddBox({
             {search.places.length > 0 && (
                 <ul className="place-add-box__results" aria-label={t("tripDetail.searchLabel")}>
                     {search.places.map((place) => (
-                        <li key={place.sourceId}>
+                        <li key={`${place.source}-${place.sourceId}`}>
                             <Button
                                 variant="plain"
                                 className="place-add-box__result"
@@ -107,6 +109,16 @@ export function PlaceAddBox({
                         </li>
                     ))}
                 </ul>
+            )}
+            {search.partial && (
+                <p className="place-add-box__message" role="status">
+                    {t("tripDetail.searchPartial")}
+                </p>
+            )}
+            {search.storeQueryTooShort && (
+                <p className="place-add-box__message" role="status">
+                    {t("tripDetail.storeQueryTooShort")}
+                </p>
             )}
             <div className="place-add-box__custom">
                 {picking ? (

@@ -10467,7 +10467,8 @@ body:has(.matching-details-panel) .mockup-toolbar {
 }
 .place-add-box__results {
     display: grid;
-    max-height: 240px;
+    /* 낮은 화면에서도 아래의 지도 선택 버튼까지 보이도록 화면 높이의 절반을 넘지 않는다. */
+    max-height: min(440px, 50dvh);
     margin: 0;
     padding: 0;
     overflow-y: auto;
@@ -10476,9 +10477,9 @@ body:has(.matching-details-panel) .mockup-toolbar {
 .place-add-box__result {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
-    padding: 8px;
+    padding: 12px 8px;
     border-radius: 10px;
     text-align: left;
 }
@@ -10489,12 +10490,13 @@ body:has(.matching-details-panel) .mockup-toolbar {
     display: grid;
     flex: 1;
     min-width: 0;
-    gap: 1px;
+    gap: 4px;
 }
 .place-add-box__result strong {
-    font-size: 13px;
+    font-size: 16px;
 }
 .place-add-box__result span span {
+    font-size: 14px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

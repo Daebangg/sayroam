@@ -223,6 +223,8 @@
         "searching": "Searching places",
         "noResults": "No matching places",
         "searchFailed": "Couldn't search places. Please try again shortly.",
+        "searchPartial": "Some results couldn't be loaded. Please search again shortly.",
+        "storeQueryTooShort": "Include a word of at least 2 characters to find restaurants and cafes too",
         "pickOnMap": "Pick on the map",
         "pickHint": "Tap the map to choose a location",
         "pickCancel": "Cancel picking",

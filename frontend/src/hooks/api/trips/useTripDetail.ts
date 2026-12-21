@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/api";
 import { ApiError } from "@/api/apiError";
-import type { MyTrip, PickedLocation, TripPlace } from "../../trip.types";
+import type { MyTrip, PickedLocation, SearchedPlaceSource, TripPlace } from "../../trip.types";
 
 export type TripDetailStatus = "loading" | "ready" | "notFound" | "failed";
 export type RenameResult = "saved" | "tooLong" | "failed";
@@ -15,7 +15,11 @@ type TripDetail = {
     reload: () => void;
     rename: (title: string) => Promise<RenameResult>;
     /** 추가했으면 true, 실패하면 false, 이미 다른 추가가 진행 중이라 보내지 않았으면 null */
-    addPlace: (sourceId: string, day: number | null) => Promise<boolean | null>;
+    addPlace: (
+        source: SearchedPlaceSource,
+        sourceId: string,
+        day: number | null,
+    ) => Promise<boolean | null>;
     addCustomPlace: (
         location: PickedLocation,
         name: string,
@@ -102,9 +106,16 @@ export function useTripDetail(tripId: number): TripDetail {
         }
     }
 
-    function addPlace(sourceId: string, day: number | null): Promise<boolean | null> {
+    function addPlace(
+        source: SearchedPlaceSource,
+        sourceId: string,
+        day: number | null,
+    ): Promise<boolean | null> {
         return add(() =>
-            api.call("addTripPlace", { params: { path: { tripId } }, body: { sourceId, day } }),
+            api.call("addTripPlace", {
+                params: { path: { tripId } },
+                body: { source, sourceId, day },
+            }),
         );
     }
 
