@@ -75,6 +75,12 @@ public class CompanionRequest extends BaseTimeEntity {
 
     private LocalDateTime respondedAt;
 
+    @Getter
+    private Long cancelledBy;
+
+    @Getter
+    private LocalDateTime cancelledAt;
+
     CompanionRequest(CompanionSearch sender, CompanionSearch receiver) {
         if (sender.getUserId().equals(receiver.getUserId())) {
             throw new BusinessException(CompanionSearchErrorCode.COMPANION_CANDIDATE_UNAVAILABLE);
@@ -106,6 +112,30 @@ public class CompanionRequest extends BaseTimeEntity {
         if (decision == Decision.ACCEPTED) {
             confirmSearches(today);
         }
+        return true;
+    }
+
+    public boolean cancel(long userId, LocalDate today, LocalDateTime now) {
+        direction(userId);
+        if (today == null || now == null) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+        // 재시도 시 이미 재개된 모집과 최초 취소 이력을 변경하지 않는다.
+        if (status == CompanionRequestStatus.CANCELLED) return false;
+        if (status != CompanionRequestStatus.ACCEPTED || senderSearch == null) {
+            throw new BusinessException(CompanionSearchErrorCode.COMPANION_CANCELLATION_UNAVAILABLE);
+        }
+        if (periodOver(today)) {
+            throw new BusinessException(CompanionSearchErrorCode.COMPANION_PERIOD_ENDED);
+        }
+        senderSearch.validateCancellation();
+        receiverSearch.validateCancellation();
+
+        senderSearch.closeAfterCancellation();
+        receiverSearch.closeAfterCancellation();
+        status = CompanionRequestStatus.CANCELLED;
+        cancelledBy = userId;
+        cancelledAt = now;
         return true;
     }
 

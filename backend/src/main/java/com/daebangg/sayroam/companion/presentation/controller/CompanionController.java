@@ -66,6 +66,13 @@ public class CompanionController implements CompanionApi {
     }
 
     @Override
+    @PostMapping("/companion-requests/{requestId}/cancel")
+    public ResponseEntity<CompanionRequestResponse> cancel(
+            @AuthenticationPrincipal AuthenticatedAccount account, @PathVariable long requestId) {
+        return ResponseEntity.ok(CompanionRequestResponse.from(companionService.cancel(account.userId(), requestId)));
+    }
+
+    @Override
     @GetMapping("/companion-searches/me")
     public ResponseEntity<CompanionSearchListResponse> findMine(@AuthenticationPrincipal AuthenticatedAccount account) {
         return ResponseEntity.ok(CompanionSearchListResponse.from(companionService.findMine(account.userId())));

@@ -131,6 +131,55 @@ class ChatMessageServiceTest extends DatabaseIntegrationTest {
         assertThat(chatMessageRepository.count()).isEqualTo(1);
     }
 
+    @Test
+    void 종료된_방은_새_메시지를_저장하거나_이벤트를_발행하지_않는다() {
+        Long ownerId = saveUser();
+        Long roomId = createRoomJoinedBy(ownerId);
+        roomService.close(roomId);
+
+        assertThatThrownBy(() -> chatMessageService.send(roomId, ownerId, CLIENT_MESSAGE_ID, "안녕"))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(RoomErrorCode.ROOM_CLOSED));
+        assertThat(chatMessageRepository.count()).isZero();
+        assertThat(events.stream(ChatMessageSent.class)).isEmpty();
+    }
+
+    @Test
+    void 종료_후에도_기존_메시지의_재시도와_조회와_읽음_처리가_가능하다() {
+        Long ownerId = saveUser();
+        Long memberId = saveUser();
+        Long roomId = createRoomJoinedBy(ownerId);
+        joinRoom(roomId, memberId);
+        ChatMessageResult sent = chatMessageService.send(roomId, ownerId, CLIENT_MESSAGE_ID, "안녕");
+        roomService.close(roomId);
+
+        ChatMessageResult retry = chatMessageService.send(roomId, ownerId, CLIENT_MESSAGE_ID, "안녕");
+        assertThat(retry.messageId()).isEqualTo(sent.messageId());
+        assertThat(events.stream(ChatMessageSent.class)).hasSize(1);
+        assertThat(chatMessageService.findAfter(roomId, memberId, 0L, 10))
+                .extracting(ChatMessageResult::messageId).containsExactly(sent.messageId());
+        chatMessageService.advanceLastRead(roomId, memberId, sent.messageId());
+        assertThat(lastReadMessageId(roomId, memberId)).isEqualTo(sent.messageId());
+    }
+
+    @Test
+    void 방_종료가_먼저_잠금을_얻으면_대기하던_전송은_종료_후_거부된다() {
+        Long ownerId = saveUser();
+        Long roomId = createRoomJoinedBy(ownerId);
+        CompletableFuture<ChatMessageResult> send = transactionTemplate.execute(status -> {
+            roomService.close(roomId);
+            CompletableFuture<ChatMessageResult> pending = CompletableFuture.supplyAsync(
+                    () -> chatMessageService.send(roomId, ownerId, CLIENT_MESSAGE_ID, "안녕"));
+            await().atMost(Duration.ofSeconds(10)).until(this::anyTransactionWaitsForLock);
+            return pending;
+        });
+
+        assertThatThrownBy(() -> send.get(10, TimeUnit.SECONDS))
+                .cause().isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(RoomErrorCode.ROOM_CLOSED));
+        assertThat(chatMessageRepository.count()).isZero();
+    }
+
     // 먼저 보낸 요청이 커밋되기 전에 같은 요청이 저장을 시도해 유니크 제약에 막히는 경우를 재현한다.
     @Test
     void 같은_클라이언트_ID로_동시에_보내면_먼저_저장된_메시지를_돌려준다() throws Exception {

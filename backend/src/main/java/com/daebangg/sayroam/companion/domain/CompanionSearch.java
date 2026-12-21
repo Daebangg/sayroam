@@ -222,6 +222,18 @@ public class CompanionSearch extends BaseTimeEntity {
         matchingRevision++;
     }
 
+    void validateCancellation() {
+        if (status != CompanionSearchStatus.CONFIRMED) {
+            throw new BusinessException(CompanionSearchErrorCode.COMPANION_CANCELLATION_UNAVAILABLE);
+        }
+    }
+
+    void closeAfterCancellation() {
+        validateCancellation();
+        status = CompanionSearchStatus.CLOSED;
+        matchingRevision++;
+    }
+
     public boolean isReopening(@Nullable CompanionSearchStatus targetStatus, LocalDate today) {
         return targetStatus == CompanionSearchStatus.ACTIVE && currentStatus(today) == CurrentStatus.CLOSED;
     }

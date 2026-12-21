@@ -217,6 +217,9 @@ public class OpenApiConfig {
                         "409: TRAVEL_STYLE_REQUIRED. 모집 수정에서 여행 스타일 4문항을 저장한 뒤 다시 요청. 등록 전 조회는 4문항 점수를 전달"))
                 .addResponses("CompanionCandidateUnavailable", problemResponse("409: COMPANION_CANDIDATE_UNAVAILABLE. 현재 두 모집 간에 동행 요청을 보낼 수 없음"))
                 .addResponses("CompanionRequestNotFound", problemResponse("404: COMPANION_REQUEST_NOT_FOUND. 요청이 없거나 당사자가 아님"))
+                .addResponses("CompanionCancellationConflict", problemResponse(
+                        "409: COMPANION_CANCELLATION_UNAVAILABLE(확정된 동행이 아님), COMPANION_PERIOD_ENDED(함께하는 일정 종료)"))
+                .addResponses("RoomClosed", problemResponse("409: ROOM_CLOSED. 종료된 방에는 새 메시지를 보낼 수 없음"))
                 .addResponses("CompanionRequestAlreadyAnswered", problemResponse("409: COMPANION_REQUEST_ALREADY_ANSWERED. 기존 응답과 다른 결정으로 변경할 수 없음"))
                 .addResponses("CompanionSearchClosed", problemResponse("409: COMPANION_SEARCH_CLOSED. 종료된 등록으로 후보를 조회할 수 없음"))
                 .addResponses("CompanionSearchDestinationRequired", problemResponse(

@@ -1,0 +1,4 @@
+ALTER TABLE companion_request
+    MODIFY COLUMN status ENUM('PENDING', 'ACCEPTED', 'REJECTED', 'EXPIRED', 'CANCELLED') NOT NULL,
+    ADD COLUMN cancelled_by BIGINT NULL,
+    ADD COLUMN cancelled_at DATETIME(6) NULL;

@@ -21,11 +21,12 @@ public class ChatMessageWriter {
 
     @Transactional
     public ChatMessageResult write(Long roomId, Long senderId, String clientMessageId, String content) {
-        roomService.ensureJoined(roomId, senderId);
         Optional<ChatMessage> existing = chatMessageRepository.findBySenderIdAndClientMessageId(senderId, clientMessageId);
         if (existing.isPresent()) {
+            roomService.ensureJoined(roomId, senderId);
             return ChatMessageResult.from(existing.get());
         }
+        roomService.ensureWritable(roomId, senderId);
         ChatMessage message = chatMessageRepository.save(ChatMessage.text(roomId, senderId, clientMessageId, content));
         eventPublisher.publishEvent(ChatMessageSent.from(message));
         return ChatMessageResult.from(message);

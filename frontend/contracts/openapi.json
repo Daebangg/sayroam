@@ -103,6 +103,14 @@
                 },
                 "description": "404: CHAT_MESSAGE_NOT_FOUND. 없는 메시지이거나 다른 방의 메시지. 둘을 구분하지 않음"
             },
+            "CompanionCancellationConflict": {
+                "content": {
+                    "application/problem+json": {
+                        "schema": { "$ref": "#/components/schemas/ApiProblem" }
+                    }
+                },
+                "description": "409: COMPANION_CANCELLATION_UNAVAILABLE(확정된 동행이 아님), COMPANION_PERIOD_ENDED(함께하는 일정 종료)"
+            },
             "CompanionCandidateSearchUnavailable": {
                 "content": {
                     "application/problem+json": {
@@ -484,6 +492,14 @@
                 },
                 "description": "403: ROOM_ACCESS_DENIED. 없는 방이거나 현재 참여 중인 멤버가 아님"
             },
+            "RoomClosed": {
+                "content": {
+                    "application/problem+json": {
+                        "schema": { "$ref": "#/components/schemas/ApiProblem" }
+                    }
+                },
+                "description": "409: ROOM_CLOSED. 종료된 방에는 새 메시지를 보낼 수 없음"
+            },
             "SignupBadRequest": {
                 "content": {
                     "application/problem+json": {
@@ -830,7 +846,9 @@
                     "CHAT_CONTENT_BLANK",
                     "CHAT_CONTENT_TOO_LONG",
                     "CHAT_MESSAGE_NOT_FOUND",
+                    "COMPANION_CANCELLATION_UNAVAILABLE",
                     "COMPANION_CANDIDATE_UNAVAILABLE",
+                    "COMPANION_PERIOD_ENDED",
                     "COMPANION_REQUEST_ALREADY_ANSWERED",
                     "COMPANION_REQUEST_NOT_FOUND",
                     "COMPANION_SEARCH_CLOSED",
@@ -880,6 +898,8 @@
                     "REFRESH_TOKEN_INVALID",
                     "REFRESH_TOKEN_REUSED",
                     "ROOM_ACCESS_DENIED",
+                    "ROOM_CLOSED",
+                    "ROOM_NOT_FOUND",
                     "SIGNUP_PROOF_ALREADY_USED",
                     "SIGNUP_PROOF_EXPIRED",
                     "SIGNUP_PROOF_INVALID",
@@ -1181,13 +1201,13 @@
                     },
                     "requestId": { "format": "int64", "type": "integer" },
                     "roomId": {
-                        "description": "수락된 요청의 채팅방 ID. 수락 전 또는 채팅 연결 전의 과거 요청은 null",
+                        "description": "수락 시 생성된 채팅방 ID. 확정 취소 후에도 유지됩니다. 수락 전 또는 채팅 연결 전의 과거 요청은 null",
                         "format": "int64",
                         "type": ["integer", "null"]
                     },
                     "searchId": { "format": "int64", "type": "integer" },
                     "status": {
-                        "enum": ["PENDING", "ACCEPTED", "REJECTED", "EXPIRED"],
+                        "enum": ["PENDING", "ACCEPTED", "REJECTED", "EXPIRED", "CANCELLED"],
                         "type": "string"
                     }
                 },
@@ -1204,7 +1224,7 @@
                 "type": "object"
             },
             "CompanionRequestStatus": {
-                "enum": ["PENDING", "ACCEPTED", "REJECTED", "EXPIRED"],
+                "enum": ["PENDING", "ACCEPTED", "REJECTED", "EXPIRED", "CANCELLED"],
                 "type": "string"
             },
             "CompanionSearchListResponse": {
@@ -1705,7 +1725,8 @@
                     "COMPANION_MATCH_FOUND",
                     "COMPANION_REQUEST",
                     "COMPANION_ACCEPTED",
-                    "COMPANION_REJECTED"
+                    "COMPANION_REJECTED",
+                    "COMPANION_CANCELLED"
                 ],
                 "type": "string"
             },
@@ -1981,6 +2002,7 @@
                 "type": "object"
             },
             "RoomMemberStatus": { "enum": ["JOINED", "LEFT", "KICKED"], "type": "string" },
+            "RoomStatus": { "enum": ["ACTIVE", "CLOSED"], "type": "string" },
             "RoomSummaryResponse": {
                 "properties": {
                     "companionNickname": {
@@ -2001,6 +2023,10 @@
                         "type": ["string", "null"]
                     },
                     "roomId": { "format": "int64", "type": "integer" },
+                    "roomStatus": {
+                        "$ref": "#/components/schemas/RoomStatus",
+                        "description": "ACTIVE는 전송 가능, CLOSED는 기존 대화 조회와 읽음 처리만 가능"
+                    },
                     "roomType": { "$ref": "#/components/schemas/RoomType" },
                     "tripTitle": {
                         "description": "여행 이름. 이름이 없거나 동행 방이면 null",
@@ -2018,6 +2044,7 @@
                     "lastMessage",
                     "lastMessageAt",
                     "roomId",
+                    "roomStatus",
                     "roomType",
                     "tripTitle",
                     "unreadCount"
@@ -3529,6 +3556,39 @@
                 "tags": ["CompanionRequest"]
             }
         },
+        "/api/companion-requests/{requestId}/cancel": {
+            "post": {
+                "description": "두 당사자 모두 한국 시간 기준 함께하는 일정의 마지막 날까지 취소할 수 있습니다. 양쪽 모집은 종료되고 자동 재개되지 않습니다. 상대방에게만 알림을 보내며 기존 채팅방은 대화 조회와 읽음 처리만 가능합니다. 재시도해도 모집 상태와 알림은 변경되지 않습니다.",
+                "operationId": "cancelCompanionMatch",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "requestId",
+                        "required": true,
+                        "schema": { "format": "int64", "type": "integer" }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CompanionRequestResponse"
+                                }
+                            }
+                        },
+                        "description": "취소된 요청(CANCELLED). 이미 취소된 경우에도 현재 요청을 반환"
+                    },
+                    "400": { "$ref": "#/components/responses/BadRequest" },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "404": { "$ref": "#/components/responses/CompanionRequestNotFound" },
+                    "409": { "$ref": "#/components/responses/CompanionCancellationConflict" }
+                },
+                "security": [{ "bearerAuth": [] }],
+                "summary": "확정된 동행 취소",
+                "tags": ["CompanionRequest"]
+            }
+        },
         "/api/companion-searches": {
             "post": {
                 "description": "활성 여행지와 여행 기간, 선택한 상대 조건, 제목, 소개글과 내 정보 공개 설정을 저장합니다. 회원당 활성 모집은 최대 3개입니다. 종료·확정·기간 만료된 모집은 개수에서 제외합니다. 모집에 저장할 여행 스타일 4문항 응답이 필요하며 프로필과 별도로 보관합니다.",
@@ -3790,7 +3850,7 @@
                         "name": "status",
                         "required": false,
                         "schema": {
-                            "enum": ["PENDING", "ACCEPTED", "REJECTED", "EXPIRED"],
+                            "enum": ["PENDING", "ACCEPTED", "REJECTED", "EXPIRED", "CANCELLED"],
                             "type": "string"
                         }
                     }
@@ -4137,7 +4197,7 @@
         },
         "/api/rooms": {
             "get": {
-                "description": "현재 참여 중인 여행·롬 메이트 방을 최근 메시지순으로 조회합니다.\n현재 참여 시점부터 볼 수 있는 메시지만 반영하며 읽은 위치를 변경하지 않습니다.\n보이는 메시지가 없는 방은 목록 뒤에 최근 참여순으로 표시합니다.\n",
+                "description": "현재 참여 중인 여행·롬 메이트 방을 최근 메시지순으로 조회합니다.\n종료된 방도 목록에 포함하며 roomStatus로 메시지 전송 가능 여부를 구분합니다.\n현재 참여 시점부터 볼 수 있는 메시지만 반영하며 읽은 위치를 변경하지 않습니다.\n보이는 메시지가 없는 방은 목록 뒤에 최근 참여순으로 표시합니다.\n",
                 "operationId": "listMyRooms",
                 "responses": {
                     "200": {
@@ -4310,6 +4370,7 @@
                     "400": { "$ref": "#/components/responses/ChatMessageBadRequest" },
                     "401": { "$ref": "#/components/responses/Unauthorized" },
                     "403": { "$ref": "#/components/responses/RoomAccessDenied" },
+                    "409": { "$ref": "#/components/responses/RoomClosed" },
                     "500": { "$ref": "#/components/responses/InternalServerError" },
                     "503": { "$ref": "#/components/responses/AuthenticationUnavailable" }
                 },

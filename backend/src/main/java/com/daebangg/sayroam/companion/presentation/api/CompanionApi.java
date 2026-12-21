@@ -85,6 +85,18 @@ public interface CompanionApi {
                     + "같은 응답을 반복해도 같은 결과와 채팅방을 반환합니다.")
     ResponseEntity<CompanionRequestResponse> respond(@Parameter(hidden = true) AuthenticatedAccount account, long requestId, RespondCompanionRequest body);
 
+    @Tag(name = "CompanionRequest")
+    @Operation(operationId = "cancelCompanionMatch", summary = "확정된 동행 취소",
+            description = "두 당사자 모두 한국 시간 기준 함께하는 일정의 마지막 날까지 취소할 수 있습니다. "
+                    + "양쪽 모집은 종료되고 자동 재개되지 않습니다. 상대방에게만 알림을 보내며 "
+                    + "기존 채팅방은 대화 조회와 읽음 처리만 가능합니다. 재시도해도 모집 상태와 알림은 변경되지 않습니다.")
+    @ApiResponse(responseCode = "200", description = "취소된 요청(CANCELLED). 이미 취소된 경우에도 현재 요청을 반환")
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/CompanionRequestNotFound")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/CompanionCancellationConflict")
+    ResponseEntity<CompanionRequestResponse> cancel(@Parameter(hidden = true) AuthenticatedAccount account, long requestId);
+
     @Tag(name = "CompanionSearch")
     @Operation(operationId = "listMyCompanionSearches", summary = "본인의 동행 매칭 등록 목록",
             description = "기간 만료와 직접 종료한 등록을 포함해 최신 등록순으로 조회합니다. travelStyle은 모집 저장값이며 기존 미설정 모집은 빈 객체입니다.")
