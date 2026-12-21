@@ -589,6 +589,13 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
             assertThat(legacy.queryForList("""
                     SELECT name FROM store WHERE MATCH(search_text) AGAINST('+"안국" +"종로구"' IN BOOLEAN MODE)
                     """, String.class)).containsExactly("비움안국");
+
+            // 이름·지점명·지역·업종이 모두 가장 긴 가게의 검색용 문장은 475자다.
+            legacy.update("""
+                    INSERT INTO store (id, name, category, industry_code, address, latitude, longitude, search_text)
+                    VALUES ('MA0101202510A0009372', REPEAT('가', 100), 'RESTAURANT', 'I20401', '서울특별시 종로구 북촌로4길 8',
+                        37.5789, 126.9861, REPEAT('가', 475))
+                    """);
         }
     }
 

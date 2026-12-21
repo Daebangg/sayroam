@@ -70,7 +70,7 @@ SELECT id,
 FROM store_raw
 WHERE (industry_code LIKE 'I1%' OR industry_code LIKE 'I2%')
   AND industry_code NOT IN ('I20701', 'I21101', 'I21102', 'I10201')
-  AND TRIM(CONCAT(TRIM(name), ' ', TRIM(branch))) NOT IN ('업소명없음', industry_name);
+  AND TRIM(CONCAT(TRIM(name), ' ', TRIM(branch))) NOT IN ('', '업소명없음', industry_name);
 
 -- 이름(공백 무시)·주소·분류가 모두 같으면 상가업소번호가 가장 앞선 한 건만 남긴다
 DELETE s FROM store_next s

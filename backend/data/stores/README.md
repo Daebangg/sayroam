@@ -25,3 +25,5 @@ docker exec -i "$CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot
 ```
 
 마지막에 분류별 가게 수가 나오면 끝난 것입니다. 중간에 오류가 나면 기존 가게는 그대로 남으며, 원인을 고친 뒤 처음부터 다시 실행하면 됩니다.
+
+가게 수가 나오기 전에 연결만 끊겼다면 교체가 이미 끝났을 수 있습니다. `SHOW TABLES LIKE 'store%'`에 `store`만 있으면 교체가 끝난 것이고, `store_next`가 남아 있으면 교체 전이므로 다시 실행합니다.
