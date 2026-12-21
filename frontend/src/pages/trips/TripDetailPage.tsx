@@ -20,7 +20,7 @@ import { useChatUnread } from "@/hooks/api/chat/useChatUnread";
 import { useTripChat } from "@/hooks/api/chat/useTripChat";
 import { PLACE_QUERY_MAX_LENGTH, usePlaceSearch } from "@/hooks/api/trips/usePlaceSearch";
 import { useTripDetail } from "@/hooks/api/trips/useTripDetail";
-import type { MyTrip, PickedLocation, SearchedPlace } from "@/hooks/trip.types";
+import type { FoundPlace, MyTrip, PickedLocation } from "@/hooks/trip.types";
 import type { PageContext } from "@/routing/context";
 import { invitationUrl, pagePaths } from "@/routing/paths";
 
@@ -136,7 +136,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     const [notice, setNotice] = useState<Notice | null>(null);
     const [panel, setPanel] = useState<"chat" | "invite" | null>(null);
     const [invite, setInvite] = useState<Invite>({ link: null, loading: false, failed: false });
-    const search = usePlaceSearch(addingKey === null ? "" : query);
+    const search = usePlaceSearch(addingKey === null ? "" : query, trip.destinationId);
     // 패널을 닫아도 연결과 받은 메시지를 유지하도록 페이지에서 연결한다. 채팅방이 없으면 연결하지 않는다.
     const chat = useTripChat(trip.roomId, myUserId);
     const chatUnreadCount = useChatUnread({
@@ -242,8 +242,8 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         if (addSession.current === session) closeAdd();
     }
 
-    function addSearched(section: TripSection, place: SearchedPlace) {
-        return finishAdd(detail.addPlace(place.sourceId, section.day), place.name);
+    function addSearched(section: TripSection, place: FoundPlace) {
+        return finishAdd(detail.addPlace(place.source, place.sourceId, section.day), place.name);
     }
 
     function addCustom(section: TripSection, location: PickedLocation, name: string) {

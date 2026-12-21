@@ -223,6 +223,8 @@
         "searching": "장소를 찾는 중이에요",
         "noResults": "일치하는 장소가 없어요",
         "searchFailed": "장소를 검색하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        "searchPartial": "일부 결과를 불러오지 못했어요. 잠시 후 다시 검색해 주세요",
+        "storeQueryTooShort": "두 글자 이상 입력하면 음식점·카페도 찾아요",
         "pickOnMap": "지도에서 직접 고르기",
         "pickHint": "지도를 눌러 추가할 위치를 고르세요",
         "pickCancel": "고르기 취소",
