@@ -121,6 +121,7 @@ export function ChatSidebarPanel({ id, open, setOpen, toggle, trigger }: ChatSid
                               ]
                             : room.messages
                     }
+                    readOnlyNotice={room.closed ? t("mockup.cancelledChat") : undefined}
                     outgoing={[]}
                     syncFailed={false}
                     onSend={chat.send}
@@ -199,6 +200,7 @@ function LiveRoom({
             connection={chat.connection}
             members={chat.members}
             messages={chat.messages}
+            readOnlyNotice={target.roomStatus === "CLOSED" ? t("mockup.cancelledChat") : undefined}
             outgoing={chat.outgoing}
             syncFailed={chat.syncFailed}
             onSend={chat.send}

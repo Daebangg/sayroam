@@ -1,20 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { Button, Icon } from "@/components/ui";
-import type { RecruitmentAction } from "./RecruitmentActionDialog";
 
 type RecruitmentTextActionProps = {
-    action: RecruitmentAction;
-    label?: string | undefined;
     disabled?: boolean;
     onClick: () => void;
 };
 
-export function RecruitmentTextAction({
-    action,
-    label,
-    disabled,
-    onClick,
-}: RecruitmentTextActionProps) {
+export function RecruitmentTextAction({ disabled, onClick }: RecruitmentTextActionProps) {
     const { t } = useTranslation();
     return (
         <Button
@@ -23,8 +15,8 @@ export function RecruitmentTextAction({
             disabled={disabled}
             onClick={onClick}
         >
-            {action === "edit" && <Icon name="edit" />}
-            {label ?? t(`matchingFlow.${action}`)}
+            <Icon name="edit" />
+            {t("matchingFlow.edit")}
         </Button>
     );
 }

@@ -5,9 +5,15 @@ import { CompanionRequestRedirect } from "./CompanionRequestRedirect";
 import { RecruitmentResultsPage } from "./RecruitmentResultsPage";
 import { RecruitmentTextAction } from "@/components/features/matching/RecruitmentTextAction";
 import { LiveChatContext, companionTarget } from "@/hooks/chatContext";
-import { useContext, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Navigate, useLocation, useNavigate, useOutletContext } from "react-router";
+import {
+    Navigate,
+    useLocation,
+    useNavigate,
+    useNavigationType,
+    useOutletContext,
+} from "react-router";
 import {
     Button,
     PageState,
@@ -66,9 +72,17 @@ type MatchingData = Omit<
     ReturnType<typeof useCompanionMatching>,
     "preview" | "clearCandidates" | "candidates" | "activeCount" | "today"
 >;
+type Cancellation = {
+    byMate?: boolean;
+    nickname?: string | undefined;
+    openHistory?: () => void;
+};
+
 export type RecruitmentPreview = {
+    getCancellation: (searchId: number, requestId?: number) => Cancellation | undefined;
     data: MatchingData;
     openChat: (id: number) => void;
+    cancelMatch: (id: number) => void;
     confirmedMates: ReadonlyMap<number, Candidate>;
     matchedIds: ReadonlySet<number>;
     openResults: (id: number) => void;
@@ -78,11 +92,43 @@ export type RecruitmentPreview = {
 export function MatchingPage({ preview }: { preview?: RecruitmentPreview }) {
     const { member } = useOutletContext<PageContext>();
     const { t } = useTranslation();
+    const location = useLocation();
     const [confirmedNotice, setConfirmedNotice] = useState(false);
+    const navigate = useNavigate();
+    const navigation = useNavigationType();
+    const previousResult = location.state?.previousResult;
+    const returnToMine = location.state?.matchingView === "mine" && !!previousResult;
+    const pending = useRef<{ searchId: number; cancelledRequestId: number } | null>(null);
+    useEffect(() => {
+        if (returnToMine && navigation === "REPLACE") {
+            if (pending.current) return;
+            pending.current = {
+                searchId: location.state.searchId,
+                cancelledRequestId: location.state.cancelledRequestId,
+            };
+            void navigate(-1);
+            return;
+        }
+        const target = pending.current;
+        pending.current = null;
+        if (target && location.state?.matchingView === "mine") {
+            void navigate(location.pathname + location.search, {
+                replace: true,
+                state: { matchingView: "mine", ...target },
+            });
+        }
+    }, [location, navigate, navigation, returnToMine]);
+    if (returnToMine) {
+        return navigation === "POP" ? (
+            <Navigate replace to={previousResult.to} state={previousResult.state} />
+        ) : (
+            <RecruitmentResultsLoading />
+        );
+    }
     return (
         <>
             <MatchingSession
-                key={member?.userId ?? "guest"}
+                key={`${member?.userId ?? "guest"}-${location.state?.cancelledRequestId ? location.key : ""}`}
                 preview={preview}
                 onAlreadyConfirmed={() => setConfirmedNotice(true)}
             />
@@ -128,7 +174,7 @@ function MatchingSession({
     const openResults = (id: number, from: "create" | "edit" | "resume" | "list") =>
         void navigate(recruitmentResultsUrl(id), {
             replace: from === "create" || from === "edit",
-            state: { resultsFrom: from },
+            state: { resultsFrom: from, hasMineParent: from !== "create" },
         });
     if (member && history && requestParam === null && resultsParam !== null)
         return <Navigate to={recruitmentResultsUrl(Number(resultsParam))} replace />;
@@ -185,6 +231,30 @@ function MatchingSession({
             />
         );
     }
+    const cancelledRequestId = location.state?.cancelledRequestId;
+    const initialSearchId: number | undefined =
+        location.state?.matchingView === "mine" &&
+        Number.isSafeInteger(cancelledRequestId) &&
+        Number.isSafeInteger(location.state.searchId)
+            ? location.state.searchId
+            : undefined;
+    if (initialSearchId && matching.catalogLoading) return <RecruitmentResultsLoading />;
+    function getCancellation(searchId: number, requestId?: number): Cancellation | undefined {
+        if (preview) return preview.getCancellation(searchId, requestId);
+        // 알림에서는 해당 요청을, 목록에서는 채팅방이 연결된 가장 최근 취소 이력을 연다.
+        const previous =
+            requestId !== undefined
+                ? available.cancelled.get(requestId)
+                : Array.from(available.cancelled.values()).find(
+                      (request) => request.searchId === searchId && request.roomId !== null,
+                  );
+        if (!previous || previous.searchId !== searchId) return;
+        const target = companionTarget(previous);
+        return {
+            nickname: previous.candidate?.nickname,
+            ...(target && chat && { openHistory: () => chat.open(target) }),
+        };
+    }
     const editId: unknown =
         location.state?.matchingView === "find" ? location.state.editId : undefined;
     const registration = matching.searches.find((post) => post.id === editId);
@@ -198,6 +268,8 @@ function MatchingSession({
             canManage={preview !== undefined || member?.userId !== undefined}
             matching={matching}
             today={live.today}
+            initialSearchId={initialSearchId}
+            getCancellation={getCancellation}
             onAlreadyConfirmed={onAlreadyConfirmed}
             matchedIds={preview?.matchedIds ?? available.matchedIds}
             openChat={
@@ -210,6 +282,7 @@ function MatchingSession({
             }
             accepted={available.accepted}
             confirmedMates={preview?.confirmedMates}
+            cancelMatch={preview?.cancelMatch}
             resultIds={preview?.matchedIds ?? available.resultIds}
             openResults={preview?.openResults ?? ((id) => openResults(id, "list"))}
             startDiscovery={preview?.startDiscovery ?? openResults}
@@ -229,12 +302,15 @@ function MatchingSession({
 }
 
 type MatchingWorkspaceProps = {
+    initialSearchId: number | undefined;
+    getCancellation: RecruitmentPreview["getCancellation"];
     onAlreadyConfirmed: () => void;
     canManage: boolean;
     matching: MatchingData;
     today: string;
     matchedIds: RecruitmentPreview["matchedIds"];
     accepted: ReadonlyMap<number, CompanionRequest>;
+    cancelMatch: RecruitmentPreview["cancelMatch"] | undefined;
     confirmedMates: RecruitmentPreview["confirmedMates"] | undefined;
     resultIds: ReadonlySet<number>;
     openChat: RecruitmentPreview["openChat"] | undefined;
@@ -292,12 +368,15 @@ const questionKeys = [
 ] as const;
 
 function MatchingWorkspace({
+    initialSearchId,
+    getCancellation,
     onAlreadyConfirmed,
     canManage,
     matching,
     matchedIds,
     resultIds,
     confirmedMates,
+    cancelMatch,
     accepted,
     openChat,
     openResults,
@@ -366,7 +445,15 @@ function MatchingWorkspace({
                 .filter(([, value]) => value !== ""),
         ),
     );
-    const [myPage, setMyPage] = useState(0);
+    const myPageSize = 9;
+    const [myPage, setMyPage] = useState(() => {
+        const index = matching.searches.findIndex((post) => post.id === initialSearchId);
+        return Math.max(0, Math.floor(index / myPageSize));
+    });
+    const initialCard = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        initialCard.current?.scrollIntoView({ block: "nearest" });
+    }, [initialSearchId]);
     const [animatePanelLayout, setAnimatePanelLayout] = useState(false);
     const [mySearchQuery, setMySearchQuery] = useState("");
     const [myStatusFilter, setMyStatusFilter] = useState("all");
@@ -410,7 +497,6 @@ function MatchingWorkspace({
             (myStatusFilter === "all" || listingStatus(registration) === myStatusFilter)
         );
     });
-    const myPageSize = 9;
     const pageCount = Math.max(1, Math.ceil(filteredSearches.length / myPageSize));
     const currentPage = Math.min(myPage, pageCount - 1);
     const visibleSearches = filteredSearches.slice(
@@ -419,14 +505,24 @@ function MatchingWorkspace({
     );
     const [pendingAction, setPendingAction] = useState<{ id: number; action: RecruitmentAction }>();
     const [statusNotice, setStatusNotice] = useState<
-        "closedNotice" | "resumedNotice" | "activeLimit" | "travelStyleRequired"
+        "cancelledNotice" | "closedNotice" | "resumedNotice" | "activeLimit" | "travelStyleRequired"
     >();
     const [endFailed, setEndFailed] = useState(false);
     const pendingRegistration = matching.searches.find((item) => item.id === pendingAction?.id);
-    const [selectedRegistrationId, setSelectedRegistrationId] = useState<number>();
+    const [selectedRegistrationId, setSelectedRegistrationId] = useState(initialSearchId);
     const selectedRegistration = matching.searches.find(
         (registration) => registration.id === selectedRegistrationId,
     );
+    const cancellation =
+        selectedRegistration &&
+        (selectedRegistration.status === "CLOSED" || selectedRegistration.id === initialSearchId)
+            ? getCancellation(
+                  selectedRegistration.id,
+                  selectedRegistration.id === initialSearchId
+                      ? location.state?.cancelledRequestId
+                      : undefined,
+              )
+            : undefined;
     function canChat(id: number) {
         const request = accepted.get(id);
         return confirmedMates?.has(id) || (request && companionTarget(request));
@@ -560,6 +656,13 @@ function MatchingWorkspace({
     async function confirmAction(): Promise<void> {
         if (!pendingAction || !pendingRegistration || matching.busy || matching.catalogLoading)
             return;
+        if (pendingAction.action === "cancelMatch") {
+            setPendingAction(undefined);
+            if (pendingRegistration.status !== "CONFIRMED" || !cancelMatch) return;
+            cancelMatch(pendingAction.id);
+            setStatusNotice("cancelledNotice");
+            return;
+        }
         if (pendingRegistration.status === "CONFIRMED") {
             setPendingAction(undefined);
             onAlreadyConfirmed();
@@ -1526,6 +1629,11 @@ function MatchingWorkspace({
                                                 <h3>
                                                     <Button
                                                         variant="plain"
+                                                        ref={
+                                                            registration.id === initialSearchId
+                                                                ? initialCard
+                                                                : null
+                                                        }
                                                         className="matching-registration__open"
                                                         aria-expanded={
                                                             selectedRegistrationId ===
@@ -1599,71 +1707,51 @@ function MatchingWorkspace({
                                                                 />
                                                             </Button>
                                                         )}
-                                                    <div className="matching-registration__manage">
-                                                        <RecruitmentTextAction
-                                                            action="edit"
-                                                            label={
-                                                                registration.status === "EXPIRED"
-                                                                    ? t("matchingFlow.editPeriod")
-                                                                    : undefined
-                                                            }
-                                                            disabled={
-                                                                matching.busy ||
-                                                                !registration.destinationId
-                                                            }
-                                                            onClick={() =>
-                                                                requestAction(
-                                                                    registration.id,
-                                                                    "edit",
+                                                    {registration.status === "CLOSED" && (
+                                                        <Tooltip
+                                                            content={t(
+                                                                !matching.destinations.some(
+                                                                    (item) =>
+                                                                        item.id ===
+                                                                        registration.destinationId,
                                                                 )
-                                                            }
-                                                        />
-                                                        {registration.status === "ACTIVE" && (
-                                                            <RecruitmentTextAction
-                                                                action="close"
-                                                                disabled={matching.busy}
-                                                                onClick={() =>
-                                                                    requestAction(
-                                                                        registration.id,
-                                                                        "close",
-                                                                    )
-                                                                }
-                                                            />
-                                                        )}
-                                                        {registration.status === "CLOSED" && (
-                                                            <Tooltip
-                                                                content={t(
+                                                                    ? "matchingFlow.resumeDestinationUnavailable"
+                                                                    : "matchingFlow.resume",
+                                                            )}
+                                                        >
+                                                            <Button
+                                                                variant="brand"
+                                                                className="matching-card-action"
+                                                                disabled={
+                                                                    matching.busy ||
+                                                                    matching.catalogLoading ||
+                                                                    matching.catalogFailed ||
                                                                     !matching.destinations.some(
                                                                         (item) =>
                                                                             item.id ===
                                                                             registration.destinationId,
                                                                     )
-                                                                        ? "matchingFlow.resumeDestinationUnavailable"
-                                                                        : "matchingFlow.resume",
-                                                                )}
+                                                                }
+                                                                onClick={() =>
+                                                                    requestAction(
+                                                                        registration.id,
+                                                                        "resume",
+                                                                    )
+                                                                }
                                                             >
-                                                                <RecruitmentTextAction
-                                                                    action="resume"
-                                                                    disabled={
-                                                                        matching.busy ||
-                                                                        matching.catalogLoading ||
-                                                                        matching.catalogFailed ||
-                                                                        !matching.destinations.some(
-                                                                            (item) =>
-                                                                                item.id ===
-                                                                                registration.destinationId,
-                                                                        )
-                                                                    }
-                                                                    onClick={() =>
-                                                                        requestAction(
-                                                                            registration.id,
-                                                                            "resume",
-                                                                        )
-                                                                    }
-                                                                />
-                                                            </Tooltip>
-                                                        )}
-                                                    </div>
+                                                                {t("matchingFlow.resume")}
+                                                            </Button>
+                                                        </Tooltip>
+                                                    )}
+                                                    <RecruitmentTextAction
+                                                        disabled={
+                                                            matching.busy ||
+                                                            !registration.destinationId
+                                                        }
+                                                        onClick={() =>
+                                                            requestAction(registration.id, "edit")
+                                                        }
+                                                    />
                                                 </div>
                                             )}
                                         </Card>
@@ -1710,6 +1798,7 @@ function MatchingWorkspace({
                                     selectedRegistration
                                         ? {
                                               registration: selectedRegistration,
+                                              ...(cancellation && { cancellation }),
                                               destination:
                                                   matching.destinations.find(
                                                       (destination) =>
@@ -1730,6 +1819,14 @@ function MatchingWorkspace({
                                                   selectedRegistration.id,
                                               ),
                                               ...(selectedMate && { confirmedMate: selectedMate }),
+                                              ...(selectedMate &&
+                                                  cancelMatch && {
+                                                      onCancelMatch: () =>
+                                                          requestAction(
+                                                              selectedRegistration.id,
+                                                              "cancelMatch",
+                                                          ),
+                                                  }),
                                               ...(selectedRegistration.status === "CONFIRMED" &&
                                                   openChat &&
                                                   canChat(selectedRegistration.id) && {
@@ -1748,6 +1845,7 @@ function MatchingWorkspace({
                                                   requestAction(selectedRegistration.id, "close"),
                                               onResume: () =>
                                                   requestAction(selectedRegistration.id, "resume"),
+                                              limitReached: matching.limitReached,
                                               resumeDisabled:
                                                   matching.catalogLoading ||
                                                   matching.catalogFailed ||
@@ -1802,6 +1900,7 @@ function MatchingWorkspace({
                 pendingRegistration.status !== "EXPIRED" && (
                     <RecruitmentActionDialog
                         title={pendingRegistration.title || t("matchingFlow.untitled")}
+                        mateName={confirmedMates?.get(pendingRegistration.id)?.nickname}
                         busy={matching.busy || matching.catalogLoading}
                         action={pendingAction.action}
                         hasMatches={listingStatus(pendingRegistration) === "MATCHED"}

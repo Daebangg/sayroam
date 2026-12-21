@@ -289,6 +289,7 @@ export function useMatchedRecruitments(
     reload: () => void,
 ) {
     const refreshPosts = useEffectEvent(reload);
+    const [cancelled, setCancelled] = useState<ReadonlyMap<number, CompanionRequest>>(new Map());
     const [accepted, setAccepted] = useState<ReadonlyMap<number, CompanionRequest>>(new Map());
     const [matchedRevisions, setMatchedRevisions] = useState<ReadonlyMap<number, number | null>>(
         new Map(),
@@ -327,10 +328,15 @@ export function useMatchedRecruitments(
                 [...answers, ...requestAnswers].some((answer) => answer.status === "rejected"),
             );
             const confirmations = new Map<number, CompanionRequest>();
+            const cancellations = new Map<number, CompanionRequest>();
             let changed = false;
             posts.forEach((post, index) => {
                 const result = requestAnswers[index];
                 if (result?.status !== "fulfilled") return;
+                for (const item of result.value) {
+                    if (item.status === "CANCELLED" && item.searchId === post.id)
+                        cancellations.set(item.requestId, item);
+                }
                 const request = result.value.find(
                     (item) => item.status === "ACCEPTED" && item.searchId === post.id,
                 );
@@ -339,6 +345,7 @@ export function useMatchedRecruitments(
                 if (post.status === "CONFIRMED") confirmations.set(post.id, request);
             });
             setAccepted(confirmations);
+            setCancelled(cancellations);
             if (changed) refreshPosts();
             setRequestSearchIds(
                 (previous) =>
@@ -383,6 +390,7 @@ export function useMatchedRecruitments(
     );
     return {
         accepted,
+        cancelled,
         matchedIds,
         resultIds: new Set([...matchedIds, ...requestSearchIds]),
         failed,

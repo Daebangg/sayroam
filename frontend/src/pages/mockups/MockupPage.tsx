@@ -5,7 +5,7 @@ import { Brand, ButtonLink, DropdownMenu, Icon } from "@/components/ui";
 import { ProfileSetupPage } from "@/pages/onboarding/ProfileSetupPage";
 import { HomePage } from "@/pages/home/HomePage";
 import { TripsPage } from "@/pages/trips/TripsPage";
-import { confirmedSearchId } from "@/data/previewCompanion";
+import { cancelledCompanionRoom, confirmedSearchId } from "@/data/previewCompanion";
 import { PreviewChatContext } from "@/hooks/usePreviewChat";
 import { MatchingPreview } from "./MatchingPreview";
 import { RoomsPage } from "@/pages/rooms/RoomsPage";
@@ -19,6 +19,7 @@ export function MockupPage({ screen }: { screen: MockupScreen }) {
     const chat = useContext(PreviewChatContext);
     const openExample = useEffectEvent(() => {
         if (screen === "companion-chat") chat?.open(confirmedSearchId);
+        if (screen === "cancelled-chat") chat?.open(cancelledCompanionRoom.roomId);
         if (screen === "chat-list") chat?.openList();
     });
     useEffect(() => {

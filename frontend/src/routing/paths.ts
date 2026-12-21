@@ -59,8 +59,8 @@ export function recruitmentResultsUrl(searchId: number): string {
     return `${pagePaths.matching}?searchId=${searchId}`;
 }
 
-// 알림으로 같은 매칭 결과를 연속해서 열면 이전 결과 화면들을 건너뛴다.
-export function matchingNotificationState(location: {
+// 목록과 결과에서 알림을 열 때는 같은 화면이 뒤로가기 기록에 쌓이지 않게 한다.
+export function matchingNotificationNavigation(location: {
     pathname: string;
     search: string;
     state: unknown;
@@ -75,12 +75,25 @@ export function matchingNotificationState(location: {
                 params.get("preview") ?? "",
             ));
     const state = location.state && typeof location.state === "object" ? location.state : {};
-    const prior =
-        "resultsBackSteps" in state &&
-        typeof state.resultsBackSteps === "number" &&
-        Number.isSafeInteger(state.resultsBackSteps) &&
-        state.resultsBackSteps > 0
-            ? state.resultsBackSteps
-            : 1;
-    return { resultsBackSteps: isResults ? prior + 1 : 1, fromMatchingMain: true };
+    const isMine =
+        (location.pathname === pagePaths.matching ||
+            (location.pathname === pagePaths.brand && params.get("preview") === "matching")) &&
+        "matchingView" in state &&
+        state.matchingView === "mine";
+    // 목록에서 연 결과는 취소 알림으로 목록에 돌아간 뒤에도 앞으로가기로 복원한다.
+    const previousResult =
+        isResults && "hasMineParent" in state && state.hasMineParent === true
+            ? {
+                  to: location.pathname + location.search,
+                  state: {
+                      fromMatchingMain: true,
+                      hasMineParent: true,
+                      ...("searchId" in state && { searchId: state.searchId }),
+                  },
+              }
+            : undefined;
+    return {
+        replace: isResults || isMine,
+        state: { fromMatchingMain: true, hasMineParent: !!previousResult, previousResult },
+    };
 }

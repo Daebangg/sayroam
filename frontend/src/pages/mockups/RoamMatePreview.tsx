@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useLocation } from "react-router";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { NotificationInboxPreview } from "@/components/features/notifications/NotificationInboxPreview";
 import { RecruitmentDiscovery } from "@/components/features/matching/RecruitmentDiscovery";
@@ -41,7 +41,6 @@ export function RoamMatePreview({
     recruitmentTitle,
 }: PreviewProps) {
     const { t } = useTranslation();
-    const location = useLocation();
     const navigate = useNavigate();
     const [sentPairs, setSentPairs] = useState(previewSentPairs);
     const [decisions, setDecisions] = useState(previewDecisions);
@@ -52,7 +51,7 @@ export function RoamMatePreview({
                     <h1>{t("common.notifications")}</h1>
                 </header>
                 <section className="roam-preview__inbox" aria-label={t("common.notifications")}>
-                    <NotificationInboxPreview inline />
+                    <NotificationInboxPreview inline simulateArrival />
                 </section>
             </main>
         );
@@ -114,10 +113,7 @@ export function RoamMatePreview({
                       }
             }
             destination={t("roamMatePreview.found.jeju")}
-            onBack={() => {
-                const steps = location.state?.resultsBackSteps;
-                void navigate(Number.isSafeInteger(steps) && steps > 0 ? -steps : -1);
-            }}
+            onBack={() => void navigate(-1)}
             onEdit={onEdit}
             onKeepRecruiting={onKeepRecruiting}
             onCloseRecruitment={onCloseRecruitment}
