@@ -92,7 +92,7 @@ public class TripService {
     @Transactional
     public Long addPlace(Long userId, Long tripId, AddTripPlaceCommand command) {
         Trip trip = findPlaceAddableTrip(userId, tripId, command.day());
-        Long placeId = placeService.register(command.sourceId());
+        Long placeId = placeService.register(command.source(), command.sourceId());
         TripPlace tripPlace = new TripPlace(trip, placeId, userId, command.day(), command.memo());
         return tripPlaceRepository.save(tripPlace).getId();
     }

@@ -37,7 +37,7 @@ public class Trip extends BaseTimeEntity {
     @Getter
     private Long roomId;
 
-    // 국내 여행지 목록에서 고른 목적지. 지도 초기 위치에만 쓰며 담을 장소의 지역을 제한하지 않는다
+    // 국내 여행지 목록에서 고른 목적지. 지도 초기 위치와 가게 검색 순서에 쓰며 담을 장소의 지역을 제한하지 않는다
     @Column(name = "destination_id", nullable = false)
     private Long destinationId;
 

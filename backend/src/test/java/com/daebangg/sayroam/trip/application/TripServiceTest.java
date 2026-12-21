@@ -119,6 +119,7 @@ class TripServiceTest extends DatabaseIntegrationTest {
         jdbc.update("UPDATE destination SET is_active = 1");
         tripPlaceJpaRepository.deleteAllInBatch();
         placeJpaRepository.deleteAllInBatch();
+        jdbc.update("DELETE FROM store");
         tripJpaRepository.deleteAllInBatch();
         roomMemberJpaRepository.deleteAllInBatch();
         roomJpaRepository.deleteAllInBatch();
@@ -976,6 +977,27 @@ class TripServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 가게를_일정에_담는다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = tripService.create(userId, new CreateTripCommand(destinationId, START_DATE, END_DATE, TITLE));
+        String storeId = "MA0101202510A0009370";
+        jdbc.update("""
+                INSERT INTO store (id, name, category, industry_code, address, latitude, longitude, search_text)
+                VALUES (?, '비움안국', 'RESTAURANT', 'I20401', '서울특별시 종로구 북촌로4길 8',
+                    37.5789, 126.9861, '비움안국 서울특별시 종로구 경양식')
+                """, storeId);
+
+        // when
+        tripService.addPlace(userId, tripId, new AddTripPlaceCommand(PlaceSource.STORE, storeId, 2, null));
+
+        // then
+        assertThat(tripService.findPlaces(userId, tripId)).singleElement()
+                .extracting("source", "name", "category", "address")
+                .containsExactly(PlaceSource.STORE, "비움안국", PlaceCategory.RESTAURANT, "서울특별시 종로구 북촌로4길 8");
+    }
+
+    @Test
     void 채팅방에_참여_중인_멤버는_장소를_추가할_수_있다() {
         // given
         Long ownerId = saveUser();
@@ -1402,7 +1424,7 @@ class TripServiceTest extends DatabaseIntegrationTest {
     }
 
     private AddTripPlaceCommand command(Integer day, String memo) {
-        return new AddTripPlaceCommand(SOURCE_ID, day, memo);
+        return new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, day, memo);
     }
 
     private AddTripCustomPlaceCommand customCommand(Integer day, String memo) {

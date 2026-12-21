@@ -19,7 +19,7 @@ public record TripSummaryResponse(
         LocalDate endDate,
         @Schema(description = "연결된 채팅방 ID. 혼자 가는 여행이면 null", example = "7", types = {"integer", "null"})
         Long roomId,
-        @Schema(description = "여행을 만들 때 고른 여행지 ID. 지도 초기 위치에만 쓰며 담을 장소의 지역을 제한하지 않는다",
+        @Schema(description = "여행을 만들 때 고른 여행지 ID. 지도 초기 위치와 음식점·카페 검색 순서에 쓰며 담을 장소의 지역을 제한하지 않는다",
                 example = "2")
         Long destinationId,
         @Schema(description = "여행지 이름", example = "부산")

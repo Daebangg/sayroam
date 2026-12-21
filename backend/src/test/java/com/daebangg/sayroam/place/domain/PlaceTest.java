@@ -20,6 +20,9 @@ class PlaceTest {
     private static final String SOURCE_CATEGORY_CODE = "12";
     private static final String ADDRESS = "부산광역시 해운대구 송정해변로 62";
     private static final Coordinate COORDINATE = new Coordinate(new BigDecimal("35.1786"), new BigDecimal("129.1997"));
+    private static final String STORE_ID = "MA0101202510A0009370";
+    private static final String INDUSTRY_CODE = "I20401";
+    private static final PlaceCategory STORE_CATEGORY = PlaceCategory.RESTAURANT;
 
     @Test
     void 필수_값이_있으면_장소를_만들_수_있다() {
@@ -118,6 +121,41 @@ class PlaceTest {
 
         // when & then
         assertThatThrownBy(() -> Place.tour(SOURCE_ID, NAME, CATEGORY, SOURCE_CATEGORY_CODE, address, COORDINATE))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_INPUT));
+    }
+
+    @Test
+    void 가게_장소를_만든다() {
+        // when & then
+        assertThatCode(() -> Place.store(STORE_ID, NAME, STORE_CATEGORY, INDUSTRY_CODE, ADDRESS, COORDINATE))
+                .doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" "})
+    void 상가업소번호가_없으면_거부한다(String storeId) {
+        // when & then
+        assertThatThrownBy(() -> Place.store(storeId, NAME, STORE_CATEGORY, INDUSTRY_CODE, ADDRESS, COORDINATE))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_INPUT));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" "})
+    void 업종_코드가_없으면_거부한다(String industryCode) {
+        // when & then
+        assertThatThrownBy(() -> Place.store(STORE_ID, NAME, STORE_CATEGORY, industryCode, ADDRESS, COORDINATE))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_INPUT));
+    }
+
+    @Test
+    void 가게_분류가_없으면_거부한다() {
+        // when & then
+        assertThatThrownBy(() -> Place.store(STORE_ID, NAME, null, INDUSTRY_CODE, ADDRESS, COORDINATE))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_INPUT));
     }

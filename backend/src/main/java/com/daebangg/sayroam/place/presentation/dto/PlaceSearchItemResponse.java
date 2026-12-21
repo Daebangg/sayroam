@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 
 @Schema(requiredProperties = {"sourceId", "name", "category", "address", "latitude", "longitude"})
 public record PlaceSearchItemResponse(
-        @Schema(description = "TourAPI 장소 ID(contentid). 여행에 담을 때 사용", example = "126081")
+        @Schema(description = "출처의 장소 ID(TourAPI contentid 또는 상가업소번호). 여행에 담을 때 사용", example = "126081")
         String sourceId,
         @Schema(description = "장소 이름", example = "송정해수욕장")
         String name,

@@ -45,16 +45,16 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
     void schemaMatchesEntitiesAndRepeatedMigrationDoesNotReapply() {
         assertThat(environment.getProperty("spring.flyway.enabled")).isEqualTo("false");
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
-        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(20);
+        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(21);
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
-                """, Integer.class)).isEqualTo(21);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("32");
+                """, Integer.class)).isEqualTo(22);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("33");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                Integer.class)).isEqualTo(32);
+                Integer.class)).isEqualTo(33);
     }
 
     @Test
@@ -548,6 +548,54 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
                     INSERT INTO place (source, source_id, name, latitude, longitude, created_at, updated_at)
                     VALUES ('CUSTOM', '126082', '원본 ID가 있는 직접 추가 장소', 35.1786, 129.1997, NOW(), NOW())
                     """)).isInstanceOf(DataAccessException.class).hasMessageContaining("ck_place_source_reference");
+        }
+    }
+
+    @Test
+    void upgradesVersionThirtyTwoPreservingPlacesAndAllowsStorePlaces() {
+        try (MySQLContainer mysql = new MySQLContainer("mysql:8.4")
+                .withCommand("--log-bin-trust-function-creators=1")) {
+            mysql.start();
+            DriverManagerDataSource dataSource = new DriverManagerDataSource(
+                    mysql.getJdbcUrl(), mysql.getUsername(), mysql.getPassword());
+            Flyway.configure().dataSource(dataSource).target("32").load().migrate();
+            JdbcTemplate legacy = new JdbcTemplate(dataSource);
+            legacy.update("""
+                    INSERT INTO place (id, source, source_id, name, category, source_category_code, latitude, longitude,
+                        created_at, updated_at)
+                    VALUES (1, 'TOUR', '126081', '송정해수욕장', 'ATTRACTION', '12', 35.1786, 129.1997, NOW(), NOW()),
+                           (2, 'CUSTOM', NULL, '숙소', NULL, NULL, 33.4996213, 126.5311884, NOW(), NOW())
+                    """);
+
+            assertThat(Flyway.configure().dataSource(dataSource).target("33").load().migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(legacy.queryForList("SELECT source FROM place ORDER BY id", String.class))
+                    .containsExactly("TOUR", "CUSTOM");
+
+            legacy.update("""
+                    INSERT INTO place (source, source_id, name, category, source_category_code, latitude, longitude,
+                        created_at, updated_at)
+                    VALUES ('STORE', 'MA0101202510A0009370', '비움안국', 'RESTAURANT', 'I20401', 37.5789, 126.9861, NOW(), NOW())
+                    """);
+            assertThatThrownBy(() -> legacy.update("""
+                    INSERT INTO place (source, source_id, name, category, latitude, longitude, created_at, updated_at)
+                    VALUES ('STORE', 'MA0101202510A0009371', '업종 코드 없는 가게', 'RESTAURANT', 37.5789, 126.9861, NOW(), NOW())
+                    """)).isInstanceOf(DataAccessException.class).hasMessageContaining("ck_place_source_reference");
+
+            legacy.update("""
+                    INSERT INTO store (id, name, category, industry_code, address, latitude, longitude, search_text)
+                    VALUES ('MA0101202510A0009370', '비움안국', 'RESTAURANT', 'I20401', '서울특별시 종로구 북촌로4길 8',
+                        37.5789, 126.9861, '비움안국 서울특별시 서울시 종로구 경양식')
+                    """);
+            assertThat(legacy.queryForList("""
+                    SELECT name FROM store WHERE MATCH(search_text) AGAINST('+"안국" +"종로구"' IN BOOLEAN MODE)
+                    """, String.class)).containsExactly("비움안국");
+
+            // 이름·지점명·지역·업종이 모두 가장 긴 가게의 검색용 문장은 475자다.
+            legacy.update("""
+                    INSERT INTO store (id, name, category, industry_code, address, latitude, longitude, search_text)
+                    VALUES ('MA0101202510A0009372', REPEAT('가', 100), 'RESTAURANT', 'I20401', '서울특별시 종로구 북촌로4길 8',
+                        37.5789, 126.9861, REPEAT('가', 475))
+                    """);
         }
     }
 
