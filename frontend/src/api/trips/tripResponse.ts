@@ -81,7 +81,7 @@ function tripPlace(value: unknown): value is components["schemas"]["TripPlaceRes
     return (
         record(value) &&
         id(value.tripPlaceId) &&
-        (value.source === "TOUR" || value.source === "CUSTOM") &&
+        (value.source === "TOUR" || value.source === "STORE" || value.source === "CUSTOM") &&
         text(value.name) &&
         (value.category === null || categories.has(String(value.category))) &&
         optionalText(value.address) &&
@@ -150,6 +150,15 @@ export function validatePlaceSearch(
     )
         throw new ApiError("invalid-response", { status });
     return { hasNext: value.hasNext, places: value.places };
+}
+
+export function validateStoreSearch(
+    value: unknown,
+    status: number,
+): components["schemas"]["StoreSearchResponse"] {
+    if (!record(value) || !Array.isArray(value.stores) || !value.stores.every(searchedPlace))
+        throw new ApiError("invalid-response", { status });
+    return { stores: value.stores };
 }
 
 // 링크에 넣는 코드라 URL에 안전한 문자만 받는다
