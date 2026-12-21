@@ -16,7 +16,7 @@
 | 방 (`room`) | [방](domain/room/README.md) | 방 유형·참여·나가기·멤버 |
 | 채팅 (`chat`) | [채팅](domain/chat/README.md) | REST·STOMP·메시지·읽은 위치 |
 | 여행지 (`destination`) | [여행지](domain/destination/README.md) | 선택 목록·이름 검색·활성 여부 |
-| 장소 (`place`) | [장소](domain/place/README.md) | TourAPI 검색·장소 저장·직접 추가 |
+| 장소 (`place`) | [장소](domain/place/README.md) | TourAPI 검색·음식점·카페 검색·장소 저장·직접 추가 |
 | 여행 스타일 (`travelstyle`) | [여행 스타일](domain/travelstyle/README.md) | 프로필 질문·네 문항 응답 |
 | 정산 (`settlement`) | [정산](domain/settlement/README.md) | 지출·분담 모델만 구현, API 미구현 |
 

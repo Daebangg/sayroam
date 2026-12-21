@@ -12,7 +12,7 @@
 | `room` | 방 유형·참여·나가기·멤버 | [방 라우터와 정책](room/README.md) |
 | `chat` | REST·STOMP·메시지·읽은 위치 | [채팅 라우터와 정책](chat/README.md) |
 | `destination` | 선택 목록·이름 검색·활성 여부 | [여행지 라우터와 정책](destination/README.md) |
-| `place` | TourAPI 검색·장소 저장·직접 추가 | [장소 라우터와 정책](place/README.md) |
+| `place` | TourAPI 검색·음식점·카페 검색·장소 저장·직접 추가 | [장소 라우터와 정책](place/README.md) |
 | `travelstyle` | 프로필 질문·네 문항 응답 | [여행 스타일 라우터와 정책](travelstyle/README.md) |
 | `settlement` | 지출·분담 모델만 구현, API 미구현 | [정산 라우터와 정책](settlement/README.md) |
 

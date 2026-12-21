@@ -13,7 +13,7 @@
 | `POST` | `/api/trips/{tripId}/invitation` | Bearer·참여 중 | 초대 코드 발급·유효 코드 재사용 |
 | `GET` | `/api/trips/{tripId}/invitation` | Bearer·참여 중 | 현재 유효한 초대 코드 조회 |
 | `POST` | `/api/trip-members` | Bearer·유효 초대 코드 | 여행 채팅방 참여·재참여 |
-| `POST` | `/api/trips/{tripId}/places` | Bearer·참여 중 | TourAPI 장소 추가 |
+| `POST` | `/api/trips/{tripId}/places` | Bearer·참여 중 | 검색한 장소·가게 추가 |
 | `POST` | `/api/trips/{tripId}/custom-places` | Bearer·참여 중 | 직접 입력한 장소 추가 |
 | `GET` | `/api/trips/{tripId}/places` | Bearer·참여 중 | 담은 장소 목록 |
 
@@ -34,11 +34,11 @@
 
 ### 장소
 
-- TourAPI 장소는 `sourceId`, 일차 `day`, 메모 `memo`로 추가합니다. 장소 이름·분류·주소·좌표는 서버가 조회하며, 이미 저장된 장소는 재사용합니다.
+- 검색한 장소는 출처 `source`, `sourceId`, 일차 `day`, 메모 `memo`로 추가합니다. `source`는 TourAPI 장소면 `TOUR`, 음식점·카페면 `STORE`이고 생략하면 `TOUR`입니다. 장소 이름·분류·주소·좌표는 서버가 조회하며, 이미 저장된 장소는 재사용합니다.
 - 직접 추가는 이름·위도·경도를 받습니다. 외부 API를 호출하지 않고 CUSTOM 장소를 새로 저장하며 같은 이름·좌표여도 중복 제거하지 않습니다.
 - `day`는 1일부터 여행 마지막 날까지이며 null이면 미정입니다. 메모는 선택값으로 현재 구현은 UTF-16 길이 255 이하를 허용합니다.
 - 동일 장소를 한 여행에 여러 번 담을 수 있습니다. 목록은 일차순·미정 마지막·같은 일차에서는 추가순이며 저장된 정보만 반환합니다.
-- 접근 권한과 일차는 장소 등록 전에 검사합니다. 여행지 선택은 지도 초기 위치 기준이며 장소의 지역을 제한하지 않습니다.
+- 접근 권한과 일차는 장소 등록 전에 검사합니다. 여행지 선택은 지도 초기 위치와 음식점·카페 검색 순서의 기준이며 장소의 지역을 제한하지 않습니다.
 
 ## 검증
 
