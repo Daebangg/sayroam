@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -47,6 +48,9 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TransactionTemplate transactionTemplate;
 
     @MockitoBean
     PlaceCatalog placeCatalog;
@@ -139,6 +143,25 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 같은_가게를_동시에_처음_담아도_모두_같은_장소를_준다() {
+        // given
+        saveStore();
+        CyclicBarrier bothNotFound = new CyclicBarrier(2);
+
+        // when
+        CompletableFuture<Long> first = CompletableFuture.supplyAsync(
+                () -> registerStoreAfter(bothNotFound), Thread::startVirtualThread);
+        CompletableFuture<Long> second = CompletableFuture.supplyAsync(
+                () -> registerStoreAfter(bothNotFound), Thread::startVirtualThread);
+        Long firstId = first.orTimeout(30, TimeUnit.SECONDS).join();
+        Long secondId = second.orTimeout(30, TimeUnit.SECONDS).join();
+
+        // then
+        assertThat(firstId).isEqualTo(secondId);
+        assertThat(placeJpaRepository.countBySource(PlaceSource.STORE)).isEqualTo(1);
+    }
+
+    @Test
     void 저장된_가게는_목록에서_사라져도_다시_쓴다() {
         // given
         saveStore();
@@ -191,6 +214,19 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
         // then
         assertThat(secondId).isNotEqualTo(firstId);
         assertThat(placeJpaRepository.count()).isEqualTo(2);
+    }
+
+    // 두 트랜잭션이 모두 저장된 가게가 없는 시점을 읽은 뒤 담게 해, 항상 동시에 처음 담는 상황을 만든다.
+    private Long registerStoreAfter(CyclicBarrier bothNotFound) {
+        return transactionTemplate.execute(status -> {
+            assertThat(placeJpaRepository.findBySourceAndSourceId(PlaceSource.STORE, STORE_ID)).isEmpty();
+            try {
+                bothNotFound.await(10, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return placeService.register(PlaceSource.STORE, STORE_ID);
+        });
     }
 
     // 앱은 가게를 읽기만 하고 search_text는 매핑하지 않아 SQL로 넣는다.
