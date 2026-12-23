@@ -278,6 +278,10 @@ TourAPI 오류·시간 초과·해석할 수 없는 응답은 `PLACE_SEARCH_FAIL
 음식점·카페 검색은 `store` 테이블을 사용합니다. Flyway는 빈 테이블만 만들므로 [가게 데이터 적재](../../data/stores/README.md)를 따라 데이터를 따로 넣습니다.
 넣지 않아도 앱은 실행되며 검색 결과만 비어 있습니다.
 
+## 장소 데이터
+
+관광공사 장소와 가게를 `place`에 모으려면 [장소 데이터 적재](../../data/places/README.md)를 따릅니다. 아직 검색에 쓰지 않으므로 넣지 않아도 앱은 지금처럼 동작합니다.
+
 ## 인증 접근 규칙 (기반 설정)
 
 일반 API는 `Authorization: Bearer <Access Token>`으로 인증합니다.
