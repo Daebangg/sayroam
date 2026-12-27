@@ -1,5 +1,5 @@
-import { useRoomList } from "@/hooks/api/chat/useRoomList";
-import { useContext, useState } from "react";
+import { useChatRoomList, type ListRoom } from "@/hooks/useChatRoomList";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
     Avatar,
@@ -11,8 +11,7 @@ import {
     TravelArtwork,
     NotificationBadge,
 } from "@/components/ui";
-import { PreviewChatContext, type PreviewChatRoom } from "@/hooks/usePreviewChat";
-import { LiveChatContext, type RoomSummary } from "@/hooks/chatContext";
+import type { RoomSummary } from "@/hooks/chatContext";
 import { formatTime } from "@/i18n/locale";
 
 const filters = ["all", "unread", "trip", "companion"] as const;
@@ -24,11 +23,6 @@ const filterIcons = {
 } as const;
 type ChatFilter = (typeof filters)[number];
 
-type ListRoom = RoomSummary & {
-    scene?: NonNullable<PreviewChatRoom["trip"]>["scene"];
-    time?: string;
-};
-
 export function ChatRoomList({
     hidden = false,
     active = true,
@@ -39,26 +33,7 @@ export function ChatRoomList({
     panel?: boolean;
 }) {
     const { t } = useTranslation();
-    const chat = useContext(PreviewChatContext);
-    const live = useContext(LiveChatContext);
-    const { rooms, failed, retry } = useRoomList(!!live && active && !hidden);
-    const items: ListRoom[] | undefined = chat
-        ? chat.rooms.map((room) => {
-              const last = room.messages.at(-1);
-              return {
-                  roomId: room.roomId,
-                  unreadCount: room.unread,
-                  lastMessage: last?.content ?? (room.trip ? t(room.trip.message) : null),
-                  lastMessageAt: last?.createdAt ?? null,
-                  roomStatus: room.closed ? "CLOSED" : "ACTIVE",
-                  roomType: room.trip ? "TRIP" : "COMPANION",
-                  tripTitle: room.trip ? t(room.trip.title) : null,
-                  companionNickname: room.mate?.nickname ?? null,
-                  companionProfileImageUrl: room.mate?.profileImageUrl ?? null,
-                  ...(room.trip && { scene: room.trip.scene, time: t(room.trip.time) }),
-              };
-          })
-        : rooms;
+    const { items, failed, retry, open } = useChatRoomList(active && !hidden);
     function title(room: RoomSummary) {
         return room.roomType === "TRIP"
             ? room.tripTitle || t("trips.untitled")
@@ -78,13 +53,7 @@ export function ChatRoomList({
         companion: matches.filter((room) => room.roomType === "COMPANION"),
     };
     const visible = groups[filter];
-    const rows = (
-        <RoomRows
-            rooms={visible}
-            title={title}
-            open={(room) => (chat ? chat.open(room.roomId) : live?.open(room))}
-        />
-    );
+    const rows = <RoomRows rooms={visible} title={title} open={open} />;
     const feedback = failed ? (
         <div className="trip-chat__state" role="alert">
             <p>{t("rooms.loadError")}</p>

@@ -50,17 +50,7 @@ export function RecruitmentResultsPage({
         responseBusyId,
         responseUncertain,
         retryHistory,
-    } = useRecruitmentResults(
-        post.id,
-        post.matchingRevision,
-        initialSearch,
-        reloadPost,
-        post.status === "ACTIVE" &&
-            post.matchingStatus !== "SKIPPED" &&
-            post.destinationId !== null,
-        post.status === "CONFIRMED",
-        openChat,
-    );
+    } = useRecruitmentResults(post, initialSearch, reloadPost, openChat);
     function list() {
         return navigate(pagePaths.matching, { replace: true, state: { matchingView: "mine" } });
     }
@@ -105,6 +95,7 @@ export function RecruitmentResultsPage({
     const archived = state.phase === "loaded" ? state.archived : [];
     return (
         <RecruitmentDiscovery
+            requestScope={`post:${post.id}`}
             phase={
                 state.phase === "searching" || state.phase === "delayed"
                     ? "searching"
@@ -117,6 +108,7 @@ export function RecruitmentResultsPage({
             candidates={candidates}
             archived={archived}
             confirmed={post.status === "CONFIRMED"}
+            historyOnly={post.status !== "ACTIVE"}
             onOpenChat={openChat}
             initialRequestId={targetId}
             historyUnavailable={state.phase === "loaded" && state.historyUnavailable}

@@ -5,13 +5,21 @@ import {
     Button,
     Icon,
     DiscoveryWordmark,
-    DropdownMenu,
-    Card,
-    Avatar,
     type IconName,
     Modal,
+    ModalCloseButton,
     Toast,
 } from "@/components/ui";
+import { TravelStyleMatchBadge } from "./TravelStyleMatchBadge";
+import { CompanionFilters } from "./CompanionFilters";
+import { useHiddenSentRequests } from "@/hooks/useHiddenSentRequests";
+import {
+    defaultFilters,
+    resultGroup,
+    resultGroups,
+    matchesFilters,
+    type ResultGroup,
+} from "@/hooks/recruitmentResults";
 import { DetailsSidebar } from "@/components/layout/DetailsSidebar";
 import { CompanionResponseDialog } from "./CompanionResponseDialog";
 import { CandidateRequestAction } from "./CandidateRequestAction";
@@ -29,7 +37,9 @@ type ExpirationReason = NonNullable<CompanionRequest["expirationReason"]>;
 type RequestOutcome = boolean | { expired: ExpirationReason };
 
 type DiscoveryProps = {
+    requestScope: string;
     confirmed?: boolean;
+    historyOnly?: boolean;
     onOpenChat?: (request: CompanionRequest) => void;
     phase: "searching" | "found" | "empty";
     candidates: CandidateResult["candidates"];
@@ -63,41 +73,21 @@ type DiscoveryProps = {
     failed?: boolean;
 };
 
-const statusOrder = ["ACCEPTED", "RECEIVED", "SENT", "UNSENT", "REJECTED", "EXPIRED"] as const;
-type StatusGroup = (typeof statusOrder)[number];
-
 const groupIcons = {
-    ACCEPTED: "check",
+    UNSENT: "matching",
     RECEIVED: "mail",
     SENT: "arrow",
-    UNSENT: "matching",
-    REJECTED: "close",
-    EXPIRED: "calendar",
-} as const satisfies Record<StatusGroup, IconName>;
-
-function statusGroup(
-    status: Candidate["requestStatus"],
-    direction: Candidate["direction"],
-): StatusGroup | undefined {
-    // 취소된 동행은 기존 상태 필터에 섞지 않고 전체 목록에서만 보여 준다.
-    if (status === "CANCELLED") return undefined;
-    if (status === "PENDING") return direction === "RECEIVED" ? "RECEIVED" : "SENT";
-    return status ?? "UNSENT";
-}
+} as const satisfies Record<ResultGroup, IconName>;
 
 const MIN_FINDING_DURATION_MS = 4000;
 
-const filterOptions = [
-    ["ALL", "matchingFlow.style"],
-    ["SIMILAR", "roamMatePreview.found.filterSimilar"],
-    ["NEEDS_DISCUSSION", "roamMatePreview.found.filterDiscussion"],
-] as const;
-
 export function RecruitmentDiscovery({
+    requestScope,
     phase: resultPhase,
     candidates,
     archived = [],
     confirmed = false,
+    historyOnly = false,
     onOpenChat,
     destination,
     onBack,
@@ -136,56 +126,55 @@ export function RecruitmentDiscovery({
     const initialArchived = archived.find(
         (request) => initialRequestId !== undefined && request.requestId === initialRequestId,
     );
-    const [chosenStatus, setStatusFilter] = useState<StatusGroup | "ALL" | undefined>(() =>
-        initialCandidate
-            ? statusGroup(initialCandidate.requestStatus, initialCandidate.direction)
-            : initialArchived
-              ? statusGroup(initialArchived.status, initialArchived.direction)
-              : undefined,
-    );
-
-    const statusFilter = chosenStatus ?? "ALL";
-    const [chosenStyle, setStyleFilter] = useState<string>();
+    const [statusFilter, setStatusFilter] = useState<ResultGroup>(() => {
+        const initialGroup = initialCandidate
+            ? resultGroup(initialCandidate.requestStatus, initialCandidate.direction)
+            : initialArchived && resultGroup(initialArchived.status, initialArchived.direction);
+        return initialGroup ?? "UNSENT";
+    });
+    const [filters, setFilters] = useState(defaultFilters);
+    const { hidden, hide } = useHiddenSentRequests(requestScope);
     const [filtersChanged, setFiltersChanged] = useState(false);
     const [resultsReady, setResultsReady] = useState(
-        () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        () =>
+            initialRequestId !== undefined ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     );
-    const styleFilter = chosenStyle ?? "ALL";
     const entries = [
         ...candidates.map((candidate) => ({
-            group: statusGroup(candidate.requestStatus, candidate.direction),
+            group: resultGroup(candidate.requestStatus, candidate.direction),
+            rejectedKey:
+                candidate.requestStatus === "REJECTED" && candidate.direction === "SENT"
+                    ? String(candidate.requestId ?? `candidate-${candidate.searchId}`)
+                    : undefined,
             profile: candidate,
             candidate,
             archivedRequest: null,
         })),
         ...archived.map((request) => ({
-            group: statusGroup(request.status, request.direction),
+            group: resultGroup(request.status, request.direction),
+            rejectedKey:
+                request.status === "REJECTED" && request.direction === "SENT"
+                    ? String(request.requestId)
+                    : undefined,
             profile: request.candidate,
             candidate: null,
             archivedRequest: request,
         })),
     ];
-    const styleMatches = entries.filter(
-        ({ profile }) =>
-            styleFilter === "ALL" || profile?.travelStyleMatch?.category === styleFilter,
+    const filtered = entries.filter(
+        ({ profile, rejectedKey }) =>
+            (!rejectedKey || !hidden.has(rejectedKey)) && matchesFilters(profile, filters),
     );
-    const groups = statusOrder.map((value) => ({
+    const statusButtons = resultGroups.map((value) => ({
         value,
-        entries: styleMatches.filter((item) => item.group === value),
+        count: filtered.filter((entry) => entry.group === value).length,
     }));
-    const visible = groups
-        .filter((group) => statusFilter === "ALL" || group.value === statusFilter)
-        .flatMap((group) => group.entries);
-    if (statusFilter === "ALL") visible.push(...styleMatches.filter((item) => !item.group));
-    const statusButtons = [
-        { value: "ALL" as const, count: styleMatches.length },
-        ...groups
-            .filter(
-                (group) =>
-                    group.value !== "EXPIRED" || group.entries.length || statusFilter === "EXPIRED",
-            )
-            .map((group) => ({ value: group.value, count: group.entries.length })),
-    ];
+    const visible = historyOnly
+        ? entries
+        : filtered
+              .filter((entry) => entry.group === statusFilter)
+              .sort((a, b) => Number(!!a.rejectedKey) - Number(!!b.rejectedKey));
 
     const dialogTitleId = useId();
     const [recipientId, setRecipientId] = useState<number>();
@@ -223,8 +212,7 @@ export function RecruitmentDiscovery({
         const { requestId, status } = response;
         const outcome = await requestActions.respond(requestId, status);
         if (typeof outcome === "object") {
-            if (statusFilter === "RECEIVED") setStatusFilter("EXPIRED");
-            if (selectedAction?.requestId !== requestId) setExpirationNotice(outcome.expired);
+            setExpirationNotice(outcome.expired);
         } else if (outcome) setResponseNotice(status);
         setResponse(undefined);
     }
@@ -238,19 +226,17 @@ export function RecruitmentDiscovery({
             | "direction"
             | "canRequest"
         >,
-        placement: "card" | "details",
     ) {
         const request = archived.find((item) => item.requestId === candidate.requestId);
-        if (
-            request?.status === "CANCELLED" &&
-            request.roomId &&
-            onOpenChat &&
-            placement === "details"
-        ) {
+        if (request?.status === "CANCELLED" && request.roomId && onOpenChat) {
             return (
                 <div className="companion-request-actions">
                     <span>{t("mockup.cancelledMatch")}</span>
-                    <Button variant="soft" onClick={() => onOpenChat(request)}>
+                    <Button
+                        variant="soft"
+                        className="matching-card-action"
+                        onClick={() => onOpenChat(request)}
+                    >
                         {t("mockup.viewHistory")}
                     </Button>
                 </div>
@@ -260,7 +246,7 @@ export function RecruitmentDiscovery({
             return request.roomId ? (
                 <Button
                     variant="brand"
-                    className={placement === "card" ? "matching-card-action" : undefined}
+                    className="matching-card-action"
                     onClick={() => onOpenChat(request)}
                 >
                     {t("mockup.openChat")}
@@ -279,7 +265,6 @@ export function RecruitmentDiscovery({
                 <CandidateRequestAction
                     onRespond={(id) => prepareResponse(id, "ACCEPTED")}
                     onReject={(id) => prepareResponse(id, "REJECTED")}
-                    placement={placement}
                     candidate={candidate}
                     busyId={requestActions.busyId}
                     actionsDisabled={
@@ -305,6 +290,12 @@ export function RecruitmentDiscovery({
     const [selectedId, setSelectedId] = useState<number | undefined>(
         () => initialCandidate?.searchId ?? initialArchived?.candidateSearchId,
     );
+    useEffect(() => {
+        if (initialRequestId === undefined || phase !== "found") return;
+        list.current
+            ?.querySelector(".roam-match-card.is-selected")
+            ?.scrollIntoView({ block: "nearest" });
+    }, [initialRequestId, phase]);
     const selectedEntry = entries.find(
         (item) =>
             (item.candidate?.searchId ?? item.archivedRequest?.candidateSearchId) === selectedId,
@@ -315,17 +306,12 @@ export function RecruitmentDiscovery({
         (selectedArchived?.candidate
             ? { ...selectedArchived.candidate, searchId: selectedArchived.candidateSearchId }
             : undefined);
-    const selectedAction =
-        selectedEntry?.candidate ??
-        (selectedArchived
-            ? {
-                  searchId: selectedArchived.candidateSearchId,
-                  requestId: selectedArchived.requestId,
-                  requestStatus: selectedArchived.status,
-                  expirationReason: selectedArchived.expirationReason,
-                  direction: selectedArchived.direction,
-              }
-            : undefined);
+    const resultHeader = (
+        <div className="roam-result-header">
+            {selected && <TravelStyleMatchBadge match={selected.travelStyleMatch} />}
+            <ModalCloseButton inline onClose={() => setSelectedId(undefined)} />
+        </div>
+    );
     const responseEntry = entries.find(
         (item) =>
             (item.candidate?.requestId ?? item.archivedRequest?.requestId) === response?.requestId,
@@ -340,7 +326,7 @@ export function RecruitmentDiscovery({
         <main
             id="main-content"
             tabIndex={-1}
-            className={`roam-preview roam-preview--discovery${phase === "found" ? " roam-preview--found" : ""}${phase === "empty" ? " roam-preview--empty" : ""}${selectedEntry && resultsReady ? " roam-preview--with-panel" : ""}`}
+            className={`roam-preview roam-preview--discovery roam-preview--${phase}${selectedEntry && resultsReady ? " roam-preview--with-panel" : ""}`}
         >
             <div key={phase} className="roam-discovery-stage">
                 {(phase === "found" || phase === "empty") && (
@@ -372,7 +358,7 @@ export function RecruitmentDiscovery({
                                 : t(`roamMatePreview.${phase}.description`)}
                         </p>
                     </div>
-                    {phase === "found" && (
+                    {phase === "found" && !historyOnly && (
                         <div className="roam-match-filters">
                             <div
                                 className="ui-filter-chips roam-status-filters"
@@ -396,43 +382,53 @@ export function RecruitmentDiscovery({
                                             }
                                         }}
                                     >
-                                        {value !== "ALL" && <Icon name={groupIcons[value]} />}
+                                        <Icon name={groupIcons[value]} />
                                         {t("roamMatePreview.found.filterCount", {
-                                            label:
-                                                value === "ALL"
-                                                    ? t("mockup.filters.all")
-                                                    : t(`companionRequests.resultFilters.${value}`),
+                                            label: t(`companionRequests.resultFilters.${value}`),
                                             count,
                                         })}
                                     </Button>
                                 ))}
                             </div>
-                            <DropdownMenu
-                                icon="filter"
-                                label={t("roamMatePreview.found.filterLabel")}
-                                value={styleFilter}
-                                options={filterOptions.map(([value, label]) => ({
-                                    value,
-                                    label: t(label),
-                                }))}
-                                onChange={(value) => {
-                                    if (value !== styleFilter) {
-                                        setStyleFilter(value);
+                            <div className="matching-recruitments__filters roam-candidate-filters">
+                                <CompanionFilters
+                                    showStyle
+                                    value={filters}
+                                    onChange={(patch) => {
+                                        setFilters({ ...filters, ...patch });
                                         resetList();
-                                    }
-                                }}
-                            />
+                                    }}
+                                />
+                                <Button
+                                    variant="plain"
+                                    className="matching-text-action"
+                                    onClick={() => {
+                                        setFilters(defaultFilters);
+                                        resetList();
+                                    }}
+                                >
+                                    {t("matchingFlow.resetFilters")}
+                                </Button>
+                            </div>
                         </div>
                     )}
                 </div>
                 {(phase === "empty" || phase === "delayed") && (
                     <div className="roam-discovery-actions">
                         {phase === "empty" && onEdit && (
-                            <Button variant="edit" onClick={onEdit}>
+                            <Button
+                                variant="plain"
+                                className="matching-text-action"
+                                onClick={onEdit}
+                            >
                                 {t("roamMatePreview.empty.edit")}
                             </Button>
                         )}
-                        <Button variant="highlight" onClick={onKeepRecruiting}>
+                        <Button
+                            variant="plain"
+                            className="matching-text-action matching-text-action--accent"
+                            onClick={onKeepRecruiting}
+                        >
                             {t(
                                 confirmed
                                     ? "matchingEntry.mineTitle"
@@ -440,7 +436,11 @@ export function RecruitmentDiscovery({
                             )}
                         </Button>
                         {onCloseRecruitment && (
-                            <Button variant="danger-soft" onClick={() => setConfirmingClose(true)}>
+                            <Button
+                                variant="plain"
+                                className="matching-text-action matching-text-action--danger"
+                                onClick={() => setConfirmingClose(true)}
+                            >
                                 {t("roamMatePreview.empty.close")}
                             </Button>
                         )}
@@ -480,65 +480,39 @@ export function RecruitmentDiscovery({
                             className="roam-match-list"
                             aria-label={t("roamMatePreview.found.title")}
                         >
-                            {visible.map(({ candidate, archivedRequest: request }) =>
-                                candidate ? (
-                                    <li key={candidate.searchId}>
-                                        <RoamMatchCard
-                                            candidate={candidate}
-                                            destination={destination}
-                                            selected={selectedId === candidate.searchId}
-                                            onSelect={() =>
-                                                setSelectedId(
-                                                    selectedId === candidate.searchId
-                                                        ? undefined
-                                                        : candidate.searchId,
-                                                )
-                                            }
-                                            requestAction={requestAction(candidate, "card")}
-                                        />
-                                    </li>
-                                ) : (
-                                    <li key={`request-${request.requestId}`}>
-                                        <Card className="roam-match-card">
-                                            <header className="roam-match-card__person">
-                                                <Avatar
-                                                    src={request.candidate?.profileImageUrl ?? null}
-                                                />
-                                                <strong>
-                                                    {request.candidate?.nickname ??
-                                                        t("companionRequests.missingProfile")}
-                                                </strong>
-                                            </header>
-                                            <h3>
-                                                <Button
-                                                    variant="plain"
-                                                    className="matching-registration__open"
-                                                    onClick={() =>
-                                                        setSelectedId(request.candidateSearchId)
-                                                    }
-                                                >
-                                                    {request.candidate?.title ||
-                                                        t("matchingFlow.untitled")}
-                                                </Button>
-                                            </h3>
-                                            {request.candidate?.introduction && (
-                                                <p>{request.candidate.introduction}</p>
-                                            )}
-                                            <div className="roam-match-card__request">
-                                                {requestAction(
-                                                    {
-                                                        searchId: request.candidateSearchId,
-                                                        requestId: request.requestId,
-                                                        requestStatus: request.status,
-                                                        expirationReason: request.expirationReason,
-                                                        direction: request.direction,
-                                                    },
-                                                    "card",
-                                                )}
-                                            </div>
-                                        </Card>
-                                    </li>
-                                ),
+                            {visible.map(
+                                ({ profile, candidate, archivedRequest: request, rejectedKey }) => {
+                                    const action = candidate ?? {
+                                        searchId: request.candidateSearchId,
+                                        requestId: request.requestId,
+                                        requestStatus: request.status,
+                                        expirationReason: request.expirationReason,
+                                        direction: request.direction,
+                                    };
+                                    const id = action.searchId;
+                                    const dismiss =
+                                        !historyOnly && rejectedKey
+                                            ? () => {
+                                                  if (selectedId === id) setSelectedId(undefined);
+                                                  hide(rejectedKey);
+                                              }
+                                            : undefined;
+                                    return (
+                                        <li key={request ? `request-${request.requestId}` : id}>
+                                            <RoamMatchCard
+                                                candidate={profile}
+                                                selected={selectedId === id}
+                                                onSelect={() =>
+                                                    setSelectedId(
+                                                        selectedId === id ? undefined : id,
+                                                    )
+                                                }
+                                                onDismiss={dismiss}
+                                                requestAction={requestAction(action)}
+                                            />
+                                        </li>
+                                    );
+                                },
                             )}
                         </ul>
                     </div>
@@ -562,7 +536,7 @@ export function RecruitmentDiscovery({
                             {t("common.cancel")}
                         </Button>
                         <Button variant="confirm" onClick={() => void confirmRequest()}>
-                            {t("companionRequests.apply")}
+                            {t("companionRequests.send")}
                         </Button>
                     </div>
                 </Modal>
@@ -631,14 +605,9 @@ export function RecruitmentDiscovery({
                     onExited={() => {}}
                 >
                     <div className="matching-details-panel__body">
+                        {resultHeader}
                         <h2 id={missingTitleId}>{t("companionRequests.missingProfile")}</h2>
                     </div>
-                    <footer className="matching-details-panel__footer">
-                        {selectedAction && requestAction(selectedAction, "details")}
-                        <Button variant="close" onClick={() => setSelectedId(undefined)}>
-                            {t("common.close")}
-                        </Button>
-                    </footer>
                 </DetailsSidebar>
             )}
             <RecruitmentDetailsPanel
@@ -646,12 +615,7 @@ export function RecruitmentDiscovery({
                     selected && resultsReady
                         ? {
                               candidate: selected,
-                              requestAction:
-                                  selectedAction && requestAction(selectedAction, "details"),
-                              ...(requestActions && {
-                                  ownRecruitmentTitle:
-                                      recruitmentTitle || t("matchingFlow.untitled"),
-                              }),
+                              resultHeader,
                               destination: destination,
                               onClose: () => setSelectedId(undefined),
                               busy: false,

@@ -53,8 +53,8 @@ export function CompanionResponseDialog({
                 >
                     {t(
                         status === "ACCEPTED"
-                            ? "companionRequests.accept"
-                            : "companionRequests.reject",
+                            ? "companionRequests.respond"
+                            : "companionRequests.decline",
                     )}
                 </Button>
             </div>
