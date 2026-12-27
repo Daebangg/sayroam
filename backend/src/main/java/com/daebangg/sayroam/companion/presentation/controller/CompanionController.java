@@ -39,6 +39,14 @@ public class CompanionController implements CompanionApi {
     }
 
     @Override
+    @DeleteMapping("/companion-searches/{searchId}")
+    public ResponseEntity<Void> delete(@AuthenticationPrincipal AuthenticatedAccount account,
+                                       @PathVariable long searchId) {
+        companionService.delete(account.userId(), searchId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
     @PatchMapping(value = "/companion-searches/{searchId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<CompanionSearchResponse> changeStatus(@AuthenticationPrincipal AuthenticatedAccount account,
                                                                 @PathVariable long searchId,

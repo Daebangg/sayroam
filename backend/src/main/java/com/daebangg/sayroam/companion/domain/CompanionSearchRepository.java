@@ -13,7 +13,7 @@ public interface CompanionSearchRepository {
 
     long countActiveSearches(long userId, LocalDate today);
 
-    List<CompanionSearch> findByUserIdOrderByIdDesc(Long userId);
+    List<CompanionSearch> findByUserIdAndDeletedFalseOrderByIdDesc(Long userId);
 
     Optional<CompanionSearch> findAccessible(Long userId, Long searchId);
 

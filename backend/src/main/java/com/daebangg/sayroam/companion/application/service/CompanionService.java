@@ -99,6 +99,16 @@ public class CompanionService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void delete(long userId, long searchId) {
+        lockOwner(userId);
+        CompanionSearch search = findMineForUpdate(userId, searchId);
+        LocalDate today = LocalDate.now(KOREA_ZONE);
+        search.delete(today);
+        companionRequestRepository.findPendingForUpdate(searchId)
+                .forEach(request -> expireIfInvalid(request, today));
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public CompanionSearchResult changeStatus(long userId, long id, CompanionSearchStatus status) {
         lockOwner(userId);
         CompanionSearch search = findMineForUpdate(userId, id);
@@ -215,7 +225,7 @@ public class CompanionService {
     }
 
     public List<CompanionSearchResult> findMine(long userId) {
-        List<CompanionSearch> mine = companionSearchRepository.findByUserIdOrderByIdDesc(userId);
+        List<CompanionSearch> mine = companionSearchRepository.findByUserIdAndDeletedFalseOrderByIdDesc(userId);
         if (mine.isEmpty()) {
             return List.of();
         }

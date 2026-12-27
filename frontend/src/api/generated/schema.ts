@@ -475,7 +475,11 @@ export interface paths {
          */
         put: operations["updateCompanionSearch"];
         post?: never;
-        delete?: never;
+        /**
+         * 종료된 모집 삭제
+         * @description 본인의 종료·기간 만료된 모집을 목록에서 삭제합니다. 수정과 재개는 불가능하며 신청 및 채팅 이력은 유지합니다.
+         */
+        delete: operations["deleteCompanionSearch"];
         options?: never;
         head?: never;
         /**
@@ -1209,6 +1213,7 @@ export interface components {
             | "COMPANION_SEARCH_DESTINATION_REQUIRED"
             | "COMPANION_SEARCH_EXPIRED"
             | "COMPANION_SEARCH_LIMIT_EXCEEDED"
+            | "COMPANION_SEARCH_NOT_ENDED"
             | "COMPANION_SEARCH_NOT_FOUND"
             | "DESTINATION_UNAVAILABLE"
             | "EMAIL_ALREADY_REGISTERED"
@@ -2513,6 +2518,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
+        /** @description 409: COMPANION_SEARCH_NOT_ENDED. 종료 또는 만료된 모집만 삭제할 수 있음 */
+        CompanionSearchNotEnded: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ApiProblem"];
+            };
+        };
         /** @description 404: COMPANION_SEARCH_NOT_FOUND. 등록이 없거나 다른 회원의 등록 */
         CompanionSearchNotFound: {
             headers: {
@@ -3801,6 +3815,29 @@ export interface operations {
             409: components["responses"]["CompanionSearchUpdateConflict"];
         };
     };
+    deleteCompanionSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                searchId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 삭제 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["CompanionSearchNotFound"];
+            409: components["responses"]["CompanionSearchNotEnded"];
+        };
+    };
     closeCompanionSearch: {
         parameters: {
             query?: never;
@@ -5001,6 +5038,13 @@ export const apiRoutes = {
         path: "/api/auth/account-deletion",
         auth: "required",
         csrf: true,
+        responses: { "204": false },
+    },
+    deleteCompanionSearch: {
+        method: "delete",
+        path: "/api/companion-searches/{searchId}",
+        auth: "required",
+        csrf: false,
         responses: { "204": false },
     },
     deleteNotification: {

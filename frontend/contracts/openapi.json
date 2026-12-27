@@ -175,6 +175,14 @@
                 },
                 "description": "409: COMPANION_SEARCH_LIMIT_EXCEEDED. 활성 모집은 최대 3개. 기존 모집 종료 후 등록·재개 가능"
             },
+            "CompanionSearchNotEnded": {
+                "content": {
+                    "application/problem+json": {
+                        "schema": { "$ref": "#/components/schemas/ApiProblem" }
+                    }
+                },
+                "description": "409: COMPANION_SEARCH_NOT_ENDED. 종료 또는 만료된 모집만 삭제할 수 있음"
+            },
             "CompanionSearchNotFound": {
                 "content": {
                     "application/problem+json": {
@@ -871,6 +879,7 @@
                     "COMPANION_SEARCH_DESTINATION_REQUIRED",
                     "COMPANION_SEARCH_EXPIRED",
                     "COMPANION_SEARCH_LIMIT_EXCEEDED",
+                    "COMPANION_SEARCH_NOT_ENDED",
                     "COMPANION_SEARCH_NOT_FOUND",
                     "DESTINATION_UNAVAILABLE",
                     "EMAIL_ALREADY_REGISTERED",
@@ -3668,6 +3677,27 @@
             }
         },
         "/api/companion-searches/{searchId}": {
+            "delete": {
+                "description": "본인의 종료·기간 만료된 모집을 목록에서 삭제합니다. 수정과 재개는 불가능하며 신청 및 채팅 이력은 유지합니다.",
+                "operationId": "deleteCompanionSearch",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "searchId",
+                        "required": true,
+                        "schema": { "format": "int64", "type": "integer" }
+                    }
+                ],
+                "responses": {
+                    "204": { "description": "삭제 완료" },
+                    "401": { "$ref": "#/components/responses/Unauthorized" },
+                    "404": { "$ref": "#/components/responses/CompanionSearchNotFound" },
+                    "409": { "$ref": "#/components/responses/CompanionSearchNotEnded" }
+                },
+                "security": [{ "bearerAuth": [] }],
+                "summary": "종료된 모집 삭제",
+                "tags": ["CompanionSearch"]
+            },
             "patch": {
                 "description": "CLOSED는 모집 종료, ACTIVE는 모집 재개입니다. 유효한 기간에는 같은 상태를 반복 요청할 수 있습니다. 재개하려면 활성 여행지와 해당 모집에 저장된 여행 스타일 4문항 응답이 필요하며, 활성 모집이 3개 미만이어야 합니다. 한국 시간 기준 종료일이 지나면 종료·재개할 수 없으며 일정을 먼저 수정해야 합니다. 유효한 ACTIVE 등록에 같은 요청을 반복하면 한도와 무관하게 성공합니다. CONFIRMED는 수락 처리로만 전환되며 직접 지정할 수 없고, 확정된 모집은 종료·재개할 수 없습니다.",
                 "operationId": "closeCompanionSearch",

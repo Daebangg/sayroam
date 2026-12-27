@@ -50,6 +50,15 @@ public interface CompanionApi {
                                                    long searchId, SaveCompanionSearchRequest request);
 
     @Tag(name = "CompanionSearch")
+    @Operation(operationId = "deleteCompanionSearch", summary = "종료된 모집 삭제",
+            description = "본인의 종료·기간 만료된 모집을 목록에서 삭제합니다. 수정과 재개는 불가능하며 신청 및 채팅 이력은 유지합니다.")
+    @ApiResponse(responseCode = "204", description = "삭제 완료")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/CompanionSearchNotFound")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/CompanionSearchNotEnded")
+    ResponseEntity<Void> delete(@Parameter(hidden = true) AuthenticatedAccount account, long searchId);
+
+    @Tag(name = "CompanionSearch")
     @Operation(operationId = "closeCompanionSearch", summary = "동행 모집 종료 또는 재개",
             description = "CLOSED는 모집 종료, ACTIVE는 모집 재개입니다. 유효한 기간에는 같은 상태를 반복 요청할 수 있습니다. "
                     + "재개하려면 활성 여행지와 해당 모집에 저장된 여행 스타일 4문항 응답이 필요하며, 활성 모집이 3개 미만이어야 합니다. "
