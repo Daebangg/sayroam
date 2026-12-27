@@ -93,4 +93,8 @@ export const roomPreviews = [
 ] as const;
 export type PreviewRoom = (typeof roomPreviews)[number];
 
-export const previewRequestIds = { accepted: 501, received: 502 } as const;
+export const previewMatching = {
+    searchId: 1,
+    received: { requestId: 502, nickname: "감귤" },
+    rejected: { requestId: 504, nickname: "솔" },
+} as const;

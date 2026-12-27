@@ -1,87 +1,85 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Badge, Button, Card, Icon } from "@/components/ui";
-import type { CandidateResult } from "@/hooks/matching.types";
-import { profileStyleCodes, profileStyleQuestions } from "@/data/profileStyle";
+import { Avatar, Button, Card, Icon, Tooltip } from "@/components/ui";
+import type { Candidate, CompanionRequest } from "@/hooks/matching.types";
+import { TravelStyleMatchBadge } from "./TravelStyleMatchBadge";
 import { formatDateRange } from "@/i18n/locale";
 
 type RoamMatchCardProps = {
-    candidate: CandidateResult["candidates"][number];
-    destination: string;
+    candidate: Candidate | CompanionRequest["candidate"];
     selected: boolean;
+    menu?: ReactNode;
+    destination?: string;
     requestAction?: ReactNode;
+    onDismiss?: (() => void) | undefined;
     onSelect: () => void;
 };
 
 export function RoamMatchCard({
     candidate,
-    destination,
     selected,
+    menu,
+    destination,
     onSelect,
+    onDismiss,
     requestAction,
 }: RoamMatchCardProps) {
     const { t, i18n } = useTranslation();
-    const { age, gender, nickname, travelStyleMatch: style } = candidate;
     const language = i18n.resolvedLanguage ?? "ko";
-    const similar = style?.category === "SIMILAR";
-
-    const discussionTopics = profileStyleQuestions
-        .filter((key) =>
-            style?.items.some(
-                (item) =>
-                    item.code === profileStyleCodes[key] &&
-                    (item.similarity === "DIFFERENT" || item.similarity === "SOMEWHAT_DIFFERENT"),
-            ),
-        )
-        .map((key) => t(`matchingFlow.styleLabels.${key}`));
-    const styleLabel = !style
-        ? t("matchingFlow.styleNoData")
-        : similar
-          ? t("roamMatePreview.found.similar")
-          : discussionTopics[0]
-            ? t(
-                  discussionTopics.length > 1
-                      ? "matchingFlow.discussMultiple"
-                      : "matchingFlow.discussOne",
-                  { topic: discussionTopics[0], count: discussionTopics.length - 1 },
-              )
-            : t("roamMatePreview.found.discussion");
-
+    const { age = null, gender, nickname } = candidate ?? {};
     const ageLabel =
         age === null ? t("matchingFlow.private") : t("matchingFlow.ageValue", { count: age });
     const genderLabel = gender ? t(`settings.genderValues.${gender}`) : t("matchingFlow.private");
 
     return (
-        <Card className={`roam-match-card${selected ? " is-selected" : ""}`}>
+        <Card
+            className={`roam-match-card${selected ? " is-selected" : ""}${onDismiss ? " roam-match-card--inactive" : ""}`}
+        >
+            {onDismiss && (
+                <Tooltip
+                    className="roam-match-card__dismiss"
+                    content={t("companionRequests.deleteSent")}
+                    touchHint
+                >
+                    <Button
+                        variant="plain"
+                        className="ui-notification-badge"
+                        aria-label={t("companionRequests.deleteSent")}
+                        onClick={onDismiss}
+                    >
+                        <Icon name="close" variant="outline" />
+                    </Button>
+                </Tooltip>
+            )}
             <header className="roam-match-card__person">
-                <Avatar src={candidate.profileImageUrl} />
-                <div>
-                    <strong>{nickname}</strong>
-                    <small className="roam-match-card__profile">
-                        <span title={t("matchingFlow.myAge")}>
-                            <Icon name="journey-age" />
-                            <span className="visually-hidden">{t("matchingFlow.myAge")} </span>
-                            {ageLabel}
-                        </span>
-                        <span title={genderLabel}>
-                            <Icon
-                                name={
-                                    gender === "FEMALE"
-                                        ? "gender-female"
-                                        : gender === "MALE"
-                                          ? "gender-male"
-                                          : "gender-unset"
-                                }
-                            />
-                            <span className="visually-hidden">{t("settings.gender")} </span>
-                            {genderLabel}
-                        </span>
-                    </small>
+                <Avatar src={candidate?.profileImageUrl ?? null} />
+                <div className="roam-match-card__identity">
+                    <strong>{nickname ?? t("companionRequests.missingProfile")}</strong>
+                    {candidate && (
+                        <small className="roam-match-card__profile">
+                            <span title={t("matchingFlow.myAge")}>
+                                <Icon name="journey-age" />
+                                <span className="visually-hidden">{t("matchingFlow.myAge")} </span>
+                                {ageLabel}
+                            </span>
+                            <span title={genderLabel}>
+                                <Icon
+                                    name={
+                                        gender === "FEMALE"
+                                            ? "gender-female"
+                                            : gender === "MALE"
+                                              ? "gender-male"
+                                              : "gender-unset"
+                                    }
+                                />
+                                <span className="visually-hidden">{t("settings.gender")} </span>
+                                {genderLabel}
+                            </span>
+                        </small>
+                    )}
                 </div>
-                <Badge
-                    label={styleLabel}
-                    tone={!style ? "neutral" : similar ? "success" : "warm"}
-                />
+                {candidate && <TravelStyleMatchBadge match={candidate.travelStyleMatch} />}
+                {menu}
             </header>
             <h3>
                 <Button
@@ -91,39 +89,45 @@ export function RoamMatchCard({
                     aria-controls={selected ? "recruitment-details-panel" : undefined}
                     onClick={onSelect}
                 >
-                    {candidate.title || t("matchingFlow.untitled")}
+                    {candidate?.title || t("matchingFlow.untitled")}
                 </Button>
             </h3>
-            {candidate.introduction && <p>{candidate.introduction}</p>}
-            <dl className="roam-match-card__facts">
-                <div>
-                    <dt>
-                        <Icon name="pin" />
-                        {t("roamMatePreview.found.region")}
-                    </dt>
-                    <dd>{destination}</dd>
-                </div>
-                <div>
-                    <dt>
-                        <Icon name="calendar" />
-                        {t("matchingFlow.period")}
-                    </dt>
-                    <dd>{formatDateRange(language, candidate.startDate, candidate.endDate)}</dd>
-                </div>
-                <div>
-                    <dt>
-                        <Icon name="journey-together" />
-                        {t("matchingFlow.overlap", { count: candidate.overlapDays })}
-                    </dt>
-                    <dd>
-                        {formatDateRange(
-                            language,
-                            candidate.overlapStartDate,
-                            candidate.overlapEndDate,
-                        )}
-                    </dd>
-                </div>
-            </dl>
+            {candidate && <p className="roam-match-card__intro">{candidate.introduction}</p>}
+            {candidate && (
+                <dl className="roam-match-card__facts">
+                    {destination && (
+                        <div>
+                            <dt>
+                                <Icon name="pin" />
+                                {t("matchingFlow.destination")}
+                            </dt>
+                            <dd>{destination}</dd>
+                        </div>
+                    )}
+                    <div>
+                        <dt>
+                            <Icon name="calendar" />
+                            {t("matchingFlow.period")}
+                        </dt>
+                        <dd>{formatDateRange(language, candidate.startDate, candidate.endDate)}</dd>
+                    </div>
+                    {"overlapDays" in candidate && (
+                        <div>
+                            <dt>
+                                <Icon name="journey-together" />
+                                {t("matchingFlow.overlap", { count: candidate.overlapDays })}
+                            </dt>
+                            <dd>
+                                {formatDateRange(
+                                    language,
+                                    candidate.overlapStartDate,
+                                    candidate.overlapEndDate,
+                                )}
+                            </dd>
+                        </div>
+                    )}
+                </dl>
+            )}
             {requestAction && <div className="roam-match-card__request">{requestAction}</div>}
         </Card>
     );

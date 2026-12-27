@@ -8,17 +8,33 @@ import type {
     RequestDecision,
 } from "@/hooks/matching.types";
 
+import { profileStyleCodes } from "@/data/profileStyle";
+import { countMatches, type MatchCounts } from "@/hooks/recruitmentResults";
 import { koreanDate, useKoreanDate } from "./useKoreanDate";
 import { pollWhileVisible } from "./pollWhileVisible";
-import { useRequestMutation } from "./useCompanionRequests";
+import { useRequestMutation, useCompanionResponse } from "./useCompanionRequests";
 
 const SEARCH_DELAY_MS = 8_000;
 
-async function readCandidates(searchId: number, today: string, signal: AbortSignal) {
+// 이전 모집 중 여행 스타일 답변이 없는 글은 일정순으로 조회한다.
+function candidateSort(post: MatchingRegistration) {
+    const complete = Object.values(profileStyleCodes).every((code) => {
+        const score = post.travelStyle[code];
+        return score !== undefined && Number.isInteger(score) && score >= 1 && score <= 5;
+    });
+    return complete ? "STYLE" : "OVERLAP";
+}
+
+async function readCandidates(
+    searchId: number,
+    sort: ReturnType<typeof candidateSort>,
+    today: string,
+    signal: AbortSignal,
+) {
     const candidates = new Map<number, CandidateResult["candidates"][number]>();
     for (let page = 0; ; page++) {
         const result = await api.call("listCompanionCandidates", {
-            params: { path: { searchId }, query: { page, size: 100 } },
+            params: { path: { searchId }, query: { page, size: 100, sort } },
             signal,
         });
         signal.throwIfAborted();
@@ -28,6 +44,40 @@ async function readCandidates(searchId: number, today: string, signal: AbortSign
         if (!result.hasNext || result.candidates.length === 0) break;
     }
     return candidates;
+}
+
+function mergeRequests(
+    candidates: Map<number, CandidateResult["candidates"][number]>,
+    history: CompanionRequest[],
+) {
+    const archived = history.filter((request) => !candidates.has(request.candidateSearchId));
+    for (const request of history) {
+        const candidate = candidates.get(request.candidateSearchId);
+        if (candidate) {
+            // 이력의 식별 정보를 사용하되 같은 요청의 최종 상태는 대기로 되돌리지 않는다.
+            const finalCandidateStatus =
+                candidate.requestId === request.requestId &&
+                candidate.requestStatus &&
+                candidate.requestStatus !== "PENDING"
+                    ? candidate.requestStatus
+                    : undefined;
+            candidates.set(candidate.searchId, {
+                ...candidate,
+                requestStatus:
+                    request.status === "CANCELLED"
+                        ? request.status
+                        : (finalCandidateStatus ?? request.status),
+                expirationReason:
+                    finalCandidateStatus === "EXPIRED"
+                        ? (candidate.expirationReason ?? request.expirationReason)
+                        : request.expirationReason,
+                direction: request.direction,
+                requestId: request.requestId,
+                canRequest: false,
+            });
+        }
+    }
+    return archived;
 }
 
 type ResultState =
@@ -40,19 +90,20 @@ type ResultState =
       };
 
 export function useRecruitmentResults(
-    searchId: number,
-    revision: number | undefined,
+    post: MatchingRegistration,
     waitForJob: boolean,
     reloadPost: () => void,
-    includeCandidates: boolean,
-    confirmed: boolean,
     onAccepted: (request: CompanionRequest) => void,
 ) {
+    const { id: searchId, matchingRevision: revision } = post;
+    const sort = candidateSort(post);
+    const includeCandidates = canCheckMatches(post);
+    const confirmed = post.status === "CONFIRMED";
     const today = useKoreanDate();
     const [state, setState] = useState<ResultState>({ phase: "searching" });
     const [attempt, setAttempt] = useState(0);
     const mutation = useRequestMutation<number>();
-    const responseMutation = useRequestMutation<number>();
+    const responseMutation = useCompanionResponse();
     const generation = useRef(0);
     const syncRevision = useEffectEvent(reloadPost);
     useEffect(() => {
@@ -100,7 +151,7 @@ export function useRecruitmentResults(
                     }
                     const [candidateResult, historyResult] = await Promise.allSettled([
                         includeCandidates
-                            ? readCandidates(searchId, today, signal)
+                            ? readCandidates(searchId, sort, today, signal)
                             : Promise.resolve(
                                   new Map<number, CandidateResult["candidates"][number]>(),
                               ),
@@ -142,35 +193,7 @@ export function useRecruitmentResults(
                         syncRevision();
                         return null;
                     }
-                    const archived = history.filter(
-                        (request) => !candidates.has(request.candidateSearchId),
-                    );
-                    for (const request of history) {
-                        const candidate = candidates.get(request.candidateSearchId);
-                        if (candidate) {
-                            // 이력의 식별 정보를 사용하되 같은 요청의 최종 상태는 대기로 되돌리지 않는다.
-                            const finalCandidateStatus =
-                                candidate.requestId === request.requestId &&
-                                candidate.requestStatus &&
-                                candidate.requestStatus !== "PENDING"
-                                    ? candidate.requestStatus
-                                    : undefined;
-                            candidates.set(candidate.searchId, {
-                                ...candidate,
-                                requestStatus:
-                                    request.status === "CANCELLED"
-                                        ? request.status
-                                        : (finalCandidateStatus ?? request.status),
-                                expirationReason:
-                                    finalCandidateStatus === "EXPIRED"
-                                        ? (candidate.expirationReason ?? request.expirationReason)
-                                        : request.expirationReason,
-                                direction: request.direction,
-                                requestId: request.requestId,
-                                canRequest: false,
-                            });
-                        }
-                    }
+                    const archived = mergeRequests(candidates, history);
                     setState({
                         phase: "loaded",
                         candidates: [...candidates.values()],
@@ -191,7 +214,7 @@ export function useRecruitmentResults(
             },
             () => setState({ phase: "offline" }),
         );
-    }, [searchId, revision, waitForJob, attempt, includeCandidates, confirmed, today]);
+    }, [searchId, revision, sort, waitForJob, attempt, includeCandidates, confirmed, today]);
     return {
         state,
         busyId: mutation.busyKey,
@@ -199,13 +222,7 @@ export function useRecruitmentResults(
         responseUncertain: responseMutation.uncertain,
         async respond(requestId: number, status: RequestDecision) {
             if (confirmed || state.phase !== "loaded" || state.historyUnavailable) return false;
-            const result = await responseMutation.run(requestId, (signal) =>
-                api.call("respondToCompanionRequest", {
-                    params: { path: { requestId } },
-                    body: { status },
-                    signal,
-                }),
-            );
+            const result = await responseMutation.respond(requestId, status);
             if (!result) return false;
             generation.current++;
             if (result.status === "ACCEPTED") {
@@ -294,125 +311,157 @@ export function useRecruitmentResults(
     };
 }
 
+function canCheckMatches(post: MatchingRegistration) {
+    return (
+        post.status === "ACTIVE" && post.destinationId !== null && post.matchingStatus !== "SKIPPED"
+    );
+}
+
 export function useMatchedRecruitments(
-    posts: MatchingRegistration[],
-    enabled: boolean,
+    searches: MatchingRegistration[],
+    view: "entry" | "mine" | null,
     reload: () => void,
 ) {
     const refreshPosts = useEffectEvent(reload);
-    const [cancelled, setCancelled] = useState<ReadonlyMap<number, CompanionRequest>>(new Map());
     const [accepted, setAccepted] = useState<ReadonlyMap<number, CompanionRequest>>(new Map());
-    const [matchedRevisions, setMatchedRevisions] = useState<ReadonlyMap<number, number | null>>(
-        new Map(),
-    );
-    const [requestSearchIds, setRequestSearchIds] = useState<ReadonlySet<number>>(new Set());
+    const [checkedPosts, setCheckedPosts] = useState<MatchingRegistration[]>();
+    type MatchSummary = MatchCounts & { revision: number | undefined };
+    const [matches, setMatches] = useState<ReadonlyMap<number, MatchSummary>>(new Map());
+    const [historyIds, setHistoryIds] = useState<ReadonlySet<number>>(new Set());
     const [failed, setFailed] = useState(false);
     useEffect(() => {
-        if (!enabled) return;
-        const active = posts.filter(
-            (post) =>
-                post.status === "ACTIVE" &&
-                post.destinationId !== null &&
-                post.matchingStatus !== "SKIPPED",
-        );
-        return pollWhileVisible(async (signal) => {
-            const [answers, requestAnswers] = await Promise.all([
-                Promise.allSettled(
-                    active.map((post) =>
-                        api.call("listCompanionCandidates", {
-                            params: { path: { searchId: post.id }, query: { size: 1 } },
-                            signal,
+        if (!view) return;
+        const active = searches.filter(canCheckMatches);
+        const posts =
+            view === "mine"
+                ? searches
+                : searches.filter((post) => canCheckMatches(post) || post.status === "CONFIRMED");
+        // 첫 화면에서는 확정된 동행을 한 번만 읽고, 모집 중인 글만 주기적으로 갱신한다.
+        const confirmedHistory = new Map<number, CompanionRequest[]>();
+        return pollWhileVisible(
+            async (signal) => {
+                const today = koreanDate();
+                const [answers, requestAnswers] = await Promise.all([
+                    Promise.allSettled(
+                        active.map((post) =>
+                            readCandidates(post.id, candidateSort(post), today, signal),
+                        ),
+                    ),
+                    Promise.allSettled(
+                        posts.map(async (post) => {
+                            const cached = confirmedHistory.get(post.id);
+                            if (cached) return cached;
+                            const confirmed = view === "entry" && post.status === "CONFIRMED";
+                            const history = await api.call("listCompanionRequests", {
+                                params: {
+                                    path: { searchId: post.id },
+                                    ...(confirmed && { query: { status: "ACCEPTED" as const } }),
+                                },
+                                signal,
+                            });
+                            if (confirmed && history.length) confirmedHistory.set(post.id, history);
+                            return history;
                         }),
                     ),
-                ),
-                Promise.allSettled(
-                    posts.map((post) =>
-                        api.call("listCompanionRequests", {
-                            params: { path: { searchId: post.id } },
-                            signal,
-                        }),
-                    ),
-                ),
-            ]);
-            if (signal.aborted) return null;
-            setFailed(
-                [...answers, ...requestAnswers].some((answer) => answer.status === "rejected"),
-            );
-            const confirmations = new Map<number, CompanionRequest>();
-            const cancellations = new Map<number, CompanionRequest>();
-            let changed = false;
-            posts.forEach((post, index) => {
-                const result = requestAnswers[index];
-                if (result?.status !== "fulfilled") return;
-                for (const item of result.value) {
-                    if (item.status === "CANCELLED" && item.searchId === post.id)
-                        cancellations.set(item.requestId, item);
-                }
-                const request = result.value.find(
-                    (item) => item.status === "ACCEPTED" && item.searchId === post.id,
+                ]);
+                if (signal.aborted) return null;
+                setFailed(
+                    answers.some((answer) => answer.status === "rejected") ||
+                        requestAnswers.some(
+                            (answer, index) =>
+                                answer.status === "rejected" &&
+                                (view === "mine" || posts[index]?.status !== "CONFIRMED"),
+                        ),
                 );
-                if (!request) {
-                    if (
-                        post.status === "CONFIRMED" &&
-                        result.value.some(
-                            (item) => item.searchId === post.id && item.status === "CANCELLED",
+                const confirmations = new Map<number, CompanionRequest>();
+                let changed = false;
+                posts.forEach((post, index) => {
+                    const result = requestAnswers[index];
+                    if (result?.status !== "fulfilled") return;
+                    const request = result.value.find(
+                        (item) => item.status === "ACCEPTED" && item.searchId === post.id,
+                    );
+                    if (!request) {
+                        if (
+                            post.status === "CONFIRMED" &&
+                            result.value.some(
+                                (item) => item.searchId === post.id && item.status === "CANCELLED",
+                            )
                         )
-                    )
-                        changed = true;
-                    return;
-                }
-                if (post.status !== "CONFIRMED" && request.roomId !== null) changed = true;
-                if (post.status === "CONFIRMED") confirmations.set(post.id, request);
-            });
-            setAccepted(confirmations);
-            setCancelled(cancellations);
-            if (changed) refreshPosts();
-            setRequestSearchIds(
-                (previous) =>
-                    new Set(
-                        posts
-                            .filter((post, index) => {
-                                const result = requestAnswers[index];
-                                return result?.status === "fulfilled"
-                                    ? result.value.length > 0
-                                    : previous.has(post.id);
-                            })
-                            .map((post) => post.id),
-                    ),
-            );
-            setMatchedRevisions((previous) => {
-                const next = new Map<number, number | null>();
+                            changed = true;
+                        return;
+                    }
+                    if (post.status !== "CONFIRMED" && request.roomId !== null) changed = true;
+                    if (post.status === "CONFIRMED") confirmations.set(post.id, request);
+                });
+                setCheckedPosts(searches);
+                setAccepted(confirmations);
+                if (changed) refreshPosts();
+                setHistoryIds(
+                    (previous) =>
+                        new Set(
+                            posts
+                                .filter((post, index) => {
+                                    if (post.status === "ACTIVE") return false;
+                                    const result = requestAnswers[index];
+                                    return result?.status === "fulfilled"
+                                        ? result.value.length > 0
+                                        : previous.has(post.id);
+                                })
+                                .map((post) => post.id),
+                        ),
+                );
+                const summaries = new Map<number, MatchSummary>();
+                const historyById = new Map(
+                    posts.map((post, index) => [post.id, requestAnswers[index]]),
+                );
                 active.forEach((post, index) => {
                     const answer = answers[index];
-                    if (!answer) return;
-                    const matched =
-                        answer.status === "fulfilled"
-                            ? answer.value.candidates.length > 0
-                            : !(
-                                  answer.reason instanceof ApiError &&
-                                  [404, 409].includes(answer.reason.status ?? 0)
-                              ) && previous.get(post.id) === (post.matchingRevision ?? null);
-                    if (matched) next.set(post.id, post.matchingRevision ?? null);
+                    const history = historyById.get(post.id);
+                    if (answer?.status !== "fulfilled") return;
+                    const archived = mergeRequests(
+                        answer.value,
+                        history?.status === "fulfilled" ? history.value : [],
+                    );
+                    const candidates = [...answer.value.values()];
+                    summaries.set(post.id, {
+                        revision: post.matchingRevision,
+                        ...countMatches(candidates, archived),
+                    });
                 });
-                return next;
-            });
-            return posts.length ? 30000 : null;
-        });
-    }, [enabled, posts]);
-    const matchedIds = new Set(
-        posts
-            .filter(
-                (post) =>
-                    post.status === "ACTIVE" &&
-                    matchedRevisions.get(post.id) === (post.matchingRevision ?? null),
-            )
-            .map((post) => post.id),
-    );
-    return {
-        accepted,
-        cancelled,
-        matchedIds,
-        resultIds: new Set([...matchedIds, ...requestSearchIds]),
-        failed,
-    };
+                setMatches((previous) => {
+                    const next = new Map(summaries);
+                    active.forEach((post, index) => {
+                        const answer = answers[index];
+                        const last = previous.get(post.id);
+                        if (
+                            answer?.status === "rejected" &&
+                            last &&
+                            last.revision === post.matchingRevision &&
+                            !(
+                                answer.reason instanceof ApiError &&
+                                [404, 409].includes(answer.reason.status ?? 0)
+                            )
+                        ) {
+                            next.set(post.id, last);
+                        }
+                    });
+                    return next;
+                });
+                return posts.length > confirmedHistory.size ? 30000 : null;
+            },
+            () => {
+                setFailed(true);
+            },
+        );
+    }, [view, searches]);
+    const matchCounts = new Map<number, MatchCounts>();
+    let ready = !failed && checkedPosts === searches;
+    for (const post of searches) {
+        if (!canCheckMatches(post)) continue;
+        const summary = matches.get(post.id);
+        if (!summary || summary.revision !== post.matchingRevision) ready = false;
+        else if (summary.count) matchCounts.set(post.id, summary);
+    }
+    return { accepted, matchCounts, historyIds, failed, ready };
 }

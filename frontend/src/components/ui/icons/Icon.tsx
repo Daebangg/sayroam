@@ -18,6 +18,8 @@ export type IconName =
     | "bookmark"
     | "plus"
     | "minus"
+    | "request-declined"
+    | "more"
     | "arrow"
     | "chevron"
     | "close"

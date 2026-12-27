@@ -133,6 +133,17 @@
 <path d="M13 10h7a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-7Z" fill="url(#icon-sky)"/>
 </symbol>
 <symbol id="minus-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/></symbol>
+<symbol id="request-declined" viewBox="0 0 24 24" fill="none">
+<circle cx="12" cy="12" r="10" fill="url(#icon-sky)"/>
+<path d="M12 2a10 10 0 0 1 10 10H12Z" fill="url(#icon-sand)"/>
+<path d="M12 22A10 10 0 0 1 2 12h10Z" fill="url(#icon-blue)"/>
+<circle cx="12" cy="12" r="7" fill="#fff" fill-opacity=".72"/>
+<path d="M7.5 12h9" stroke="#315b9d" stroke-width="2.6" stroke-linecap="round"/>
+</symbol>
+<symbol id="request-declined-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M7.5 12h9"/></symbol>
+<symbol id="more" viewBox="0 0 24 24" fill="currentColor">
+  <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+</symbol>
 <symbol id="arrow" viewBox="0 0 24 24" fill="none" stroke="none">
 <path d="M2 10h12L9.8 5.8 12.6 3 22 12l-9.4 9-2.8-2.8L14 14H2Z" fill="url(#icon-blue)"/>
 <path d="m14 10 8 2-9.4 9-2.8-2.8L14 14Z" fill="#315db0" opacity=".35"/>

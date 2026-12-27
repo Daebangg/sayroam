@@ -1,9 +1,8 @@
-import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { NotificationInboxPreview } from "@/components/features/notifications/NotificationInboxPreview";
 import { RecruitmentDiscovery } from "@/components/features/matching/RecruitmentDiscovery";
-import type { Candidate, RequestDecision } from "@/hooks/matching.types";
+import type { Candidate } from "@/hooks/matching.types";
 import { roamMateCandidates } from "./roamMateCandidates";
 
 type PreviewScreen =
@@ -16,8 +15,10 @@ type PreviewScreen =
 type PreviewProps = {
     screen: PreviewScreen;
     searchId?: number;
-    requestId?: number;
+    requestId?: number | undefined;
     candidates?: typeof roamMateCandidates;
+    onSend?: (candidateId: number) => void;
+    onReject?: (requestId: number) => void;
     onAccept?: (candidate: Candidate) => boolean;
     onEdit?: () => void;
     onKeepRecruiting?: () => void;
@@ -25,16 +26,14 @@ type PreviewProps = {
     recruitmentTitle?: string | null;
 };
 
-// 모집 목업과 같은 수명으로, 이 탭에서 보낸 예시 요청만 보관한다.
-let previewDecisions = new Map<string, RequestDecision>();
-let previewSentPairs = new Set<string>();
-
 export function RoamMatePreview({
     screen,
     candidates = roamMateCandidates,
     searchId,
     requestId,
     onAccept,
+    onSend,
+    onReject,
     onEdit,
     onKeepRecruiting,
     onCloseRecruitment,
@@ -42,8 +41,6 @@ export function RoamMatePreview({
 }: PreviewProps) {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const [sentPairs, setSentPairs] = useState(previewSentPairs);
-    const [decisions, setDecisions] = useState(previewDecisions);
     if (screen === "notifications") {
         return (
             <main id="main-content" tabIndex={-1} className="roam-preview">
@@ -57,8 +54,12 @@ export function RoamMatePreview({
         );
     }
 
+    const rankedCandidates = candidates.toSorted(
+        (a, b) => (b.travelStyleMatch?.score ?? -1) - (a.travelStyleMatch?.score ?? -1),
+    );
     return (
         <RecruitmentDiscovery
+            requestScope={`preview:${searchId ?? "sample"}`}
             initialRequestId={requestId}
             delayed={screen === "matching-delayed"}
             phase={
@@ -69,19 +70,10 @@ export function RoamMatePreview({
                       : "found"
             }
             showFindingIntro={screen === "matching-searching"}
-            candidates={candidates.map((candidate) => {
-                const sent = sentPairs.has(`${searchId}:${candidate.searchId}`);
-                return {
-                    ...candidate,
-                    canRequest: !sent && !candidate.requestStatus,
-                    requestStatus: sent
-                        ? "PENDING"
-                        : (decisions.get(`${searchId}:${candidate.requestId}`) ??
-                          candidate.requestStatus ??
-                          null),
-                    direction: sent ? "SENT" : (candidate.direction ?? null),
-                };
-            })}
+            candidates={rankedCandidates.map((candidate) => ({
+                ...candidate,
+                canRequest: !candidate.requestStatus,
+            }))}
             requestActions={
                 searchId === undefined
                     ? undefined
@@ -96,18 +88,13 @@ export function RoamMatePreview({
                                   );
                                   return candidate ? (onAccept?.(candidate) ?? false) : false;
                               }
-                              previewDecisions = new Map(previewDecisions).set(
-                                  `${searchId}:${id}`,
-                                  status,
-                              );
-                              setDecisions(previewDecisions);
+                              if (!onReject) return false;
+                              onReject(id);
                               return true;
                           },
                           send(candidateId) {
-                              previewSentPairs = new Set(previewSentPairs).add(
-                                  `${searchId}:${candidateId}`,
-                              );
-                              setSentPairs(previewSentPairs);
+                              if (!onSend) return false;
+                              onSend(candidateId);
                               return true;
                           },
                       }
