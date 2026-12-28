@@ -264,6 +264,10 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         const result = await detail.deletePlace(place.tripPlaceId);
         if (result === null) return;
         if (result === "failed") return setDeletion({ place, status: "failed" });
+        if (result === "unconfirmed") {
+            setDeletion({ place, status: "cancelled" });
+            return notify(t("tripDetail.deleteUnconfirmed"), "error");
+        }
         setDeletion({ place, status: "done" });
         setHighlighted((current) => (current === place.tripPlaceId ? null : current));
         if (result === "deleted") notify(t("tripDetail.placeDeleted", { name: place.name }));

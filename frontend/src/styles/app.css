@@ -10912,6 +10912,7 @@ body:has(.matching-details-panel) .mockup-toolbar {
 .trip-place__body {
     display: grid;
     gap: 2px;
+    overflow-wrap: anywhere;
 }
 .trip-place__name {
     font-size: 14px;
@@ -11549,6 +11550,11 @@ div.trip-chat__notice .ui-button-plain {
     .trip-detail__panel > .trip-itinerary {
         order: 2;
         padding: 28px 24px 220px;
+    }
+    .trip-place-row__delete {
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
     }
     .trip-day-dock {
         top: auto;

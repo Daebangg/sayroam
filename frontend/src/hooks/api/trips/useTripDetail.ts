@@ -5,7 +5,7 @@ import type { MyTrip, PickedLocation, SearchedPlaceSource, TripPlace } from "../
 
 export type TripDetailStatus = "loading" | "ready" | "notFound" | "failed";
 export type RenameResult = "saved" | "tooLong" | "failed";
-export type DeletePlaceResult = "deleted" | "missing" | "failed";
+export type DeletePlaceResult = "deleted" | "missing" | "unconfirmed" | "failed";
 
 type TripDetail = {
     trip: MyTrip | null;
@@ -27,7 +27,7 @@ type TripDetail = {
         day: number | null,
     ) => Promise<boolean | null>;
     deleting: boolean;
-    /** 이미 없는 장소면 missing, 다른 추가나 삭제가 진행 중이라 보내지 않았으면 null */
+    /** 이미 없는 장소면 missing, 없다는 응답 뒤 일정을 다시 받지 못했으면 unconfirmed, 다른 추가나 삭제가 진행 중이라 보내지 않았으면 null */
     deletePlace: (tripPlaceId: number) => Promise<DeletePlaceResult | null>;
     /** 지금 쓸 수 있는 초대 코드. 없거나 만료됐으면 새로 발급한다. 실패하면 null */
     loadInvitation: () => Promise<string | null>;
@@ -155,6 +155,7 @@ export function useTripDetail(tripId: number): TripDetail {
                 setPlaces(list.places);
             } catch (error) {
                 if (error instanceof ApiError && error.status === 404) setStatus("notFound");
+                else if (result === "missing") return "unconfirmed";
                 setPlaces((current) =>
                     current.filter((place) => place.tripPlaceId !== tripPlaceId),
                 );

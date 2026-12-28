@@ -241,6 +241,7 @@
         "deleteFailed": "Couldn't delete the place. Please try again.",
         "placeDeleted": "Deleted “{{name}}”",
         "placeAlreadyDeleted": "This place was already deleted. The itinerary is up to date.",
+        "deleteUnconfirmed": "Couldn't find the place or reload the itinerary. Please refresh the page.",
         "focusPlace": "Show {{name}} on the map",
         "map": "Itinerary map",
         "mapUnavailable": "Couldn't load the map. You can still view the itinerary.",
