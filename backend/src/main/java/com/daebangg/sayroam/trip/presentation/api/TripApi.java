@@ -144,6 +144,20 @@ public interface TripApi {
                                                         @Parameter(description = "여행 ID", example = "12") Long tripId,
                                                         @RequestBody AddTripCustomPlaceRequest request);
 
+    @Operation(operationId = "deleteTripPlace", summary = "여행에 담긴 장소 삭제",
+            description = "여행에 담긴 장소 한 건을 일정에서 삭제합니다. 삭제한 장소는 복구할 수 없습니다. "
+                    + "여행 채팅방에 참여 중인 멤버면 다른 멤버가 추가한 장소도 삭제할 수 있습니다.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "여행 장소 삭제 완료"),
+            @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized"),
+            @ApiResponse(responseCode = "404", ref = "#/components/responses/TripPlaceDeletionNotFound"),
+            @ApiResponse(responseCode = "503", ref = "#/components/responses/AuthenticationUnavailable"),
+            @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalServerError")
+    })
+    ResponseEntity<Void> deletePlace(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount account,
+                                     @Parameter(description = "여행 장소 ID", example = "31") Long tripPlaceId);
+
     @Operation(operationId = "listMyTrips", summary = "내 여행 목록 조회",
             description = "로그인한 회원이 볼 수 있는 여행을 나중에 만든 여행부터 조회합니다. "
                     + "여행 채팅방에 참여 중인 멤버가 볼 수 있습니다. 지난 여행도 포함합니다.",

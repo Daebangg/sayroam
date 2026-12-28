@@ -41,7 +41,9 @@ import java.util.Optional;
 
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -861,6 +863,36 @@ class TripControllerTest {
         then(tripService).shouldHaveNoInteractions();
     }
 
+    @Test
+    void 여행_장소를_삭제하면_204를_응답한다() throws Exception {
+        // when & then
+        mvc.perform(deleteTripPlaceRequest(TRIP_PLACE_ID).with(login()))
+                .andExpect(status().isNoContent());
+
+        then(tripService).should().deletePlace(USER_ID, TRIP_PLACE_ID);
+    }
+
+    @Test
+    void 삭제할_수_없는_여행_장소면_404와_에러_코드를_응답한다() throws Exception {
+        // given
+        willThrow(new BusinessException(TripErrorCode.TRIP_PLACE_NOT_FOUND))
+                .given(tripService).deletePlace(USER_ID, TRIP_PLACE_ID);
+
+        // when & then
+        mvc.perform(deleteTripPlaceRequest(TRIP_PLACE_ID).with(login()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRIP_PLACE_NOT_FOUND"));
+    }
+
+    @Test
+    void 로그인하지_않으면_401을_응답하고_장소를_삭제하지_않는다() throws Exception {
+        // when & then
+        mvc.perform(deleteTripPlaceRequest(TRIP_PLACE_ID))
+                .andExpect(status().isUnauthorized());
+
+        then(tripService).shouldHaveNoInteractions();
+    }
+
     private MockHttpServletRequestBuilder createTripRequest(String body) {
         return post("/api/trips")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -891,6 +923,10 @@ class TripControllerTest {
         return post("/api/trips/{tripId}/places", tripId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body);
+    }
+
+    private MockHttpServletRequestBuilder deleteTripPlaceRequest(Long tripPlaceId) {
+        return delete("/api/trip-places/{tripPlaceId}", tripPlaceId);
     }
 
     private MockHttpServletRequestBuilder addTripCustomPlaceRequest(Long tripId, String body) {
