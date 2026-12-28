@@ -23,6 +23,7 @@ export type IconName =
     | "arrow"
     | "chevron"
     | "close"
+    | "trash"
     | "sun"
     | "moon"
     | "mail"

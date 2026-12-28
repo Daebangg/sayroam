@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Icon } from "@/components/ui";
+import { Button, Icon, Tooltip } from "@/components/ui";
 import { formatDayDate } from "@/i18n/locale";
 import type { TripPlace } from "@/hooks/trip.types";
 import { tripPlaceId, tripSectionId, type TripSection } from "./tripDays";
@@ -9,6 +9,8 @@ type TripItineraryProps = {
     sections: TripSection[];
     highlightedPlaceId: number | null;
     onFocusPlace: (placeId: number) => void;
+    onDeletePlace: (place: TripPlace) => void;
+    deleteDisabled: boolean;
     /** 화면에서 지금 읽고 있는 일차가 바뀌면 알린다. */
     onActiveChange: (key: string) => void;
     addingKey: string | null;
@@ -23,18 +25,22 @@ function PlaceRow({
     tone,
     highlighted,
     onFocus,
+    onDelete,
+    deleteDisabled,
 }: {
     place: TripPlace;
     order: number | null;
     tone: number | null;
     highlighted: boolean;
     onFocus: () => void;
+    onDelete: () => void;
+    deleteDisabled: boolean;
 }) {
     const { t } = useTranslation();
     const category = t(`tripDetail.category.${place.category ?? "CUSTOM"}`);
     const detail = place.memo ?? place.address;
     return (
-        <li id={tripPlaceId(place.tripPlaceId)}>
+        <li id={tripPlaceId(place.tripPlaceId)} className="trip-place-row">
             <Button
                 variant="plain"
                 className={`trip-place${highlighted ? " is-highlighted" : ""}`}
@@ -54,6 +60,17 @@ function PlaceRow({
                     </span>
                 </span>
             </Button>
+            <Tooltip content={t("tripDetail.delete")}>
+                <Button
+                    variant="ghost"
+                    className="icon-button trip-place-row__delete"
+                    aria-label={t("tripDetail.deletePlace", { name: place.name })}
+                    disabled={deleteDisabled}
+                    onClick={onDelete}
+                >
+                    <Icon name="trash" variant="outline" />
+                </Button>
+            </Tooltip>
         </li>
     );
 }
@@ -62,6 +79,8 @@ export function TripItinerary({
     sections,
     highlightedPlaceId,
     onFocusPlace,
+    onDeletePlace,
+    deleteDisabled,
     onActiveChange,
     addingKey,
     onStartAdd,
@@ -96,7 +115,9 @@ export function TripItinerary({
 
     return (
         <section ref={root} className="trip-itinerary" aria-labelledby="trip-itinerary-title">
-            <h2 id="trip-itinerary-title">{t("tripDetail.itinerary")}</h2>
+            <h2 id="trip-itinerary-title" tabIndex={-1}>
+                {t("tripDetail.itinerary")}
+            </h2>
             {sections.map((section) => {
                 const unscheduled = section.day === null;
                 return (
@@ -124,6 +145,8 @@ export function TripItinerary({
                                         tone={section.tone}
                                         highlighted={place.tripPlaceId === highlightedPlaceId}
                                         onFocus={() => onFocusPlace(place.tripPlaceId)}
+                                        onDelete={() => onDeletePlace(place)}
+                                        deleteDisabled={deleteDisabled}
                                     />
                                 ))}
                             </ol>

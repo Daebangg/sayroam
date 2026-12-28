@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ButtonLink, Button, PageState, Toast, type ToastTone } from "@/components/ui";
@@ -9,6 +9,7 @@ import { TripInvitePanel } from "@/components/features/travel/TripInvitePanel";
 import { TripItinerary } from "@/components/features/travel/TripItinerary";
 import { TripMap } from "@/components/features/travel/TripMap";
 import { TripMapLayers } from "@/components/features/travel/TripMapLayers";
+import { TripPlaceDeleteDialog } from "@/components/features/travel/TripPlaceDeleteDialog";
 import { TripTitleEditor } from "@/components/features/travel/TripTitleEditor";
 import {
     tripPlaceId,
@@ -20,7 +21,7 @@ import { useChatUnread } from "@/hooks/api/chat/useChatUnread";
 import { useTripChat } from "@/hooks/api/chat/useTripChat";
 import { PLACE_QUERY_MAX_LENGTH, usePlaceSearch } from "@/hooks/api/trips/usePlaceSearch";
 import { useTripDetail } from "@/hooks/api/trips/useTripDetail";
-import type { FoundPlace, MyTrip, PickedLocation } from "@/hooks/trip.types";
+import type { FoundPlace, MyTrip, PickedLocation, TripPlace } from "@/hooks/trip.types";
 import type { PageContext } from "@/routing/context";
 import { invitationUrl, pagePaths } from "@/routing/paths";
 
@@ -96,6 +97,7 @@ function TripDetail({ tripId, myUserId }: { tripId: number; myUserId: number }) 
 
 type Picking = { location: PickedLocation | null };
 type Notice = { id: number; message: string; tone: ToastTone };
+type Deletion = { place: TripPlace; status: "open" | "failed" | "cancelled" | "done" };
 type Invite = { link: string | null; loading: boolean; failed: boolean };
 
 type TripPlannerProps = {
@@ -133,6 +135,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     const [addingKey, setAddingKey] = useState<string | null>(null);
     const [query, setQuery] = useState("");
     const [picking, setPicking] = useState<Picking | null>(null);
+    const [deletion, setDeletion] = useState<Deletion | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [panel, setPanel] = useState<"chat" | "invite" | null>(null);
     const [invite, setInvite] = useState<Invite>({ link: null, loading: false, failed: false });
@@ -250,6 +253,23 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         return finishAdd(detail.addCustomPlace(location, name, section.day), name);
     }
 
+    // 삭제한 장소의 버튼이 사라져 포커스를 잃지 않게, 확인 창이 닫힌 뒤 일정 제목으로 옮긴다.
+    useEffect(() => {
+        if (deletion?.status === "done")
+            document.getElementById("trip-itinerary-title")?.focus({ preventScroll: true });
+    }, [deletion]);
+
+    async function confirmDelete({ place }: Deletion) {
+        setDeletion({ place, status: "open" });
+        const result = await detail.deletePlace(place.tripPlaceId);
+        if (result === null) return;
+        if (result === "failed") return setDeletion({ place, status: "failed" });
+        setDeletion({ place, status: "done" });
+        setHighlighted((current) => (current === place.tripPlaceId ? null : current));
+        if (result === "deleted") notify(t("tripDetail.placeDeleted", { name: place.name }));
+        else notify(t("tripDetail.placeAlreadyDeleted"), "info");
+    }
+
     return (
         <main id="main-content" tabIndex={-1} className="trip-detail">
             <TripDayDock
@@ -276,6 +296,8 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     sections={sections}
                     highlightedPlaceId={highlighted}
                     onFocusPlace={showOnMap}
+                    onDeletePlace={(place) => setDeletion({ place, status: "open" })}
+                    deleteDisabled={detail.adding || detail.deleting}
                     onActiveChange={setActiveKey}
                     addingKey={addingKey}
                     onStartAdd={openAdd}
@@ -359,6 +381,16 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     onReload={chat.reload}
                     onInvite={openInvite}
                     onClose={() => setPanel(null)}
+                />
+            )}
+            {deletion && (
+                <TripPlaceDeleteDialog
+                    open={deletion.status === "open" || deletion.status === "failed"}
+                    placeName={deletion.place.name}
+                    busy={detail.deleting}
+                    failed={deletion.status === "failed"}
+                    onCancel={() => setDeletion({ ...deletion, status: "cancelled" })}
+                    onConfirm={() => void confirmDelete(deletion)}
                 />
             )}
             {notice && (

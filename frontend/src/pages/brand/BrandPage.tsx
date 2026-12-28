@@ -110,6 +110,7 @@ const icons = [
     "plus",
     "minus",
     "request-declined",
+    "trash",
     "arrow",
     "chevron",
     "close",
