@@ -114,6 +114,13 @@ public class TripService {
         return tripPlaceRepository.save(tripPlace).getId();
     }
 
+    @Transactional
+    public void deletePlace(Long userId, Long tripPlaceId) {
+        TripPlace tripPlace = tripPlaceRepository.findAccessibleForUpdate(userId, tripPlaceId)
+                .orElseThrow(() -> new BusinessException(TripErrorCode.TRIP_PLACE_NOT_FOUND));
+        tripPlaceRepository.delete(tripPlace);
+    }
+
     public List<TripSummaryResult> findMine(Long userId) {
         return tripQueryRepository.findAllReadable(userId);
     }

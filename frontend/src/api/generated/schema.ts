@@ -853,6 +853,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trip-places/{tripPlaceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 여행에 담긴 장소 삭제
+         * @description 여행에 담긴 장소 한 건을 일정에서 삭제합니다. 삭제한 장소는 복구할 수 없습니다. 여행 채팅방에 참여 중인 멤버면 다른 멤버가 추가한 장소도 삭제할 수 있습니다.
+         */
+        delete: operations["deleteTripPlace"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips": {
         parameters: {
             query?: never;
@@ -1280,6 +1300,7 @@ export interface components {
             | "TRIP_NOT_FOUND"
             | "TRIP_PERIOD_REQUIRED"
             | "TRIP_PLACE_MEMO_TOO_LONG"
+            | "TRIP_PLACE_NOT_FOUND"
             | "TRIP_ROOM_ALREADY_LINKED"
             | "TRIP_TITLE_TOO_LONG"
             | "UNAUTHENTICATED"
@@ -3007,6 +3028,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
+        /** @description 404: TRIP_PLACE_NOT_FOUND. 없거나 이미 삭제된 여행 장소, 접근할 수 없는 여행의 장소. 서로 구분하지 않음 */
+        TripPlaceDeletionNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ApiProblem"];
+            };
+        };
         /** @description 404: TRIP_NOT_FOUND(없는 여행이거나 장소를 추가할 수 없는 여행. 둘을 구분하지 않음) 또는 PLACE_NOT_FOUND(TourAPI나 가게 데이터에 없거나 여행에 담을 수 없는 장소) */
         TripPlaceNotFound: {
             headers: {
@@ -4509,6 +4539,34 @@ export interface operations {
             503: components["responses"]["AuthenticationUnavailable"];
         };
     };
+    deleteTripPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 여행 장소 ID
+                 * @example 31
+                 */
+                tripPlaceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 여행 장소 삭제 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["TripPlaceDeletionNotFound"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["AuthenticationUnavailable"];
+        };
+    };
     listMyTrips: {
         parameters: {
             query?: never;
@@ -5050,6 +5108,13 @@ export const apiRoutes = {
     deleteNotification: {
         method: "delete",
         path: "/api/notifications/{notificationId}",
+        auth: "required",
+        csrf: false,
+        responses: { "204": false },
+    },
+    deleteTripPlace: {
+        method: "delete",
+        path: "/api/trip-places/{tripPlaceId}",
         auth: "required",
         csrf: false,
         responses: { "204": false },

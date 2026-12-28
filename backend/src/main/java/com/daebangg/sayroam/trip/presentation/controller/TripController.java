@@ -27,6 +27,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -102,6 +103,14 @@ public class TripController implements TripApi {
         Long tripPlaceId = tripService.addCustomPlace(account.userId(), tripId, request.toCommand());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new AddTripPlaceResponse(tripPlaceId));
+    }
+
+    @Override
+    @DeleteMapping("/api/trip-places/{tripPlaceId}")
+    public ResponseEntity<Void> deletePlace(@AuthenticationPrincipal AuthenticatedAccount account,
+                                            @PathVariable Long tripPlaceId) {
+        tripService.deletePlace(account.userId(), tripPlaceId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override

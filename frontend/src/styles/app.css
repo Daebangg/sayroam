@@ -5762,7 +5762,8 @@ p {
     margin: 0 0 var(--space-3);
     font-size: 13px;
 }
-.matching-error {
+.matching-error,
+.trip-delete-dialog__error {
     color: var(--danger);
     font-size: 13px;
     line-height: 1.5;
@@ -7764,16 +7765,19 @@ p {
     min-height: 0;
     overflow: hidden;
 }
-.matching-end-dialog {
+.matching-end-dialog,
+.trip-delete-dialog {
     width: min(100% - 32px, 440px);
 }
-.matching-end-dialog h2 {
+.matching-end-dialog h2,
+.trip-delete-dialog h2 {
     text-align: left;
     font-size: 20px;
     line-height: 1.5;
     margin: 0;
 }
-.matching-end-dialog__title {
+.matching-end-dialog__title,
+.trip-delete-dialog__description {
     margin-block: var(--space-4) var(--space-6);
     color: var(--secondary-text);
     font-size: 13px;
@@ -7784,7 +7788,8 @@ p {
     word-break: keep-all;
     text-wrap: pretty;
 }
-.matching-end-dialog__actions {
+.matching-end-dialog__actions,
+.trip-delete-dialog__actions {
     display: flex;
     justify-content: flex-end;
     gap: var(--space-3);
@@ -10860,13 +10865,28 @@ body:has(.matching-details-panel) .mockup-toolbar {
     padding: 0;
     list-style: none;
 }
+.trip-delete-dialog__error {
+    margin: calc(-1 * var(--space-3)) 0 var(--space-5);
+}
+.trip-place-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 -8px;
+}
+.trip-place-row__delete {
+    color: var(--secondary-text);
+}
+.trip-place-row__delete:hover:not(:disabled) {
+    color: var(--danger);
+}
 .trip-place {
     display: grid;
     grid-template-columns: 24px minmax(0, 1fr);
     gap: 10px;
     align-items: start;
-    width: calc(100% + 16px);
-    margin: 0 -8px;
+    flex: 1;
+    min-width: 0;
     padding: 10px 8px;
     border-radius: 10px;
     text-align: left;
@@ -10892,6 +10912,7 @@ body:has(.matching-details-panel) .mockup-toolbar {
 .trip-place__body {
     display: grid;
     gap: 2px;
+    overflow-wrap: anywhere;
 }
 .trip-place__name {
     font-size: 14px;
@@ -11528,7 +11549,12 @@ div.trip-chat__notice .ui-button-plain {
     }
     .trip-detail__panel > .trip-itinerary {
         order: 2;
-        padding: 28px 24px 110px;
+        padding: 28px 24px 220px;
+    }
+    .trip-place-row__delete {
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
     }
     .trip-day-dock {
         top: auto;

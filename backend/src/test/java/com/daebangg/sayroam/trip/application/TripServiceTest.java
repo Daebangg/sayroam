@@ -1197,6 +1197,136 @@ class TripServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 장소를_삭제하면_일정에서_사라지고_장소_정보는_남는다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        givenTourPlace();
+        Long tripPlaceId = tripService.addPlace(userId, tripId, command(1, null));
+
+        // when
+        tripService.deletePlace(userId, tripPlaceId);
+
+        // then
+        assertThat(tripService.findPlaces(userId, tripId)).isEmpty();
+        assertThat(placeJpaRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void 직접_추가한_장소를_삭제할_수_있다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long tripPlaceId = tripService.addCustomPlace(userId, tripId, customCommand(null, null));
+
+        // when
+        tripService.deletePlace(userId, tripPlaceId);
+
+        // then
+        assertThat(tripService.findPlaces(userId, tripId)).isEmpty();
+    }
+
+    @Test
+    void 다른_멤버가_추가한_장소를_삭제할_수_있다() {
+        // given
+        Long ownerId = saveUser();
+        Long memberId = saveUser("멤버");
+        Long tripId = createTrip(ownerId);
+        joinRoom(findTrip(tripId).getRoomId(), memberId);
+        Long tripPlaceId = tripService.addCustomPlace(ownerId, tripId, customCommand(1, null));
+
+        // when
+        tripService.deletePlace(memberId, tripPlaceId);
+
+        // then
+        assertThat(tripService.findPlaces(ownerId, tripId)).isEmpty();
+    }
+
+    @Test
+    void 같은_장소를_여러_번_담았으면_선택한_한_건만_삭제한다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        givenTourPlace();
+        Long deletedId = tripService.addPlace(userId, tripId, command(1, null));
+        Long remainingId = tripService.addPlace(userId, tripId, command(1, null));
+
+        // when
+        tripService.deletePlace(userId, deletedId);
+
+        // then
+        assertThat(tripService.findPlaces(userId, tripId)).extracting(TripPlaceResult::tripPlaceId)
+                .containsExactly(remainingId);
+    }
+
+    @Test
+    void 이미_삭제한_장소면_삭제를_TRIP_PLACE_NOT_FOUND로_거부한다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long tripPlaceId = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        tripService.deletePlace(userId, tripPlaceId);
+
+        // when & then
+        assertThatThrownBy(() -> tripService.deletePlace(userId, tripPlaceId))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_PLACE_NOT_FOUND));
+    }
+
+    @Test
+    void 다른_회원의_여행에_담긴_장소면_삭제를_TRIP_PLACE_NOT_FOUND로_거부한다() {
+        // given
+        Long ownerId = saveUser();
+        Long otherId = saveUser("다른 회원");
+        Long tripId = createTrip(ownerId);
+        Long tripPlaceId = tripService.addCustomPlace(ownerId, tripId, customCommand(1, null));
+
+        // when & then
+        assertThatThrownBy(() -> tripService.deletePlace(otherId, tripPlaceId))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_PLACE_NOT_FOUND));
+        assertThat(tripPlaceJpaRepository.existsById(tripPlaceId)).isTrue();
+    }
+
+    @Test
+    void 채팅방을_나간_멤버면_장소_삭제를_TRIP_PLACE_NOT_FOUND로_거부한다() {
+        // given
+        Long ownerId = saveUser();
+        Long memberId = saveUser("멤버");
+        Long tripId = createTrip(ownerId);
+        Long roomId = findTrip(tripId).getRoomId();
+        joinRoom(roomId, memberId);
+        Long tripPlaceId = tripService.addCustomPlace(memberId, tripId, customCommand(1, null));
+        roomService.leave(roomId, memberId);
+
+        // when & then
+        assertThatThrownBy(() -> tripService.deletePlace(memberId, tripPlaceId))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_PLACE_NOT_FOUND));
+        assertThat(tripPlaceJpaRepository.existsById(tripPlaceId)).isTrue();
+    }
+
+    @Test
+    void 같은_장소를_동시에_삭제하면_한_요청만_성공하고_나머지는_TRIP_PLACE_NOT_FOUND로_거부한다() throws Exception {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long tripPlaceId = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+
+        // when
+        List<Throwable> failures = runTwiceConcurrently(() -> {
+            tripService.deletePlace(userId, tripPlaceId);
+            return null;
+        });
+
+        // then
+        assertThat(failures).singleElement()
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_PLACE_NOT_FOUND));
+        assertThat(tripPlaceJpaRepository.existsById(tripPlaceId)).isFalse();
+    }
+
+    @Test
     void 담긴_장소가_없으면_빈_목록을_돌려준다() {
         // given
         Long userId = saveUser();

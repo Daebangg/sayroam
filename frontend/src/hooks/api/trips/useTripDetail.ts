@@ -5,6 +5,7 @@ import type { MyTrip, PickedLocation, SearchedPlaceSource, TripPlace } from "../
 
 export type TripDetailStatus = "loading" | "ready" | "notFound" | "failed";
 export type RenameResult = "saved" | "tooLong" | "failed";
+export type DeletePlaceResult = "deleted" | "missing" | "unconfirmed" | "failed";
 
 type TripDetail = {
     trip: MyTrip | null;
@@ -25,6 +26,9 @@ type TripDetail = {
         name: string,
         day: number | null,
     ) => Promise<boolean | null>;
+    deleting: boolean;
+    /** 이미 없는 장소면 missing, 없다는 응답 뒤 일정을 다시 받지 못했으면 unconfirmed, 다른 추가나 삭제가 진행 중이라 보내지 않았으면 null */
+    deletePlace: (tripPlaceId: number) => Promise<DeletePlaceResult | null>;
     /** 지금 쓸 수 있는 초대 코드. 없거나 만료됐으면 새로 발급한다. 실패하면 null */
     loadInvitation: () => Promise<string | null>;
 };
@@ -36,6 +40,7 @@ export function useTripDetail(tripId: number): TripDetail {
     const [status, setStatus] = useState<TripDetailStatus>("loading");
     const [revision, setRevision] = useState(0);
     const [adding, setAdding] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const pending = useRef(false);
 
     useEffect(() => {
@@ -132,6 +137,36 @@ export function useTripDetail(tripId: number): TripDetail {
         );
     }
 
+    async function deletePlace(tripPlaceId: number): Promise<DeletePlaceResult | null> {
+        if (pending.current) return null;
+        pending.current = true;
+        setDeleting(true);
+        try {
+            let result: DeletePlaceResult = "deleted";
+            try {
+                await api.call("deleteTripPlace", { params: { path: { tripPlaceId } } });
+            } catch (error) {
+                if (!(error instanceof ApiError && error.problem?.code === "TRIP_PLACE_NOT_FOUND"))
+                    return "failed";
+                result = "missing";
+            }
+            try {
+                const list = await api.call("listTripPlaces", { params: { path: { tripId } } });
+                setPlaces(list.places);
+            } catch (error) {
+                if (error instanceof ApiError && error.status === 404) setStatus("notFound");
+                else if (result === "missing") return "unconfirmed";
+                setPlaces((current) =>
+                    current.filter((place) => place.tripPlaceId !== tripPlaceId),
+                );
+            }
+            return result;
+        } finally {
+            pending.current = false;
+            setDeleting(false);
+        }
+    }
+
     // 보기만 하는 조회는 잠그지 않는다. 링크가 없을 때만 발급을 요청해 서버가 잠근다.
     async function loadInvitation(): Promise<string | null> {
         const params = { path: { tripId } };
@@ -153,6 +188,8 @@ export function useTripDetail(tripId: number): TripDetail {
         rename,
         addPlace,
         addCustomPlace,
+        deleting,
+        deletePlace,
         loadInvitation,
     };
 }
