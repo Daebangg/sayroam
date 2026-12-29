@@ -2,8 +2,6 @@ package com.daebangg.sayroam.companion.infrastructure.persistence;
 
 import com.daebangg.sayroam.companion.application.dto.CompanionCandidateMatchQuery;
 import com.daebangg.sayroam.companion.application.dto.CompanionCandidateResult;
-import com.daebangg.sayroam.companion.application.dto.CompanionMatchingCandidateResult;
-import com.daebangg.sayroam.companion.application.dto.CompanionMatchingSourceResult;
 import com.daebangg.sayroam.companion.application.dto.CompanionRequestResult;
 import com.daebangg.sayroam.companion.application.dto.TravelStyleAnswerResult;
 import com.daebangg.sayroam.companion.application.port.out.CompanionQueryRepository;
@@ -16,12 +14,10 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 interface CompanionQueryJpaRepository
         extends CompanionQueryRepository, Repository<CompanionSearch, Long> {
 
-    // 화면 후보 조회와 백그라운드 발견에서 같은 필수 조건을 사용한다.
     String ELIGIBLE_CANDIDATES = """
                 where c.destinationId = :destinationId
                   and c.status = ACTIVE
@@ -143,39 +139,6 @@ interface CompanionQueryJpaRepository
             @Param("spending") Integer spending);
 
     @Override
-    default List<CompanionMatchingCandidateResult> findMatchingCandidates(CompanionMatchingSourceResult source,
-                                                                          LocalDate today, long afterId, int limit) {
-        if (source.destinationId() == null) return List.of();
-        AgeRange ages = source.preferredAgeRange();
-        return findMatchingCandidates(source.userId(), source.destinationId(), source.period().startDate(),
-                source.period().endDate(), source.preferredGender(), ages == null ? null : ages.minAge(),
-                ages == null ? null : ages.maxAge(), today, afterId, limit);
-    }
-
-    @Query("""
-            select new com.daebangg.sayroam.companion.application.dto.CompanionMatchingCandidateResult(
-                c.id, c.userId, c.matchingRevision, greatest(c.period.startDate, :startDate), least(c.period.endDate, :endDate))
-            from CompanionSearch c
-            join User owner on owner.id = :ownerId and owner.deletedAt is null
-            join User candidate on candidate.id = c.userId and candidate.deletedAt is null
-            """ + ELIGIBLE_CANDIDATES + """
-              and c.id > :afterId
-            order by c.id
-            limit :limit
-            """)
-    List<CompanionMatchingCandidateResult> findMatchingCandidates(
-            @Param("ownerId") long ownerId,
-            @Param("destinationId") long destinationId,
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate,
-            @Param("preferredGender") Gender preferredGender,
-            @Param("preferredMinAge") Integer preferredMinAge,
-            @Param("preferredMaxAge") Integer preferredMaxAge,
-            @Param("today") LocalDate today,
-            @Param("afterId") long afterId,
-            @Param("limit") int limit);
-
-    @Override
     default boolean isMatchingCandidate(CompanionCandidateMatchQuery query) {
         AgeRange ages = query.preferredAgeRange();
         return isMatchingCandidate(query.ownerId(), query.destinationId(), query.period().startDate(),
@@ -221,13 +184,4 @@ interface CompanionQueryJpaRepository
             where u.id in :userIds and u.deletedAt is null
             """)
     List<CompanionRequestResult.MemberProfile> findMemberProfiles(@Param("userIds") List<Long> userIds);
-
-    @Override
-    @Query("""
-            select new com.daebangg.sayroam.companion.application.dto.CompanionMatchingSourceResult(
-                s.id, s.userId, s.destinationId, s.period, s.preferredGender, s.preferredAgeRange)
-            from CompanionSearch s join User u on u.id = s.userId and u.deletedAt is null
-            where s.id = :searchId
-            """)
-    Optional<CompanionMatchingSourceResult> findMatchingSource(@Param("searchId") long searchId);
 }

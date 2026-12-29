@@ -146,14 +146,11 @@ make backend-run APP_ARGS='--spring.profiles.active=local --logging.level.com.da
 ## 비동기·백그라운드 작업
 
 `LoggingTaskDecorator`는 요청 ID만 전달하며 새 `taskId`를 부여합니다. 인증 정보나 MDC 전체를 복사하지 않습니다.
-Boot 기본 실행기(MVC Callable 포함)와 매칭 실행기·복구 스케줄러에 적용하며, 실행 종료·실패 시 워커의 원래 MDC를 복구합니다.
+Boot 기본 실행기(MVC Callable 포함)에 적용하며, 실행 종료·실패 시 워커의 원래 MDC를 복구합니다.
 메시지 브로커가 제공하는 Executor 빈 때문에 MVC가 별도 기본 실행기를 쓰지 않도록
 `spring.task.execution.mode=force`로 Boot의 `applicationTaskExecutor` 생성을 보장합니다.
 채팅 세션 만료 작업에도 적용하여 실행 실패를 안전한 진단 형식으로 기록합니다.
 
-매칭 작업은 여러 요청의 작업을 한 실행에서 처리합니다. 따라서 최초 실행 신호의 요청 ID를 모든 작업에 붙이지 않고,
-개별 작업마다 `jobId`와 새 `taskId`를 사용합니다. 재시도는 같은 `jobId`로 추적합니다. claim token은 기록하지 않습니다.
-작업이 없는 정기 확인은 성공 로그를 남기지 않으며, 작업 완료는 DEBUG·처리 실패는 WARN입니다.
 메일·Redis·외부 장소 검색 실패도 일정한 `event` 이름과 안전한 진단 필드를 사용합니다.
 회원·방 관련 이벤트는 필요한 내부 숫자 ID만 남기며 이름·이메일·채팅 내용·세션 토큰을 기록하지 않습니다.
 
@@ -171,8 +168,8 @@ Boot 기본 실행기(MVC Callable 포함)와 매칭 실행기·복구 스케줄
 
 ```java
 SafeLog.atWarn(log, exception)
-        .addKeyValue("event", "matching_job_failed")
-        .log("Companion matching job failed");
+        .addKeyValue("event", "verification_email_failed")
+        .log("Verification email delivery failed");
 ```
 
 비밀번호·Access/Refresh Token·쿠키·인증 코드·OAuth state/증명·외부 API 키·메일 주소·개인 채팅 내용을
@@ -198,4 +195,4 @@ SafeLog.atWarn(log, exception)
 
 회귀 검증은 요청 ID와 응답 연결, 원문 경로·헤더·본문 제외, 4xx/5xx 분류, 중복 오류 방지,
 비동기 최종 상태, 요청·워커 MDC 정리, JSON 진단의 민감정보 제외를 확인합니다.
-기존 인증·오류 응답 및 매칭·채팅 작업의 성공·실패 동작도 함께 검증합니다.
+기존 인증·오류 응답 및 채팅 작업의 성공·실패 동작도 함께 검증합니다.

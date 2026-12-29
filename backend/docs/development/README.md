@@ -27,7 +27,7 @@ cp -n backend/config/application-local.properties.example backend/config/applica
 내 정보 조회·닉네임·선택 정보의 부분 수정과 null 처리 기준은 [프로필 문서](../domain/user/README.md)를 따릅니다.
 Google·Kakao·Naver OAuth의 클라이언트 발급·개인 설정과 단계별 구현 범위는 [소셜 인증 문서](../domain/auth/social-auth.md)를 참고합니다.
 운영 Refresh 쿠키는 기본 Secure=true이고, HTTP `local` 프로필에서만 false를 사용합니다.
-롬 메이트 요청·수락·거절 API와 만료·알림 정책은 [롬 메이트 요청](../domain/companion/requests.md)을 참고하세요.
+동행 요청·수락·거절 API와 만료·알림 정책은 [동행 요청](../domain/companion/requests.md)을 참고하세요.
 알림함의 목록 조회·읽음 상태 변경·삭제 API는 [알림함 기본 API](../domain/notification/README.md)를 참고하세요.
 
 ```properties
@@ -404,11 +404,6 @@ HTTP 404 상태로 앱 셸을 제공하고 프론트엔드에서 공통 404 화�
 `FrontendPaths`는 MVC와 Security가 공유하는 화면·서버 경로의 경계입니다. API, 정적 파일,
 Swagger, actuator/error 및 login/logout/oauth2 예약 경로는 기존 서버 처리를 유지합니다.
 없는 파일은 HTML 200으로 대체하지 않습니다. 공개 화면 제공은 GET·HEAD에만 적용합니다.
-
-## 백그라운드 동행 후보 발견
-
-모집 등록·수정·재개가 커밋되면 이벤트로 DB 작업 큐를 처리하고 모집 조합별 발견 이력을 저장합니다. 누락·실패 작업은 시작 시 확인과 주기적 복구로 처리합니다.
-실행 주기·한국 시간 기준·중복 방지·재시도·V15 배포 방법은 [백그라운드 매칭 안내](../domain/companion/background-matching.md)를 참고하세요.
 
 ## 모집별 여행 스타일
 

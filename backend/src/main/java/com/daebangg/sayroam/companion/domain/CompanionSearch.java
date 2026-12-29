@@ -255,22 +255,8 @@ public class CompanionSearch extends BaseTimeEntity {
         return currentStatus(today) == CurrentStatus.ACTIVE && destinationId != null;
     }
 
-    public boolean canMatch(long revision, LocalDate today) {
-        return matchingRevision == revision && canMatch(today);
-    }
-
     public Map<String, Integer> travelStyleAnswers() {
         return travelStyle == null ? Map.of() : travelStyle.answers();
-    }
-
-    public CompanionMatchingStatus matchingStatus(@Nullable CompanionMatchingJob job, LocalDate today) {
-        if (!canMatch(today)) {
-            return CompanionMatchingStatus.SKIPPED;
-        }
-        if (job == null || job.getSearchId() != id || job.getMatchingRevision() != matchingRevision) {
-            return CompanionMatchingStatus.NOT_REQUESTED;
-        }
-        return CompanionMatchingStatus.from(job.getStatus());
     }
 
     public void validateCandidateSearch(LocalDate today) {
