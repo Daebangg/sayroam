@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ButtonLink, Button, PageState, Toast, type ToastTone } from "@/components/ui";
+import { loadKakaoShare, shareInvitation } from "@/components/features/travel/kakaoShare";
 import { PlaceAddBox } from "@/components/features/travel/PlaceAddBox";
 import { TripChatPanel } from "@/components/features/travel/TripChatPanel";
 import { TripDayDock } from "@/components/features/travel/TripDayDock";
@@ -98,7 +99,9 @@ function TripDetail({ tripId, myUserId }: { tripId: number; myUserId: number }) 
 type Picking = { location: PickedLocation | null };
 type Notice = { id: number; message: string; tone: ToastTone };
 type Deletion = { place: TripPlace; status: "open" | "failed" | "cancelled" | "done" };
-type Invite = { link: string | null; loading: boolean; failed: boolean };
+type Invite = { link: string | null; loading: boolean; failed: boolean; copyFailed: boolean };
+
+const emptyInvite: Invite = { link: null, loading: false, failed: false, copyFailed: false };
 
 type TripPlannerProps = {
     trip: MyTrip;
@@ -138,7 +141,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     const [deletion, setDeletion] = useState<Deletion | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [panel, setPanel] = useState<"chat" | "invite" | null>(null);
-    const [invite, setInvite] = useState<Invite>({ link: null, loading: false, failed: false });
+    const [invite, setInvite] = useState<Invite>(emptyInvite);
     const search = usePlaceSearch(addingKey === null ? "" : query, trip.destinationId);
     // 패널을 닫아도 연결과 받은 메시지를 유지하도록 페이지에서 연결한다. 채팅방이 없으면 연결하지 않는다.
     const chat = useTripChat(trip.roomId, myUserId);
@@ -203,11 +206,11 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     // 열 때마다 서버에 물어 만료된 링크를 보여 주지 않는다. 받는 중이면 다시 요청하지 않는다.
     async function loadInvite() {
         if (invite.loading) return;
-        setInvite({ link: null, loading: true, failed: false });
+        setInvite({ ...emptyInvite, loading: true });
         const code = await detail.loadInvitation();
         setInvite({
+            ...emptyInvite,
             link: code ? invitationUrl(window.location.origin, code) : null,
-            loading: false,
             failed: code === null,
         });
     }
@@ -219,6 +222,8 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     function openInvite() {
         setPanel("invite");
         void loadInvite();
+        // 미리 불러오기만 한다. 실패는 공유 버튼을 누를 때 다시 시도하고 안내한다.
+        loadKakaoShare().catch(() => undefined);
     }
 
     function toggleInvite() {
@@ -230,9 +235,26 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         if (!invite.link) return;
         try {
             await navigator.clipboard.writeText(invite.link);
+            setInvite((current) => ({ ...current, copyFailed: false }));
             notify(t("tripDetail.inviteCopied"));
         } catch {
+            setInvite((current) => ({ ...current, copyFailed: true }));
             notify(t("tripDetail.inviteCopyFailed"), "error");
+        }
+    }
+
+    async function shareInviteToKakao() {
+        if (!invite.link) return;
+        try {
+            await shareInvitation({
+                text: t("tripDetail.inviteKakaoText", {
+                    title: trip.title ?? t("trips.untitled"),
+                }),
+                link: invite.link,
+                buttonTitle: t("tripDetail.inviteKakaoButton"),
+            });
+        } catch {
+            notify(t("tripDetail.inviteKakaoFailed"), "error");
         }
     }
 
@@ -363,8 +385,10 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     link={invite.link}
                     loading={invite.loading}
                     failed={invite.failed}
+                    copyFailed={invite.copyFailed}
                     onRetry={() => void loadInvite()}
                     onCopy={() => void copyInvite()}
+                    onShareKakao={() => void shareInviteToKakao()}
                     onClose={() => setPanel(null)}
                 />
             )}

@@ -11258,6 +11258,7 @@ body:has(.matching-details-panel) .mockup-toolbar {
     position: fixed;
     z-index: 40;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 16px;
     padding: 20px;
@@ -11302,28 +11303,17 @@ body:has(.matching-details-panel) .mockup-toolbar {
     transform: translateY(-50%);
     width: min(340px, calc(100vw - 116px));
 }
-.trip-invite__text,
-.trip-invite__label {
+.trip-invite__text {
     color: var(--secondary-text);
     font-size: 12px;
     line-height: 1.6;
 }
-.trip-invite__label {
-    font-weight: 600;
-}
 .trip-invite__link {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
 }
-.trip-invite__row {
-    display: flex;
-    gap: 8px;
-}
-.trip-invite__row output {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    min-width: 0;
+.trip-invite__url {
     height: 36px;
     padding: 0 12px;
     overflow: hidden;
@@ -11331,9 +11321,27 @@ body:has(.matching-details-panel) .mockup-toolbar {
     border-radius: var(--radius-card);
     background: var(--bg);
     font-size: 12px;
+    line-height: 34px;
     text-overflow: ellipsis;
     white-space: nowrap;
     user-select: all;
+}
+.trip-invite__kakao {
+    --action-start: #fee500;
+    --action-end: #fee500;
+    --action-ink: #191919;
+    --action-facet: transparent;
+}
+.trip-invite__kakao .ui-button__label,
+.trip-invite__copy .ui-button__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.trip-invite__kakao img,
+.trip-invite__copy .icon {
+    width: 18px;
+    height: 18px;
 }
 .trip-invite__error,
 .join-room__error {
