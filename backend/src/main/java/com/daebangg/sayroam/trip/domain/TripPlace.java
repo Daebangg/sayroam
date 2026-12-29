@@ -16,6 +16,8 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.util.Objects;
+
 @Entity
 @Table(name = "trip_place")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -40,6 +42,10 @@ public class TripPlace extends BaseTimeEntity {
     // 일차 미배정은 NULL
     private Integer dayNumber;
 
+    // 같은 일차 안의 순서. 순서를 정한 적이 없으면 NULL이며, 순서가 있는 장소들 뒤에 추가한 순서로 놓인다
+    @Getter(AccessLevel.PACKAGE)
+    private Integer visitOrder;
+
     private String memo;
 
     public TripPlace(Trip trip, Long placeId, Long addedById, Integer dayNumber, String memo) {
@@ -54,4 +60,12 @@ public class TripPlace extends BaseTimeEntity {
         this.memo = memo;
     }
 
+    boolean isOn(Integer day) {
+        return Objects.equals(dayNumber, day);
+    }
+
+    void placeAt(Integer day, int visitOrder) {
+        this.dayNumber = day;
+        this.visitOrder = visitOrder;
+    }
 }

@@ -13,6 +13,7 @@ import com.daebangg.sayroam.trip.application.dto.TripPlaceResult;
 import com.daebangg.sayroam.trip.application.dto.TripSummaryResult;
 import com.daebangg.sayroam.trip.application.dto.TripTitleResult;
 import com.daebangg.sayroam.trip.application.port.out.TripQueryRepository;
+import com.daebangg.sayroam.trip.domain.Itinerary;
 import com.daebangg.sayroam.trip.domain.Trip;
 import com.daebangg.sayroam.trip.domain.TripPlace;
 import com.daebangg.sayroam.trip.domain.TripPlaceRepository;
@@ -115,10 +116,21 @@ public class TripService {
     }
 
     @Transactional
+    public void movePlace(Long userId, Long tripPlaceId, Integer day, int order) {
+        findItineraryForUpdate(userId, tripPlaceId).move(tripPlaceId, day, order);
+    }
+
+    @Transactional
     public void deletePlace(Long userId, Long tripPlaceId) {
-        TripPlace tripPlace = tripPlaceRepository.findAccessibleForUpdate(userId, tripPlaceId)
-                .orElseThrow(() -> new BusinessException(TripErrorCode.TRIP_PLACE_NOT_FOUND));
+        TripPlace tripPlace = findItineraryForUpdate(userId, tripPlaceId).find(tripPlaceId);
         tripPlaceRepository.delete(tripPlace);
+    }
+
+    // 여행을 먼저 잠가 이동과 삭제를 차례대로 처리하고, 기다리는 동안 바뀐 장소는 잠금 조회로 최신 값을 읽는다
+    private Itinerary findItineraryForUpdate(Long userId, Long tripPlaceId) {
+        Trip trip = tripRepository.findAccessibleByTripPlaceIdForUpdate(userId, tripPlaceId)
+                .orElseThrow(() -> new BusinessException(TripErrorCode.TRIP_PLACE_NOT_FOUND));
+        return new Itinerary(trip, tripPlaceRepository.findAllByTripIdForUpdate(trip.getId()));
     }
 
     public List<TripSummaryResult> findMine(Long userId) {

@@ -15,6 +15,7 @@ import com.daebangg.sayroam.trip.presentation.dto.CreateTripResponse;
 import com.daebangg.sayroam.trip.presentation.dto.CurrentTripInvitationResponse;
 import com.daebangg.sayroam.trip.presentation.dto.JoinTripRequest;
 import com.daebangg.sayroam.trip.presentation.dto.JoinTripResponse;
+import com.daebangg.sayroam.trip.presentation.dto.MoveTripPlaceRequest;
 import com.daebangg.sayroam.trip.presentation.dto.TripInvitationResponse;
 import com.daebangg.sayroam.trip.presentation.dto.TripListResponse;
 import com.daebangg.sayroam.trip.presentation.dto.TripPlaceListResponse;
@@ -103,6 +104,15 @@ public class TripController implements TripApi {
         Long tripPlaceId = tripService.addCustomPlace(account.userId(), tripId, request.toCommand());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new AddTripPlaceResponse(tripPlaceId));
+    }
+
+    @Override
+    @PatchMapping(value = "/api/trip-places/{tripPlaceId}/position", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> movePlace(@AuthenticationPrincipal AuthenticatedAccount account,
+                                          @PathVariable Long tripPlaceId,
+                                          @Valid @RequestBody MoveTripPlaceRequest request) {
+        tripService.movePlace(account.userId(), tripPlaceId, request.day(), request.order());
+        return ResponseEntity.noContent().build();
     }
 
     @Override

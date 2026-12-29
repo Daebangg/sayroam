@@ -873,6 +873,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trip-places/{tripPlaceId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 여행에 담긴 장소의 일차와 순서 변경
+         * @description 여행에 담긴 장소 한 건을 지정한 일차의 지정한 순서에 놓습니다. 같은 일차를 보내면 그 안에서 순서만 바뀝니다. 일차와 순서는 항상 함께 보냅니다. 일차를 null로 보내면 일차 미정으로 옮기고, 순서가 장소 수보다 크면 마지막에 놓습니다. 여행 채팅방에 참여 중인 멤버면 다른 멤버가 추가한 장소도 옮길 수 있습니다.
+         */
+        patch: operations["moveTripPlace"];
+        trace?: never;
+    };
     "/api/trips": {
         parameters: {
             query?: never;
@@ -974,7 +994,7 @@ export interface paths {
         };
         /**
          * 여행에 담긴 장소 목록 조회
-         * @description 여행에 담긴 장소를 한 번에 조회합니다. 장소 검색으로 추가한 장소(TOUR), 음식점·카페 검색으로 추가한 가게(STORE), 지도에서 직접 추가한 장소(CUSTOM)를 함께 돌려주며, 일차 순서대로, 일차 미정 장소는 마지막에, 같은 일차 안에서는 추가한 순서로 정렬합니다. 저장된 정보로 응답하고 TourAPI를 다시 호출하지 않습니다. 여행 채팅방에 참여 중인 멤버가 볼 수 있습니다.
+         * @description 여행에 담긴 장소를 한 번에 조회합니다. 장소 검색으로 추가한 장소(TOUR), 음식점·카페 검색으로 추가한 가게(STORE), 지도에서 직접 추가한 장소(CUSTOM)를 함께 돌려주며, 일차 순서대로, 일차 미정 장소는 마지막에, 같은 일차 안에서는 정한 순서로 정렬합니다. 순서를 정한 뒤에 추가한 장소는 그 일차의 마지막에 나옵니다. 저장된 정보로 응답하고 TourAPI를 다시 호출하지 않습니다. 여행 채팅방에 참여 중인 멤버가 볼 수 있습니다.
          */
         get: operations["listTripPlaces"];
         put?: never;
@@ -1772,6 +1792,20 @@ export interface components {
                       code: "UNAUTHENTICATED";
                   }
             );
+        MoveTripPlaceRequest: {
+            /**
+             * Format: int32
+             * @description 놓을 일차. 1부터 여행의 마지막 날까지. 일차 미정은 null로 보내며 생략할 수 없음
+             * @example 2
+             */
+            day: number | null;
+            /**
+             * Format: int32
+             * @description 놓을 일차에서의 순서. 1부터 시작하며 장소 수보다 크면 마지막
+             * @example 1
+             */
+            order: number;
+        };
         NotificationListResponse: {
             /** @description 본인의 삭제되지 않은 알림. ID 내림차순으로 정렬 */
             notifications: components["schemas"]["NotificationResponse"][];
@@ -2163,7 +2197,7 @@ export interface components {
             trips: components["schemas"]["TripSummaryResponse"][];
         };
         TripPlaceListResponse: {
-            /** @description 여행에 담긴 장소. 일차 순서대로, 일차 미정은 마지막, 같은 일차 안에서는 추가한 순서 */
+            /** @description 여행에 담긴 장소. 일차 순서대로, 일차 미정은 마지막, 같은 일차 안에서는 정한 순서이며 새로 추가한 장소는 그 일차의 마지막 */
             places: components["schemas"]["TripPlaceResponse"][];
         };
         TripPlaceResponse: {
@@ -3019,6 +3053,15 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
+        /** @description 404: TRIP_PLACE_NOT_FOUND. 없거나 이미 삭제된 여행 장소, 접근할 수 없는 여행의 장소. 서로 구분하지 않음 */
+        TripPlaceAccessNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["ApiProblem"];
+            };
+        };
         /** @description 400: INVALID_INPUT(장소 ID 누락, TOUR·STORE가 아닌 출처, 1보다 작은 일차, 255자 초과 메모, errors 포함), TRIP_DAY_OUT_OF_RANGE(여행 기간을 벗어난 일차) 또는 Spring 요청 오류 */
         TripPlaceBadRequest: {
             headers: {
@@ -3028,8 +3071,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
-        /** @description 404: TRIP_PLACE_NOT_FOUND. 없거나 이미 삭제된 여행 장소, 접근할 수 없는 여행의 장소. 서로 구분하지 않음 */
-        TripPlaceDeletionNotFound: {
+        /** @description 404: TRIP_NOT_FOUND(없는 여행이거나 장소를 추가할 수 없는 여행. 둘을 구분하지 않음) 또는 PLACE_NOT_FOUND(TourAPI나 가게 데이터에 없거나 여행에 담을 수 없는 장소) */
+        TripPlaceNotFound: {
             headers: {
                 [name: string]: unknown;
             };
@@ -3037,8 +3080,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
-        /** @description 404: TRIP_NOT_FOUND(없는 여행이거나 장소를 추가할 수 없는 여행. 둘을 구분하지 않음) 또는 PLACE_NOT_FOUND(TourAPI나 가게 데이터에 없거나 여행에 담을 수 없는 장소) */
-        TripPlaceNotFound: {
+        /** @description 400: INVALID_INPUT(순서 누락, 1보다 작은 일차 또는 순서, errors 포함), TRIP_DAY_OUT_OF_RANGE(여행 기간을 벗어난 일차) 또는 BAD_REQUEST(일차 누락 등 읽을 수 없는 본문) */
+        TripPlacePositionBadRequest: {
             headers: {
                 [name: string]: unknown;
             };
@@ -4562,7 +4605,40 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            404: components["responses"]["TripPlaceDeletionNotFound"];
+            404: components["responses"]["TripPlaceAccessNotFound"];
+            500: components["responses"]["InternalServerError"];
+            503: components["responses"]["AuthenticationUnavailable"];
+        };
+    };
+    moveTripPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 여행 장소 ID
+                 * @example 31
+                 */
+                tripPlaceId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveTripPlaceRequest"];
+            };
+        };
+        responses: {
+            /** @description 일차와 순서 변경 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["TripPlacePositionBadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["TripPlaceAccessNotFound"];
             500: components["responses"]["InternalServerError"];
             503: components["responses"]["AuthenticationUnavailable"];
         };
@@ -5300,6 +5376,13 @@ export const apiRoutes = {
         auth: "required",
         csrf: false,
         responses: { "200": true },
+    },
+    moveTripPlace: {
+        method: "patch",
+        path: "/api/trip-places/{tripPlaceId}/position",
+        auth: "required",
+        csrf: false,
+        responses: { "204": false },
     },
     previewCompanionCandidates: {
         method: "get",

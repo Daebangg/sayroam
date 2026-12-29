@@ -1327,6 +1327,251 @@ class TripServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 장소를_다른_일차의_지정한_순서로_옮긴다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long moved = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        Long first = tripService.addCustomPlace(userId, tripId, customCommand(2, null));
+        Long second = tripService.addCustomPlace(userId, tripId, customCommand(2, null));
+
+        // when
+        tripService.movePlace(userId, moved, 2, 2);
+
+        // then
+        assertThat(findPlaceIds(userId, tripId)).containsExactly(first, moved, second);
+        assertThat(tripService.findPlaces(userId, tripId)).extracting(TripPlaceResult::day).containsOnly(2);
+    }
+
+    @Test
+    void 일차가_정해진_장소를_일차_미정으로_옮긴다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long moved = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        Long unscheduled = tripService.addCustomPlace(userId, tripId, customCommand(null, null));
+
+        // when
+        tripService.movePlace(userId, moved, null, 1);
+
+        // then
+        assertThat(findPlaceIds(userId, tripId)).containsExactly(moved, unscheduled);
+        assertThat(tripService.findPlaces(userId, tripId)).extracting(TripPlaceResult::day).containsOnlyNulls();
+    }
+
+    @Test
+    void 순서를_바꾼_뒤에_추가한_장소는_그_일차의_마지막에_나온다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long first = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        Long second = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        tripService.movePlace(userId, second, 1, 1);
+
+        // when
+        Long added = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+
+        // then
+        assertThat(findPlaceIds(userId, tripId)).containsExactly(second, first, added);
+    }
+
+    @Test
+    void 목록에_보이는_순서를_기준으로_옮긴다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long first = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        Long second = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        Long third = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        tripService.movePlace(userId, third, 1, 1);
+        tripService.deletePlace(userId, first);
+        Long added = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        assertThat(findPlaceIds(userId, tripId)).containsExactly(third, second, added);
+
+        // when
+        tripService.movePlace(userId, added, 1, 2);
+
+        // then
+        assertThat(findPlaceIds(userId, tripId)).containsExactly(third, added, second);
+    }
+
+    @Test
+    void 다른_멤버가_추가한_장소도_옮길_수_있다() {
+        // given
+        Long ownerId = saveUser();
+        Long memberId = saveUser("멤버");
+        Long tripId = createTrip(ownerId);
+        joinRoom(findTrip(tripId).getRoomId(), memberId);
+        Long tripPlaceId = tripService.addCustomPlace(ownerId, tripId, customCommand(1, null));
+
+        // when
+        tripService.movePlace(memberId, tripPlaceId, 2, 1);
+
+        // then
+        assertThat(tripService.findPlaces(ownerId, tripId)).singleElement()
+                .extracting(TripPlaceResult::day).isEqualTo(2);
+    }
+
+    @Test
+    void 일차가_여행_기간을_벗어나면_이동을_거부하고_순서를_바꾸지_않는다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long first = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        Long second = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+
+        // when & then
+        assertThatThrownBy(() -> tripService.movePlace(userId, second, 5, 1))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_DAY_OUT_OF_RANGE));
+        assertThat(findPlaceIds(userId, tripId)).containsExactly(first, second);
+    }
+
+    @Test
+    void 없는_여행_장소면_이동을_TRIP_PLACE_NOT_FOUND로_거부한다() {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long tripPlaceId = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        tripService.deletePlace(userId, tripPlaceId);
+
+        // when & then
+        assertThatThrownBy(() -> tripService.movePlace(userId, tripPlaceId, 2, 1))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_PLACE_NOT_FOUND));
+    }
+
+    @Test
+    void 다른_회원의_여행에_담긴_장소면_이동을_TRIP_PLACE_NOT_FOUND로_거부한다() {
+        // given
+        Long ownerId = saveUser();
+        Long otherId = saveUser("다른 회원");
+        Long tripId = createTrip(ownerId);
+        Long tripPlaceId = tripService.addCustomPlace(ownerId, tripId, customCommand(1, null));
+
+        // when & then
+        assertThatThrownBy(() -> tripService.movePlace(otherId, tripPlaceId, 2, 1))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_PLACE_NOT_FOUND));
+        assertThat(tripService.findPlaces(ownerId, tripId)).singleElement()
+                .extracting(TripPlaceResult::day).isEqualTo(1);
+    }
+
+    @Test
+    void 채팅방을_나간_멤버면_장소_이동을_TRIP_PLACE_NOT_FOUND로_거부한다() {
+        // given
+        Long ownerId = saveUser();
+        Long memberId = saveUser("멤버");
+        Long tripId = createTrip(ownerId);
+        Long roomId = findTrip(tripId).getRoomId();
+        joinRoom(roomId, memberId);
+        Long tripPlaceId = tripService.addCustomPlace(memberId, tripId, customCommand(1, null));
+        roomService.leave(roomId, memberId);
+
+        // when & then
+        assertThatThrownBy(() -> tripService.movePlace(memberId, tripPlaceId, 2, 1))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_PLACE_NOT_FOUND));
+    }
+
+    @Test
+    void 같은_일차로_동시에_옮겨도_순번이_겹치지_않는다() throws Exception {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+
+        for (int i = 0; i < 10; i++) {
+            Long first = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+            Long second = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+
+            // when
+            List<Throwable> failures = runConcurrently(
+                    () -> move(userId, first, 2, 1),
+                    () -> move(userId, second, 2, 1));
+
+            // then
+            assertThat(failures).isEmpty();
+        }
+        List<Integer> visitOrders = jdbc.queryForList(
+                "SELECT visit_order FROM trip_place WHERE trip_id = ?", Integer.class, tripId);
+        assertThat(visitOrders).hasSize(20).doesNotContainNull().doesNotHaveDuplicates();
+    }
+
+    @Test
+    void 추가와_이동을_동시에_해도_모두_성공하고_새_장소는_마지막에_나온다() throws Exception {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long moved = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+
+        for (int i = 0; i < 10; i++) {
+            // when
+            List<Throwable> failures = runConcurrently(
+                    () -> move(userId, moved, 1, 1),
+                    () -> tripService.addCustomPlace(userId, tripId, customCommand(1, null)));
+
+            // then
+            assertThat(failures).isEmpty();
+        }
+        assertThat(findPlaceIds(userId, tripId)).hasSize(11).isSorted();
+    }
+
+    @Test
+    void 이동과_삭제를_동시에_해도_모두_성공한다() throws Exception {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        Long moved = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+
+        for (int i = 0; i < 20; i++) {
+            Long deleted = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+            int day = i % 2 + 1;
+
+            // when
+            List<Throwable> failures = runConcurrently(
+                    () -> move(userId, moved, day, 1),
+                    () -> {
+                        tripService.deletePlace(userId, deleted);
+                        return null;
+                    });
+
+            // then
+            assertThat(failures).isEmpty();
+        }
+        assertThat(findPlaceIds(userId, tripId)).containsExactly(moved);
+    }
+
+    @Test
+    void 서로_다른_여행에_첫_장소를_동시에_추가해도_모두_성공한다() throws Exception {
+        // given
+        Long userId = saveUser();
+
+        for (int i = 0; i < 10; i++) {
+            Long firstTripId = createTrip(userId);
+            Long secondTripId = createTrip(userId);
+
+            // when
+            List<Throwable> failures = runConcurrently(
+                    () -> tripService.addCustomPlace(userId, firstTripId, customCommand(1, null)),
+                    () -> tripService.addCustomPlace(userId, secondTripId, customCommand(1, null)));
+
+            // then
+            assertThat(failures).isEmpty();
+        }
+    }
+
+    private Object move(Long userId, Long tripPlaceId, Integer day, int order) {
+        tripService.movePlace(userId, tripPlaceId, day, order);
+        return null;
+    }
+
+    private List<Long> findPlaceIds(Long userId, Long tripId) {
+        return tripService.findPlaces(userId, tripId).stream()
+                .map(TripPlaceResult::tripPlaceId)
+                .toList();
+    }
+
+    @Test
     void 담긴_장소가_없으면_빈_목록을_돌려준다() {
         // given
         Long userId = saveUser();

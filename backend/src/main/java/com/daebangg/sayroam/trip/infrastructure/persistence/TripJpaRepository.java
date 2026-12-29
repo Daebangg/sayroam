@@ -50,4 +50,18 @@ public interface TripJpaRepository extends TripRepository, JpaRepository<Trip, L
                                  and m.status = com.daebangg.sayroam.room.domain.RoomMemberStatus.JOINED)
             """)
     Optional<Trip> findAccessibleForUpdate(@Param("userId") Long userId, @Param("tripId") Long tripId);
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select t
+            from Trip t
+            where t.id = (select tp.trip.id from TripPlace tp where tp.id = :tripPlaceId)
+              and t.roomId in (select m.room.id
+                               from RoomMember m
+                               where m.userId = :userId
+                                 and m.status = com.daebangg.sayroam.room.domain.RoomMemberStatus.JOINED)
+            """)
+    Optional<Trip> findAccessibleByTripPlaceIdForUpdate(@Param("userId") Long userId,
+                                                        @Param("tripPlaceId") Long tripPlaceId);
 }

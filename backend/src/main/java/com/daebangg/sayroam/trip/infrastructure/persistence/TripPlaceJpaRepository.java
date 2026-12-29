@@ -8,20 +8,11 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Optional;
+import java.util.List;
 
 public interface TripPlaceJpaRepository extends TripPlaceRepository, JpaRepository<TripPlace, Long> {
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-            select tp
-            from TripPlace tp
-            where tp.id = :tripPlaceId
-              and tp.trip.id in (select t.id
-                                 from Trip t
-                                 join RoomMember m on m.room.id = t.roomId
-                                 where m.userId = :userId
-                                   and m.status = com.daebangg.sayroam.room.domain.RoomMemberStatus.JOINED)
-            """)
-    Optional<TripPlace> findAccessibleForUpdate(@Param("userId") Long userId, @Param("tripPlaceId") Long tripPlaceId);
+    @Query("select tp from TripPlace tp where tp.trip.id = :tripId")
+    List<TripPlace> findAllByTripIdForUpdate(@Param("tripId") Long tripId);
 }
