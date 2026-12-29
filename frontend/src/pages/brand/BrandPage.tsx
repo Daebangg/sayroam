@@ -607,6 +607,19 @@ export function BrandPage() {
                                 setDragStart({ x: event.clientX, y: event.clientY });
                             }}
                             onLostPointerCapture={() => setDragStart(null)}
+                            onClick={(event) => {
+                                // 포인터로 누른 click은 detail이 1 이상이다. 키보드로 누르면 버튼 옆에 띄운다.
+                                if (event.detail !== 0) return;
+                                const { right, bottom } =
+                                    event.currentTarget.getBoundingClientRect();
+                                setDragStart((current) =>
+                                    current ? null : { x: right, y: bottom },
+                                );
+                            }}
+                            onKeyDown={(event) => {
+                                if (event.key === "Escape") setDragStart(null);
+                            }}
+                            onBlur={() => setDragStart(null)}
                         >
                             <Icon name="grip" />
                         </Button>

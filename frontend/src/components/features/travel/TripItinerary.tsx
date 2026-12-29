@@ -18,8 +18,8 @@ type TripItineraryProps = {
     highlightedPlaceId: number | null;
     onFocusPlace: (placeId: number) => void;
     onDeletePlace: (place: TripPlace) => void;
-    /** order는 놓은 뒤 그 일차에서의 순서(1부터)다. 원래 자리면 부르지 않는다. */
-    onMovePlace: (place: TripPlace, section: TripSection, order: number) => void;
+    /** order는 놓은 뒤 그 일차에서의 순서(1부터)다. 원래 자리면 부르지 않는다. 옮겨졌으면 true를 돌려준다. */
+    onMovePlace: (place: TripPlace, section: TripSection, order: number) => Promise<boolean>;
     /** 다른 변경을 저장하는 중이면 true. 삭제와 이동을 막는다. */
     changeDisabled: boolean;
     /** 화면에서 지금 읽고 있는 일차가 바뀌면 알린다. */
@@ -134,9 +134,9 @@ export function TripItinerary({
         root,
         sections,
         disabled: changeDisabled,
-        onMove: (place, target) => {
+        onMove: async (place, target) => {
             const section = sections.find(({ key }) => key === target.key);
-            if (section) onMovePlace(place, section, target.order);
+            return section ? onMovePlace(place, section, target.order) : false;
         },
     });
     const drop = drag && !isSameTarget(drag.from, drag.target) ? drag.target : null;

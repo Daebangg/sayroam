@@ -1508,18 +1508,23 @@ class TripServiceTest extends DatabaseIntegrationTest {
         // given
         Long userId = saveUser();
         Long tripId = createTrip(userId);
-        Long moved = tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        List<Long> expected = new ArrayList<>();
+        expected.add(tripService.addCustomPlace(userId, tripId, customCommand(1, null)));
+        expected.add(tripService.addCustomPlace(userId, tripId, customCommand(1, null)));
 
         for (int i = 0; i < 10; i++) {
+            Long moved = expected.remove(1);
+            expected.addFirst(moved);
+
             // when
             List<Throwable> failures = runConcurrently(
                     () -> move(userId, moved, 1, 1),
-                    () -> tripService.addCustomPlace(userId, tripId, customCommand(1, null)));
+                    () -> expected.add(tripService.addCustomPlace(userId, tripId, customCommand(1, null))));
 
             // then
             assertThat(failures).isEmpty();
+            assertThat(findPlaceIds(userId, tripId)).containsExactlyElementsOf(expected);
         }
-        assertThat(findPlaceIds(userId, tripId)).hasSize(11).isSorted();
     }
 
     // MySQL이 장소를 전체 스캔으로 잠그면 추가 중인 장소까지 기다린다. 그 상황을 순서를 고정해 재현한다

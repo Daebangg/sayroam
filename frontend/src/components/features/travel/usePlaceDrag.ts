@@ -26,7 +26,8 @@ type PlaceDragOptions = {
     root: RefObject<HTMLElement | null>;
     sections: TripSection[];
     disabled: boolean;
-    onMove: (place: TripPlace, target: PlaceTarget) => void;
+    /** 저장까지 끝나 옮겨졌으면 true */
+    onMove: (place: TripPlace, target: PlaceTarget) => Promise<boolean>;
 };
 
 /** 손잡이를 이만큼 움직여야 끌기로 본다. */
@@ -47,6 +48,7 @@ function originOf(sections: TripSection[], place: TripPlace): PlaceTarget | null
 
 function targetAt(
     root: HTMLElement,
+    scrollArea: Element,
     sections: TripSection[],
     place: TripPlace,
     { x, y }: Point,
@@ -54,6 +56,9 @@ function targetAt(
     const area = root.getBoundingClientRect();
     if (x < area.left - DROP_MARGIN || x > area.right + DROP_MARGIN) return null;
     if (y > area.bottom + DROP_MARGIN) return null;
+    // 스크롤로 가려진 일차는 화면에 없으므로, 보이는 영역 밖에 놓으면 고르지 않는다.
+    const visible = visibleRange(scrollArea);
+    if (y < visible.top || y > visible.bottom) return null;
     const rect = (id: string) => document.getElementById(id)?.getBoundingClientRect();
     const section = sections.findLast(
         ({ key }) => (rect(tripSectionId(key))?.top ?? Infinity) <= y,
@@ -81,11 +86,15 @@ function scrollAreaOf(element: HTMLElement): Element | null {
     return document.scrollingElement;
 }
 
+/** 스크롤 영역에서 실제로 보이는 위아래 범위. 페이지는 고정된 상단 메뉴에 가려진 부분을 뺀다. */
+function visibleRange(area: Element): { top: number; bottom: number } {
+    if (area !== document.scrollingElement) return area.getBoundingClientRect();
+    const header = document.querySelector(".site-header")?.getBoundingClientRect();
+    return { top: header?.bottom ?? 0, bottom: window.innerHeight };
+}
+
 function scrollNearEdge(area: Element, y: number): void {
-    const page = area === document.scrollingElement;
-    const { top, bottom } = page
-        ? { top: 0, bottom: window.innerHeight }
-        : area.getBoundingClientRect();
+    const { top, bottom } = visibleRange(area);
     const depth = Math.max(0, y - (bottom - SCROLL_EDGE)) - Math.max(0, top + SCROLL_EDGE - y);
     if (depth === 0) return;
     const ratio = Math.max(-1, Math.min(1, depth / SCROLL_EDGE));
@@ -95,7 +104,7 @@ function scrollNearEdge(area: Element, y: number): void {
 /** 손잡이를 끌거나 키보드로 장소의 일차와 순서를 고른다. 놓을 때 한 번만 onMove를 부른다. */
 export function usePlaceDrag({ root, sections, disabled, onMove }: PlaceDragOptions) {
     const [drag, setDrag] = useState<PlaceDrag | null>(null);
-    /** 마지막 옮기기의 결과. 놓은 자리나 취소 여부를 스크린 리더에 알리는 데 쓴다. */
+    /** 마지막 옮기기의 결과. 저장된 자리나 취소 여부를 스크린 리더에 알리는 데 쓴다. */
     const [outcome, setOutcome] = useState<PlaceTarget | "cancelled" | null>(null);
     const stopPointer = useRef<(() => void) | null>(null);
     const refocus = useRef<number | null>(null);
@@ -118,8 +127,10 @@ export function usePlaceDrag({ root, sections, disabled, onMove }: PlaceDragOpti
     function finish({ place, from }: PlaceDrag, target: PlaceTarget | null): void {
         setDrag(null);
         if (!target || isSameTarget(from, target)) return;
-        setOutcome(target);
-        onMove(place, target);
+        // 실패는 호출한 쪽이 알리므로 저장된 뒤에만 옮겼다고 안내한다.
+        void onMove(place, target).then((moved) => {
+            if (moved) setOutcome(target);
+        });
     }
 
     function startPointer(event: ReactPointerEvent<HTMLButtonElement>, place: TripPlace): void {
@@ -148,7 +159,8 @@ export function usePlaceDrag({ root, sections, disabled, onMove }: PlaceDragOpti
             stop();
             setDrag(null);
         };
-        const locate = () => (root.current ? targetAt(root.current, sections, place, point) : null);
+        const locate = () =>
+            root.current ? targetAt(root.current, area, sections, place, point) : null;
         // 포인터가 멈춰 있어도 가장자리에서는 계속 스크롤하고, 스크롤로 바뀐 자리를 다시 찾는다.
         const track = () => {
             if (!current) return;
