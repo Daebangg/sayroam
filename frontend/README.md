@@ -41,6 +41,7 @@ pnpm install --frozen-lockfile
 | `pnpm i18n:check`         | 한국어·영어 번역 키·치환 변수 일치 검사                                  |
 | `pnpm test:routing`       | 기존 미리보기 URL의 화면 경로 전환·우선순위 검사                         |
 | `pnpm test:calendar`      | 날짜 파싱·윤년·월말·연도 경계의 달력 회귀 검사 6개                       |
+| `pnpm test:trips`         | 여행 장소를 옮길 자리·순서와 목록 재배치 회귀 검사                       |
 | `pnpm test:csrf`          | CSRF 쿠키 준비·공통 헤더 전달·동시 요청·취소·재전송 방지 검사            |
 | `pnpm test:auth`          | 로그인·메모리 토큰·동시 갱신·복원·로그아웃·인증 변경 경합 검사           |
 | `pnpm test:notifications` | 알림 폴링 주기·중단·재시도·인증 변경·읽음·삭제·커서 조회 검사            |

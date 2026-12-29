@@ -242,6 +242,12 @@
         "placeDeleted": "Deleted “{{name}}”",
         "placeAlreadyDeleted": "This place was already deleted. The itinerary is up to date.",
         "deleteUnconfirmed": "Couldn't find the place or reload the itinerary. Please refresh the page.",
+        "movePlace": "Move {{name}}",
+        "movePosition": "{{section}}, position {{order}}.",
+        "moveKeyboardHint": "Use the up and down arrows to choose a position, then press Space to drop. Press Esc to cancel.",
+        "moveDropped": "Moved to {{section}}, position {{order}}.",
+        "moveCancelled": "Move canceled.",
+        "moveFailed": "Couldn't move the place. Please try again.",
         "focusPlace": "Show {{name}} on the map",
         "map": "Itinerary map",
         "mapUnavailable": "Couldn't load the map. You can still view the itinerary.",
@@ -463,6 +469,7 @@
             "preview": "{{layout}} on {{background}}",
             "download": "Download {{layout}}, {{variant}}, {{format}}"
         },
+        "dragPreview": "Drag preview",
         "divider": "Divider",
         "inbox": {
             "title": "Notification inbox",

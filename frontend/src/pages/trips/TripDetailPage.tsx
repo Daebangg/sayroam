@@ -296,6 +296,14 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         else notify(t("tripDetail.placeAlreadyDeleted"), "info");
     }
 
+    async function movePlace(place: TripPlace, section: TripSection, order: number) {
+        const result = await detail.movePlace(place.tripPlaceId, section.day, order);
+        // 옮긴 결과는 목록에 바로 보이므로 되돌렸거나 일정이 달라졌을 때만 알린다.
+        if (result === "failed") notify(t("tripDetail.moveFailed"), "error");
+        if (result === "unconfirmed") notify(t("tripDetail.deleteUnconfirmed"), "error");
+        if (result === "missing") notify(t("tripDetail.placeAlreadyDeleted"), "info");
+    }
+
     return (
         <main id="main-content" tabIndex={-1} className="trip-detail">
             <TripDayDock
@@ -323,7 +331,8 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     highlightedPlaceId={highlighted}
                     onFocusPlace={showOnMap}
                     onDeletePlace={(place) => setDeletion({ place, status: "open" })}
-                    deleteDisabled={detail.adding || detail.deleting}
+                    onMovePlace={(place, section, order) => void movePlace(place, section, order)}
+                    changeDisabled={detail.adding || detail.deleting || detail.moving}
                     onActiveChange={setActiveKey}
                     addingKey={addingKey}
                     onStartAdd={openAdd}
@@ -335,7 +344,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                                 nameMaxLength={CUSTOM_PLACE_NAME_MAX_LENGTH}
                                 onQueryChange={setQuery}
                                 search={search}
-                                adding={detail.adding}
+                                adding={detail.adding || detail.moving}
                                 onAddPlace={(place) => void addSearched(addingSection, place)}
                                 picking={picking !== null}
                                 picked={picking?.location ?? null}
