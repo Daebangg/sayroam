@@ -40,6 +40,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -55,6 +57,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -73,6 +76,9 @@ class TripServiceTest extends DatabaseIntegrationTest {
     private static final Long MISSING_TRIP_ID = 999_999L;
     private static final Long MISSING_DESTINATION_ID = Long.MAX_VALUE;
     private static final String SOURCE_ID = "126081";
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
 
     @Autowired
     TripService tripService;
@@ -1514,6 +1520,35 @@ class TripServiceTest extends DatabaseIntegrationTest {
             assertThat(failures).isEmpty();
         }
         assertThat(findPlaceIds(userId, tripId)).hasSize(11).isSorted();
+    }
+
+    // MySQL이 장소를 전체 스캔으로 잠그면 추가 중인 장소까지 기다린다. 그 상황을 순서를 고정해 재현한다
+    @Test
+    void 여행을_잠근_작업이_모든_장소를_잠가도_동시에_추가하는_요청과_교착하지_않는다() throws Exception {
+        // given
+        Long userId = saveUser();
+        Long tripId = createTrip(userId);
+        tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+        CountDownLatch tripLocked = new CountDownLatch(1);
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+
+        // when
+        List<Throwable> failures = runConcurrently(
+                () -> transaction.execute(status -> {
+                    jdbc.queryForList("SELECT id FROM trip WHERE id = ? FOR UPDATE", tripId);
+                    tripLocked.countDown();
+                    // 추가 요청이 여행 잠금을 기다리는 지점까지 진행하게 한다
+                    LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(500));
+                    return jdbc.queryForList("SELECT * FROM trip_place FOR UPDATE");
+                }),
+                () -> {
+                    assertThat(tripLocked.await(10, TimeUnit.SECONDS)).isTrue();
+                    return tripService.addCustomPlace(userId, tripId, customCommand(1, null));
+                });
+
+        // then
+        assertThat(failures).isEmpty();
+        assertThat(findPlaceIds(userId, tripId)).hasSize(2);
     }
 
     @Test

@@ -99,8 +99,9 @@ public class TripService {
     }
 
     // 장소를 저장하기 전에 추가 권한과 일차를 먼저 확인해 거부될 요청이 외부 조회나 저장을 하지 않게 한다.
+    // 이동·삭제와 같이 여행을 먼저 잠근다. 장소를 먼저 저장하면 서로의 잠금을 기다려 교착할 수 있다.
     private Trip findPlaceAddableTrip(Long userId, Long tripId, Integer day) {
-        Trip trip = tripRepository.findAccessible(userId, tripId)
+        Trip trip = tripRepository.findAccessibleForUpdate(userId, tripId)
                 .orElseThrow(() -> new BusinessException(TripErrorCode.TRIP_NOT_FOUND));
         trip.ensurePlaceAddable(day);
         return trip;
