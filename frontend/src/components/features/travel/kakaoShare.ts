@@ -20,6 +20,7 @@ declare global {
 // 버전을 올릴 때는 카카오 다운로드 페이지의 같은 버전 integrity 값으로 함께 바꾼다.
 const SDK_URL = "https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js";
 const SDK_INTEGRITY = "sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj";
+const LOAD_TIMEOUT_MS = 10_000;
 const apiKey = import.meta.env.VITE_KAKAO_JS_KEY;
 
 let loading: Promise<KakaoSdk> | null = null;
@@ -30,11 +31,18 @@ function loadScript(): Promise<void> {
         script.src = SDK_URL;
         script.integrity = SDK_INTEGRITY;
         script.crossOrigin = "anonymous";
-        script.onload = () => resolve();
-        script.onerror = () => {
+        const fail = () => {
+            window.clearTimeout(timer);
             script.remove();
             reject(new Error("Kakao SDK failed to load"));
         };
+        // 응답이 오지 않는 요청을 계속 기다리면 공유 버튼이 안내 없이 멈춘다.
+        const timer = window.setTimeout(fail, LOAD_TIMEOUT_MS);
+        script.onload = () => {
+            window.clearTimeout(timer);
+            resolve();
+        };
+        script.onerror = fail;
         document.head.append(script);
     });
 }

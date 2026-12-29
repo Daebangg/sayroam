@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Button, Icon } from "@/components/ui";
+import { Button, Icon, TextField } from "@/components/ui";
 
 type TripInvitePanelProps = {
     link: string | null;
@@ -61,12 +61,12 @@ export function TripInvitePanel({
                         {t("tripDetail.inviteCopy")}
                     </Button>
                     {copyFailed && (
-                        <output
-                            className="trip-invite__url"
-                            aria-label={t("tripDetail.inviteLink")}
-                        >
-                            {link}
-                        </output>
+                        <TextField
+                            label={t("tripDetail.inviteLink")}
+                            value={link}
+                            readOnly
+                            onFocus={(event) => event.currentTarget.select()}
+                        />
                     )}
                 </div>
             )}
