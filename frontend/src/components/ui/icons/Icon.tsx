@@ -27,6 +27,7 @@ export type IconName =
     | "sun"
     | "moon"
     | "mail"
+    | "link"
     | "filter"
     | "pin"
     | "guide"

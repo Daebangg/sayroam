@@ -1,12 +1,15 @@
 import { useTranslation } from "react-i18next";
-import { Button, Icon } from "@/components/ui";
+import { Button, Icon, TextField } from "@/components/ui";
 
 type TripInvitePanelProps = {
     link: string | null;
     loading: boolean;
     failed: boolean;
+    /** 브라우저가 복사를 막으면 직접 복사할 수 있도록 주소를 보여 준다. */
+    copyFailed: boolean;
     onRetry: () => void;
     onCopy: () => void;
+    onShareKakao: () => void;
     onClose: () => void;
 };
 
@@ -15,8 +18,10 @@ export function TripInvitePanel({
     link,
     loading,
     failed,
+    copyFailed,
     onRetry,
     onCopy,
+    onShareKakao,
     onClose,
 }: TripInvitePanelProps) {
     const { t } = useTranslation();
@@ -39,7 +44,6 @@ export function TripInvitePanel({
                     <Icon name="close" variant="outline" />
                 </Button>
             </header>
-            <p className="trip-invite__text">{t("tripDetail.inviteDescription")}</p>
             {loading && (
                 <p className="trip-invite__text" role="status">
                     {t("tripDetail.inviteLoading")}
@@ -47,14 +51,23 @@ export function TripInvitePanel({
             )}
             {!loading && link && (
                 <div className="trip-invite__link">
-                    <span className="trip-invite__label" id="trip-invite-link">
-                        {t("tripDetail.inviteLink")}
-                    </span>
-                    <div className="trip-invite__row">
-                        <output aria-labelledby="trip-invite-link">{link}</output>
-                        <Button onClick={onCopy}>{t("tripDetail.inviteCopy")}</Button>
-                    </div>
                     <span className="trip-invite__text">{t("tripDetail.inviteExpires")}</span>
+                    <Button className="trip-invite__kakao" onClick={onShareKakao}>
+                        <img src="/brand/providers/kakao.svg" alt="" />
+                        {t("tripDetail.inviteKakao")}
+                    </Button>
+                    <Button variant="outline" className="trip-invite__copy" onClick={onCopy}>
+                        <Icon name="link" variant="outline" />
+                        {t("tripDetail.inviteCopy")}
+                    </Button>
+                    {copyFailed && (
+                        <TextField
+                            label={t("tripDetail.inviteLink")}
+                            value={link}
+                            readOnly
+                            onFocus={(event) => event.currentTarget.select()}
+                        />
+                    )}
                 </div>
             )}
             {!loading && failed && (

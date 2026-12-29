@@ -111,6 +111,7 @@ const icons = [
     "minus",
     "request-declined",
     "trash",
+    "link",
     "arrow",
     "chevron",
     "close",

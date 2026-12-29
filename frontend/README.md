@@ -315,6 +315,15 @@ Google Cloud 콘솔에서 다음을 준비합니다.
 화면을 쓰는 중에 언어·테마를 바꿔도 지도를 다시 만들지 않습니다. 테마는 상세 화면에 다시 들어오면 반영되고,
 지도 언어는 Maps JavaScript API를 처음 불러올 때 정해지므로 페이지를 새로고침해야 바뀝니다.
 
+## 여행 초대 카카오톡 공유
+
+초대 패널의 카카오톡 공유는 Kakao JavaScript SDK를 사용합니다. `.env.local`에 `VITE_KAKAO_JS_KEY`를
+넣고 Vite를 다시 실행합니다. 운영 빌드 환경에도 같은 값이 필요합니다. 값이 없거나 SDK를 불러오지
+못하면 공유 버튼을 눌렀을 때 안내 문구가 보이고 링크 복사는 그대로 동작합니다.
+
+카카오 개발자 콘솔에서 JavaScript SDK 도메인과 제품 링크 관리의 웹 도메인에 각각
+`http://localhost:5173`과 운영 도메인을 등록합니다.
+
 ## 공통 요청과 CSRF
 
 일반 API는 `src/api/api.ts`의 `api.call(operationId, options)`로 호출합니다.
