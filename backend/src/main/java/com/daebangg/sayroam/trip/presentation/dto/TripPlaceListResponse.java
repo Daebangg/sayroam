@@ -11,7 +11,7 @@ import java.util.List;
 
 @Schema(requiredProperties = {"places"})
 public record TripPlaceListResponse(
-        @Schema(description = "여행에 담긴 장소. 일차 순서대로, 일차 미정은 마지막, 같은 일차 안에서는 추가한 순서")
+        @Schema(description = "여행에 담긴 장소. 일차 순서대로, 일차 미정은 마지막, 같은 일차 안에서는 정한 순서이며 새로 추가한 장소는 그 일차의 마지막")
         List<TripPlaceResponse> places) {
 
     public static TripPlaceListResponse from(List<TripPlaceResult> results) {
