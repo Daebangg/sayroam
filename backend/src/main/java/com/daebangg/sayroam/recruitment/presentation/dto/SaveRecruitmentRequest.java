@@ -1,6 +1,7 @@
 package com.daebangg.sayroam.recruitment.presentation.dto;
 
 import com.daebangg.sayroam.recruitment.application.dto.SaveRecruitmentCommand;
+import com.daebangg.sayroam.recruitment.domain.Recruitment;
 import com.daebangg.sayroam.user.domain.Gender;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Min;
@@ -18,7 +19,7 @@ public record SaveRecruitmentRequest(
         @NotNull @Positive Long destinationId,
         @NotNull LocalDate startDate,
         @NotNull LocalDate endDate,
-        @Schema(description = "방장을 포함한 총인원") @NotNull @Min(2) Integer capacity,
+        @Schema(description = "방장을 포함한 총인원") @NotNull @Min(Recruitment.MIN_CAPACITY) Integer capacity,
         @PositiveOrZero @Nullable Integer preferredMinAge,
         @PositiveOrZero @Nullable Integer preferredMaxAge,
         @Schema(enumAsRef = true) @Nullable Gender preferredGender,

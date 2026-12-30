@@ -1,0 +1,28 @@
+package com.daebangg.sayroam.recruitment.domain.error;
+
+import com.daebangg.sayroam.global.exception.ErrorCode;
+import com.daebangg.sayroam.global.exception.ErrorType;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
+public enum RecruitmentErrorCode implements ErrorCode {
+    RECRUITMENT_NOT_FOUND(ErrorType.NOT_FOUND, "Recruitment does not exist"),
+    RECRUITMENT_CONFIRMED(ErrorType.CONFLICT, "The trip is already confirmed"),
+    RECRUITMENT_EXPIRED(ErrorType.CONFLICT, "The travel period has ended"),
+    RECRUITMENT_FULL(ErrorType.CONFLICT, "Recruitment capacity has been reached"),
+    RECRUITMENT_PLAN_LOCKED(ErrorType.CONFLICT, "Members have already joined this trip"),
+    RECRUITMENT_MEMBER_REQUIRED(ErrorType.CONFLICT, "At least one member besides the host must join"),
+    RECRUITMENT_MEMBER_NOT_FOUND(ErrorType.NOT_FOUND, "Recruitment member does not exist"),
+    RECRUITMENT_ALREADY_JOINED(ErrorType.CONFLICT, "The user has already joined"),
+    RECRUITMENT_MEMBER_REMOVED(ErrorType.FORBIDDEN, "Removed members cannot rejoin");
+
+    private final ErrorType type;
+    private final String message;
+
+    @Override
+    public String getCode() {
+        return name();
+    }
+}
