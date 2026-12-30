@@ -213,9 +213,6 @@
         "unscheduled": "Places to visit",
         "unscheduledEmpty": "Places without a day are collected here.",
         "dockLabel": "Jump to day",
-        "dockUnscheduledTop": "No",
-        "dockUnscheduledBottom": "day",
-        "emptyDay": "No places yet.",
         "addPlace": "Add place",
         "searchLabel": "Search places",
         "searchPlaceholder": "Search by place name",
@@ -232,7 +229,6 @@
         "addCustom": "Add",
         "placeAdded": "Added {{name}} to the itinerary",
         "addFailed": "Couldn't add the place. Please try again.",
-        "delete": "Delete",
         "deletePlace": "Delete {{name}}",
         "deleteFailed": "Couldn't delete the place. Please try again.",
         "placeDeleted": "Deleted “{{name}}”",
@@ -297,7 +293,9 @@
         "inviteKakaoFailed": "Couldn't open KakaoTalk sharing. Please copy and send the link instead.",
         "inviteCopied": "Invite link copied",
         "inviteCopyFailed": "Couldn't copy the link. Please select and copy it yourself.",
-        "inviteFailed": "Couldn't load the invite link. Please try again."
+        "inviteFailed": "Couldn't load the invite link. Please try again.",
+        "placeCount_one": "{{count}} place",
+        "placeCount_other": "{{count}} places"
     },
     "join": {
         "heading": "Trip invitation",
