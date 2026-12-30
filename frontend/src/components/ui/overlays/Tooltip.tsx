@@ -7,7 +7,7 @@ type TooltipProps = {
     shortcut?: readonly string[];
     className?: string;
     touchHint?: boolean;
-    placement?: "viewport" | "below-end";
+    placement?: "viewport" | "above" | "below-end";
     children: ReactElement<{ "aria-describedby"?: string | undefined }>;
 };
 
@@ -30,6 +30,7 @@ export function Tooltip({
 
     useLayoutEffect(() => {
         if (!open) return;
+        const popover = portal.matches("[popover]") ? portal : null;
         const update = () => {
             if (placement === "below-end") return;
             const anchor = trigger.current?.getBoundingClientRect();
@@ -37,10 +38,12 @@ export function Tooltip({
             if (!anchor || !tip) return;
             const width = document.documentElement.clientWidth;
             const height = document.documentElement.clientHeight;
+            const bounds = popover?.getBoundingClientRect() ?? anchor;
+            const above = bounds.top - tip.offsetHeight - 8;
+            const below = bounds.bottom + 8;
+            const preferAbove = placement === "above" || !!popover;
             const top =
-                anchor.bottom + tip.offsetHeight + 8 < height
-                    ? anchor.bottom + 8
-                    : anchor.top - tip.offsetHeight - 8;
+                (preferAbove && above >= 8) || below + tip.offsetHeight >= height ? above : below;
             tip.style.left = `${Math.max(8, Math.min(anchor.left + (anchor.width - tip.offsetWidth) / 2, width - tip.offsetWidth - 8))}px`;
             tip.style.top = `${Math.max(8, top)}px`;
             tip.style.visibility = anchor.bottom < 0 || anchor.top > height ? "hidden" : "visible";
@@ -56,20 +59,22 @@ export function Tooltip({
             }
         };
         update();
+        popover?.addEventListener("beforetoggle", dismiss);
         window.addEventListener("resize", update);
         window.addEventListener("scroll", update, true);
         window.addEventListener("blur", dismiss);
         window.addEventListener("keydown", escape);
         return () => {
+            popover?.removeEventListener("beforetoggle", dismiss);
             window.removeEventListener("resize", update);
             window.removeEventListener("scroll", update, true);
             window.removeEventListener("blur", dismiss);
             window.removeEventListener("keydown", escape);
         };
-    }, [open, content, placement]);
+    }, [open, content, placement, portal]);
 
     function showOverlay(): void {
-        setPortal(trigger.current?.closest("dialog") ?? document.body);
+        setPortal(trigger.current?.closest<HTMLElement>("dialog, [popover]") ?? document.body);
         setOpen(true);
     }
     const tip = (

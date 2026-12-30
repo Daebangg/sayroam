@@ -40,6 +40,7 @@ import {
     Divider,
     VerificationCode,
     Tooltip,
+    DragPreview,
     type IconName,
     Toast,
     type ToastTone,
@@ -109,6 +110,9 @@ const icons = [
     "grid",
     "plus",
     "minus",
+    "request-declined",
+    "trash",
+    "link",
     "arrow",
     "chevron",
     "close",
@@ -123,6 +127,7 @@ const icons = [
 export function BrandPage() {
     const { onOpenAuth, onLanguageChange, themePreference, onThemeChange } =
         useOutletContext<PageContext>();
+    const [dragStart, setDragStart] = useState<{ x: number; y: number } | null>(null);
     const [avatar, setAvatar] = useState<AvatarPreset>("coast");
     const [pageState, setPageState] = useState<PageStateKind>("notFound");
     const { t, i18n } = useTranslation();
@@ -590,6 +595,39 @@ export function BrandPage() {
                             <KeyboardShortcut keys={["mod", ","]} />
                             <KeyboardShortcut keys={["shift", "mod", "P"]} />
                         </div>
+                    </Card>
+                    <Card className="component-example">
+                        <h3>{t("brand.dragPreview")}</h3>
+                        <Button
+                            variant="plain"
+                            className="trip-place-row__handle"
+                            aria-label={t("brand.dragPreview")}
+                            onPointerDown={(event) => {
+                                event.currentTarget.setPointerCapture(event.pointerId);
+                                setDragStart({ x: event.clientX, y: event.clientY });
+                            }}
+                            onLostPointerCapture={() => setDragStart(null)}
+                            onClick={(event) => {
+                                // 포인터로 누른 click은 detail이 1 이상이다. 키보드로 누르면 버튼 옆에 띄운다.
+                                if (event.detail !== 0) return;
+                                const { right, bottom } =
+                                    event.currentTarget.getBoundingClientRect();
+                                setDragStart((current) =>
+                                    current ? null : { x: right, y: bottom },
+                                );
+                            }}
+                            onKeyDown={(event) => {
+                                if (event.key === "Escape") setDragStart(null);
+                            }}
+                            onBlur={() => setDragStart(null)}
+                        >
+                            <Icon name="grip" />
+                        </Button>
+                        {dragStart && (
+                            <DragPreview x={dragStart.x} y={dragStart.y}>
+                                {t("brand.dragPreview")}
+                            </DragPreview>
+                        )}
                     </Card>
                     <Card className="component-example">
                         <h3>{t("brand.divider")}</h3>

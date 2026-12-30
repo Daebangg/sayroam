@@ -15,6 +15,7 @@ import com.daebangg.sayroam.trip.presentation.dto.CreateTripResponse;
 import com.daebangg.sayroam.trip.presentation.dto.CurrentTripInvitationResponse;
 import com.daebangg.sayroam.trip.presentation.dto.JoinTripRequest;
 import com.daebangg.sayroam.trip.presentation.dto.JoinTripResponse;
+import com.daebangg.sayroam.trip.presentation.dto.MoveTripPlaceRequest;
 import com.daebangg.sayroam.trip.presentation.dto.TripInvitationResponse;
 import com.daebangg.sayroam.trip.presentation.dto.TripListResponse;
 import com.daebangg.sayroam.trip.presentation.dto.TripPlaceListResponse;
@@ -27,6 +28,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -102,6 +104,23 @@ public class TripController implements TripApi {
         Long tripPlaceId = tripService.addCustomPlace(account.userId(), tripId, request.toCommand());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new AddTripPlaceResponse(tripPlaceId));
+    }
+
+    @Override
+    @PatchMapping(value = "/api/trip-places/{tripPlaceId}/position", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Void> movePlace(@AuthenticationPrincipal AuthenticatedAccount account,
+                                          @PathVariable Long tripPlaceId,
+                                          @Valid @RequestBody MoveTripPlaceRequest request) {
+        tripService.movePlace(account.userId(), tripPlaceId, request.day(), request.order());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    @DeleteMapping("/api/trip-places/{tripPlaceId}")
+    public ResponseEntity<Void> deletePlace(@AuthenticationPrincipal AuthenticatedAccount account,
+                                            @PathVariable Long tripPlaceId) {
+        tripService.deletePlace(account.userId(), tripPlaceId);
+        return ResponseEntity.noContent().build();
     }
 
     @Override

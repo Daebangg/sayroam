@@ -9,6 +9,7 @@ import type { components } from "@/api/generated/schema";
 export const ACTIVE_RECRUITMENT_LIMIT = 3;
 
 type MatchingErrorKey =
+    | "matchingFlow.deleteFailed"
     | "matchingFlow.alreadyConfirmed"
     | "matchingFlow.cancellationUnavailable"
     | "matchingFlow.expiredHint"
@@ -85,7 +86,10 @@ export function useCompanionMatching(userId: number | undefined, onAlreadyConfir
         setRevision((value) => value + 1);
     }
 
-    async function run(action: (signal: AbortSignal) => Promise<void>): Promise<boolean> {
+    async function run(
+        action: (signal: AbortSignal) => Promise<void>,
+        fallback: MatchingErrorKey = "matchingFlow.saveError",
+    ): Promise<boolean> {
         if (locked.current) return false;
         locked.current = true;
         pending.current?.abort();
@@ -111,13 +115,15 @@ export function useCompanionMatching(userId: number | undefined, onAlreadyConfir
                 setFailed(true);
                 failureReason.current =
                     error instanceof ApiError
-                        ? (errorKeys[error.problem?.code ?? ""] ?? "matchingFlow.saveError")
-                        : "matchingFlow.saveError";
+                        ? (errorKeys[error.problem?.code ?? ""] ?? fallback)
+                        : fallback;
                 setErrorKey(failureReason.current);
                 if (
                     error instanceof ApiError &&
                     (error.problem?.code === "COMPANION_SEARCH_LIMIT_EXCEEDED" ||
-                        error.problem?.code === "COMPANION_SEARCH_EXPIRED")
+                        error.problem?.code === "COMPANION_SEARCH_EXPIRED" ||
+                        error.problem?.code === "COMPANION_SEARCH_NOT_ENDED" ||
+                        error.problem?.code === "COMPANION_SEARCH_NOT_FOUND")
                 ) {
                     try {
                         const mine = await api.call("listMyCompanionSearches", {
@@ -241,6 +247,12 @@ export function useCompanionMatching(userId: number | undefined, onAlreadyConfir
             if (ok || failureReason.current === "matchingFlow.cancellationUnavailable") reload();
             return ok;
         },
+        remove: (searchId: number) =>
+            run(async (signal) => {
+                await api.call("deleteCompanionSearch", { params: { path: { searchId } }, signal });
+                if (!signal.aborted)
+                    setSearches((values) => values.filter((post) => post.id !== searchId));
+            }, "matchingFlow.deleteFailed"),
         close: (searchId: number) => changeStatus(searchId, "CLOSED"),
         resume: (searchId: number) => changeStatus(searchId, "ACTIVE"),
     };

@@ -100,6 +100,9 @@ public class CompanionSearch extends BaseTimeEntity {
     @Column(nullable = false, length = 20)
     private CompanionSearchStatus status;
 
+    @Column(nullable = false)
+    private boolean deleted;
+
     @Builder
     private CompanionSearch(Long userId, Long destinationId, TravelPeriod period, Gender preferredGender,
                             AgeRange preferredAgeRange, String title, @Nullable String introduction,
@@ -196,6 +199,16 @@ public class CompanionSearch extends BaseTimeEntity {
             case CLOSED -> CurrentStatus.CLOSED;
             case CONFIRMED -> CurrentStatus.CONFIRMED;
         };
+    }
+
+    public void delete(LocalDate today) {
+        CurrentStatus current = currentStatus(today);
+        if (current != CurrentStatus.CLOSED && current != CurrentStatus.EXPIRED) {
+            throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_NOT_ENDED);
+        }
+        deleted = true;
+        status = CompanionSearchStatus.CLOSED;
+        matchingRevision++;
     }
 
     public void changeStatus(CompanionSearchStatus status, LocalDate today) {

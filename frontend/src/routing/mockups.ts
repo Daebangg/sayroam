@@ -27,6 +27,6 @@ export function mockupUrl(screen: MockupScreen): string {
     return `/brand?preview=${screen}`;
 }
 
-export function mockupRequestUrl(requestId: number, searchId = 1) {
+export function mockupRequestUrl(requestId: number, searchId: number) {
     return `${mockupUrl("matching-found")}&requestId=${requestId}&searchId=${searchId}`;
 }

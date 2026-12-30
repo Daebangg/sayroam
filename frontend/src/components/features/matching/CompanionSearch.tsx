@@ -5,16 +5,14 @@ import {
     Avatar,
     Button,
     Card,
-    Checkbox,
-    DateRangeCalendar,
     Icon,
-    IconChoiceGroup,
-    RangeSelector,
     Spinner,
     TextField,
     Tooltip,
 } from "@/components/ui";
-import { MatchingFilterPopover } from "./MatchingFilterPopover";
+import { CompanionFilters } from "./CompanionFilters";
+import { defaultFilters } from "@/hooks/recruitmentResults";
+import { formatMonthDay } from "@/i18n/locale";
 import { RecruitmentStatusBadge } from "./RecruitmentStatusBadge";
 import { RecruitmentUpdatedDate } from "./RecruitmentUpdatedDate";
 import { RecruitmentDetailsPanel } from "./RecruitmentDetailsPanel";
@@ -50,12 +48,9 @@ export function CompanionSearch({
     const { t, i18n } = useTranslation();
     const [destinationId, setDestinationId] = useState("");
     const [query, setQuery] = useState("");
-    const [startDate, setStartDate] = useState("");
-    const [endDate, setEndDate] = useState("");
+    const [filters, setFilters] = useState(defaultFilters);
+    const { startDate, endDate, gender, anyAge, ages } = filters;
     const [keyword, setKeyword] = useState("");
-    const [gender, setGender] = useState("");
-    const [anyAge, setAnyAge] = useState(true);
-    const [ages, setAges] = useState<[number, number]>([20, 40]);
     const [submitted, setSubmitted] = useState<CandidateQuery | null>(null);
     const [selectedId, setSelectedId] = useState<number>();
     const selectedCandidate = result?.candidates.find((item) => item.searchId === selectedId);
@@ -65,12 +60,7 @@ export function CompanionSearch({
         onDetailsChange(Boolean(selectedCandidate));
         return () => onDetailsChange(false);
     }, [selectedCandidate, onDetailsChange]);
-    const date = (value: string) =>
-        new Intl.DateTimeFormat(i18n.resolvedLanguage === "en" ? "en-US" : "ko-KR", {
-            month: "short",
-            day: "numeric",
-            timeZone: "UTC",
-        }).format(new Date(`${value}T00:00:00Z`));
+    const date = (value: string) => formatMonthDay(i18n.resolvedLanguage ?? "ko", value);
     async function search(request: CandidateQuery): Promise<void> {
         const ok = await onSearch(request);
         if (ok) {
@@ -81,11 +71,8 @@ export function CompanionSearch({
     function reset(): void {
         setDestinationId("");
         setQuery("");
-        setStartDate("");
-        setEndDate("");
+        setFilters(defaultFilters);
         setKeyword("");
-        setGender("");
-        setAnyAge(true);
         setSelectedId(undefined);
         setSubmitted(null);
     }
@@ -160,71 +147,9 @@ export function CompanionSearch({
                                     }}
                                 />
                             </div>
-                            <MatchingFilterPopover
-                                className="matching-filter-date-trigger"
-                                icon="calendar"
-                                label={
-                                    startDate
-                                        ? `${date(startDate)} ~ ${endDate ? date(endDate) : "…"}`
-                                        : t("matchingFlow.period")
-                                }
-                            >
-                                <DateRangeCalendar
-                                    label={t("matchingFlow.period")}
-                                    startDate={startDate}
-                                    endDate={endDate}
-                                    onChange={(start, end) => {
-                                        setStartDate(start);
-                                        setEndDate(end);
-                                    }}
-                                />
-                            </MatchingFilterPopover>
-                            <MatchingFilterPopover
-                                icon="journey-age"
-                                label={
-                                    anyAge ? t("matchingFlow.ageFilter") : `${ages[0]} ~ ${ages[1]}`
-                                }
-                            >
-                                <Checkbox
-                                    label={t("matchingFlow.anyAge")}
-                                    checked={anyAge}
-                                    onChange={(event) => setAnyAge(event.target.checked)}
-                                />
-                                <RangeSelector
-                                    label={t("matchingFlow.ageFilter")}
-                                    lowerLabel={t("matchingFlow.minAge")}
-                                    upperLabel={t("matchingFlow.maxAge")}
-                                    lowerValueLabel={String(ages[0])}
-                                    upperValueLabel={String(ages[1])}
-                                    min={19}
-                                    max={100}
-                                    value={ages}
-                                    ticks={[19, 30, 40, 50, 60, 70, 80, 90, 100]}
-                                    disabled={anyAge}
-                                    onChange={setAges}
-                                />
-                            </MatchingFilterPopover>
-                            <IconChoiceGroup
-                                label={t("matchingFlow.gender")}
-                                value={gender}
-                                options={[
-                                    {
-                                        value: "",
-                                        label: t("matchingFlow.any"),
-                                        icon: "gender-unset",
-                                    },
-                                    {
-                                        value: "MALE",
-                                        label: t("matchingFlow.male"),
-                                        icon: "gender-male",
-                                    },
-                                    {
-                                        value: "FEMALE",
-                                        label: t("matchingFlow.female"),
-                                        icon: "gender-female",
-                                    },
-                                ]}
-                                onChange={setGender}
+                            <CompanionFilters
+                                value={filters}
+                                onChange={(patch) => setFilters({ ...filters, ...patch })}
                             />
                             <Button
                                 variant="plain"

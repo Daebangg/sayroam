@@ -31,6 +31,7 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -443,6 +444,47 @@ class CompanionSearchApiIntegrationTest extends DatabaseIntegrationTest {
         submit(patch(resource), resource, authorization, "{\"status\":\"" + target + "\"}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("COMPANION_SEARCH_EXPIRED"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CLOSED", "EXPIRED"})
+    void onlyOwnerCanDeleteEndedSearchAndItCannotBeReopened(String status) throws Exception {
+        String body = conditions(seoulId, "2030-04-21", "2030-04-23", "");
+        submit(post(PATH), PATH, authorization, body).andExpect(status().isCreated());
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM companion_search", Long.class);
+        String resource = PATH + "/" + id;
+        if (status.equals("CLOSED")) {
+            submit(patch(resource), resource, authorization, "{\"status\":\"CLOSED\"}").andExpect(status().isOk());
+        } else {
+            jdbc.update("UPDATE companion_search SET start_date = '2000-01-01', end_date = '2000-01-02' WHERE id = ?", id);
+            entityManager.clear();
+        }
+        mvc.perform(delete(resource).servletPath(resource).header("Authorization", createAuthorization("타인")))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete(resource).servletPath(resource).header("Authorization", authorization))
+                .andExpect(status().isNoContent());
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get(MINE).servletPath(MINE).header("Authorization", authorization))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.searches").isEmpty());
+        submit(put(resource), resource, authorization, body).andExpect(status().isNotFound());
+        submit(patch(resource), resource, authorization, "{\"status\":\"ACTIVE\"}").andExpect(status().isNotFound());
+        mvc.perform(delete(resource).servletPath(resource).header("Authorization", authorization))
+                .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ACTIVE", "CONFIRMED"})
+    void cannotDeleteActiveOrConfirmedSearch(String storedStatus) throws Exception {
+        submit(post(PATH), PATH, authorization, conditions(seoulId, "2030-04-21", "2030-04-23", ""))
+                .andExpect(status().isCreated());
+        long id = jdbc.queryForObject("SELECT MAX(id) FROM companion_search", Long.class);
+        jdbc.update("UPDATE companion_search SET status = ? WHERE id = ?", storedStatus, id);
+        entityManager.clear();
+        String resource = PATH + "/" + id;
+        mvc.perform(delete(resource).servletPath(resource).header("Authorization", authorization))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMPANION_SEARCH_NOT_ENDED"));
     }
 
     @Test

@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ButtonLink, Button, PageState, Toast, type ToastTone } from "@/components/ui";
+import { loadKakaoShare, shareInvitation } from "@/components/features/travel/kakaoShare";
 import { PlaceAddBox } from "@/components/features/travel/PlaceAddBox";
 import { TripChatPanel } from "@/components/features/travel/TripChatPanel";
 import { TripDayDock } from "@/components/features/travel/TripDayDock";
@@ -9,6 +10,7 @@ import { TripInvitePanel } from "@/components/features/travel/TripInvitePanel";
 import { TripItinerary } from "@/components/features/travel/TripItinerary";
 import { TripMap } from "@/components/features/travel/TripMap";
 import { TripMapLayers } from "@/components/features/travel/TripMapLayers";
+import { TripPlaceDeleteDialog } from "@/components/features/travel/TripPlaceDeleteDialog";
 import { TripTitleEditor } from "@/components/features/travel/TripTitleEditor";
 import {
     tripPlaceId,
@@ -20,7 +22,7 @@ import { useChatUnread } from "@/hooks/api/chat/useChatUnread";
 import { useTripChat } from "@/hooks/api/chat/useTripChat";
 import { PLACE_QUERY_MAX_LENGTH, usePlaceSearch } from "@/hooks/api/trips/usePlaceSearch";
 import { useTripDetail } from "@/hooks/api/trips/useTripDetail";
-import type { FoundPlace, MyTrip, PickedLocation } from "@/hooks/trip.types";
+import type { FoundPlace, MyTrip, PickedLocation, TripPlace } from "@/hooks/trip.types";
 import type { PageContext } from "@/routing/context";
 import { invitationUrl, pagePaths } from "@/routing/paths";
 
@@ -96,7 +98,10 @@ function TripDetail({ tripId, myUserId }: { tripId: number; myUserId: number }) 
 
 type Picking = { location: PickedLocation | null };
 type Notice = { id: number; message: string; tone: ToastTone };
-type Invite = { link: string | null; loading: boolean; failed: boolean };
+type Deletion = { place: TripPlace; status: "open" | "failed" | "cancelled" | "done" };
+type Invite = { link: string | null; loading: boolean; failed: boolean; copyFailed: boolean };
+
+const emptyInvite: Invite = { link: null, loading: false, failed: false, copyFailed: false };
 
 type TripPlannerProps = {
     trip: MyTrip;
@@ -133,9 +138,10 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     const [addingKey, setAddingKey] = useState<string | null>(null);
     const [query, setQuery] = useState("");
     const [picking, setPicking] = useState<Picking | null>(null);
+    const [deletion, setDeletion] = useState<Deletion | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [panel, setPanel] = useState<"chat" | "invite" | null>(null);
-    const [invite, setInvite] = useState<Invite>({ link: null, loading: false, failed: false });
+    const [invite, setInvite] = useState<Invite>(emptyInvite);
     const [mapCenter, setMapCenter] = useState<PickedLocation | null>(null);
     // 지도가 아직 준비되지 않았거나 지도를 쓸 수 없으면 여행지 영역의 가운데에서 찾는다.
     const searchCenter = mapCenter ?? {
@@ -206,11 +212,11 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     // 열 때마다 서버에 물어 만료된 링크를 보여 주지 않는다. 받는 중이면 다시 요청하지 않는다.
     async function loadInvite() {
         if (invite.loading) return;
-        setInvite({ link: null, loading: true, failed: false });
+        setInvite({ ...emptyInvite, loading: true });
         const code = await detail.loadInvitation();
         setInvite({
+            ...emptyInvite,
             link: code ? invitationUrl(window.location.origin, code) : null,
-            loading: false,
             failed: code === null,
         });
     }
@@ -222,6 +228,8 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     function openInvite() {
         setPanel("invite");
         void loadInvite();
+        // 미리 불러오기만 한다. 실패는 공유 버튼을 누를 때 다시 시도하고 안내한다.
+        loadKakaoShare().catch(() => undefined);
     }
 
     function toggleInvite() {
@@ -233,9 +241,26 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         if (!invite.link) return;
         try {
             await navigator.clipboard.writeText(invite.link);
+            setInvite((current) => ({ ...current, copyFailed: false }));
             notify(t("tripDetail.inviteCopied"));
         } catch {
+            setInvite((current) => ({ ...current, copyFailed: true }));
             notify(t("tripDetail.inviteCopyFailed"), "error");
+        }
+    }
+
+    async function shareInviteToKakao() {
+        if (!invite.link) return;
+        try {
+            await shareInvitation({
+                text: t("tripDetail.inviteKakaoText", {
+                    title: trip.title ?? t("trips.untitled"),
+                }),
+                link: invite.link,
+                buttonTitle: t("tripDetail.inviteKakaoButton"),
+            });
+        } catch {
+            notify(t("tripDetail.inviteKakaoFailed"), "error");
         }
     }
 
@@ -254,6 +279,40 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
 
     function addCustom(section: TripSection, location: PickedLocation, name: string) {
         return finishAdd(detail.addCustomPlace(location, name, section.day), name);
+    }
+
+    // 삭제한 장소의 버튼이 사라져 포커스를 잃지 않게, 확인 창이 닫힌 뒤 일정 제목으로 옮긴다.
+    useEffect(() => {
+        if (deletion?.status === "done")
+            document.getElementById("trip-itinerary-title")?.focus({ preventScroll: true });
+    }, [deletion]);
+
+    async function confirmDelete({ place }: Deletion) {
+        setDeletion({ place, status: "open" });
+        const result = await detail.deletePlace(place.tripPlaceId);
+        if (result === null) return;
+        if (result === "failed") return setDeletion({ place, status: "failed" });
+        if (result === "unconfirmed") {
+            setDeletion({ place, status: "cancelled" });
+            return notify(t("tripDetail.deleteUnconfirmed"), "error");
+        }
+        setDeletion({ place, status: "done" });
+        setHighlighted((current) => (current === place.tripPlaceId ? null : current));
+        if (result === "deleted") notify(t("tripDetail.placeDeleted", { name: place.name }));
+        else notify(t("tripDetail.placeAlreadyDeleted"), "info");
+    }
+
+    async function movePlace(
+        place: TripPlace,
+        section: TripSection,
+        order: number,
+    ): Promise<boolean> {
+        const result = await detail.movePlace(place.tripPlaceId, section.day, order);
+        // 옮긴 결과는 목록에 바로 보이므로 되돌렸거나 일정이 달라졌을 때만 알린다.
+        if (result === "failed") notify(t("tripDetail.moveFailed"), "error");
+        if (result === "unconfirmed") notify(t("tripDetail.deleteUnconfirmed"), "error");
+        if (result === "missing") notify(t("tripDetail.placeAlreadyDeleted"), "info");
+        return result === "moved";
     }
 
     return (
@@ -282,6 +341,9 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     sections={sections}
                     highlightedPlaceId={highlighted}
                     onFocusPlace={showOnMap}
+                    onDeletePlace={(place) => setDeletion({ place, status: "open" })}
+                    onMovePlace={movePlace}
+                    changeDisabled={detail.adding || detail.deleting || detail.moving}
                     onActiveChange={setActiveKey}
                     addingKey={addingKey}
                     onStartAdd={openAdd}
@@ -293,7 +355,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                                 nameMaxLength={CUSTOM_PLACE_NAME_MAX_LENGTH}
                                 onQueryChange={setQuery}
                                 search={search}
-                                adding={detail.adding}
+                                adding={detail.adding || detail.moving}
                                 onAddPlace={(place) => void addSearched(addingSection, place)}
                                 picking={picking !== null}
                                 picked={picking?.location ?? null}
@@ -344,8 +406,10 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     link={invite.link}
                     loading={invite.loading}
                     failed={invite.failed}
+                    copyFailed={invite.copyFailed}
                     onRetry={() => void loadInvite()}
                     onCopy={() => void copyInvite()}
+                    onShareKakao={() => void shareInviteToKakao()}
                     onClose={() => setPanel(null)}
                 />
             )}
@@ -366,6 +430,16 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     onReload={chat.reload}
                     onInvite={openInvite}
                     onClose={() => setPanel(null)}
+                />
+            )}
+            {deletion && (
+                <TripPlaceDeleteDialog
+                    open={deletion.status === "open" || deletion.status === "failed"}
+                    placeName={deletion.place.name}
+                    busy={detail.deleting}
+                    failed={deletion.status === "failed"}
+                    onCancel={() => setDeletion({ ...deletion, status: "cancelled" })}
+                    onConfirm={() => void confirmDelete(deletion)}
                 />
             )}
             {notice && (

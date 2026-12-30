@@ -2,7 +2,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Modal } from "@/components/ui";
 
-export type RecruitmentAction = "edit" | "close" | "resume" | "cancelMatch";
+export type RecruitmentAction = "edit" | "close" | "resume" | "cancelMatch" | "delete";
 
 type RecruitmentActionDialogProps = {
     title: string;
@@ -30,28 +30,32 @@ export function RecruitmentActionDialog({
     const { t } = useTranslation();
     const id = useId();
     const heading = {
+        delete: "matchingFlow.deleteConfirmation",
         cancelMatch: "matchingFlow.cancelMatchTitle",
         edit: "matchingFlow.editMatchedConfirmation",
         close: "matchingFlow.endConfirmation",
         resume: "matchingFlow.resumeConfirmation",
     } as const;
     const buttons = {
+        delete: "matchingFlow.deletePost",
         cancelMatch: "matchingFlow.cancelMatch",
         edit: "matchingFlow.edit",
         close: "matchingFlow.close",
         resume: "matchingFlow.resume",
     } as const;
     const description =
-        action === "cancelMatch"
-            ? t("matchingFlow.cancelMatchHint", { name: mateName })
-            : hasMatches && action !== "resume"
-              ? t(
-                    action === "edit"
-                        ? "matchingFlow.editMatchedWarning"
-                        : "matchingFlow.endMatchedWarning",
-                    { title },
-                )
-              : title;
+        action === "delete"
+            ? t("matchingFlow.deleteHint", { title })
+            : action === "cancelMatch"
+              ? t("matchingFlow.cancelMatchHint", { name: mateName })
+              : hasMatches && action !== "resume"
+                ? t(
+                      action === "edit"
+                          ? "matchingFlow.editMatchedWarning"
+                          : "matchingFlow.endMatchedWarning",
+                      { title },
+                  )
+                : title;
     return (
         <Modal
             open
@@ -75,7 +79,7 @@ export function RecruitmentActionDialog({
                 </Button>
                 <Button
                     variant={
-                        action === "close" || action === "cancelMatch"
+                        action === "close" || action === "cancelMatch" || action === "delete"
                             ? "delete"
                             : action === "edit"
                               ? "edit"

@@ -20,11 +20,11 @@ public interface CompanionSearchJpaRepository extends CompanionSearchRepository,
     long countActiveSearches(@Param("userId") long userId, @Param("today") LocalDate today);
 
     @Override
-    @Query("select s.userId from CompanionSearch s where s.id = :searchId")
+    @Query("select s.userId from CompanionSearch s where s.id = :searchId and s.deleted = false")
     Optional<Long> findOwnerId(@Param("searchId") long searchId);
 
     @Override
-    @Query("select s from CompanionSearch s where s.userId = :userId and s.id = :searchId")
+    @Query("select s from CompanionSearch s where s.userId = :userId and s.id = :searchId and s.deleted = false")
     Optional<CompanionSearch> findAccessible(@Param("userId") Long userId, @Param("searchId") Long searchId);
 
     @Override
@@ -34,6 +34,6 @@ public interface CompanionSearchJpaRepository extends CompanionSearchRepository,
 
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select s from CompanionSearch s where s.userId = :userId and s.id = :searchId")
+    @Query("select s from CompanionSearch s where s.userId = :userId and s.id = :searchId and s.deleted = false")
     Optional<CompanionSearch> findAccessibleForUpdate(@Param("userId") Long userId, @Param("searchId") Long searchId);
 }

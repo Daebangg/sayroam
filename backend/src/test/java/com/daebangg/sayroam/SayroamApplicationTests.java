@@ -54,7 +54,7 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                Integer.class)).isEqualTo(37);
+                Integer.class)).isEqualTo(38);
     }
 
     @Test

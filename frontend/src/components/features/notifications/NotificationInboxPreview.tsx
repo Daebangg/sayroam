@@ -3,13 +3,13 @@ import { matchingNotificationNavigation } from "@/routing/paths";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { mockupRequestUrl, mockupUrl } from "@/routing/mockups";
-import { cancelledCompanionRoom } from "@/data/previewCompanion";
-import { previewRequestIds } from "@/data/preview";
+import { previewCompanionRoom } from "@/data/previewCompanion";
+import { previewMatching } from "@/data/preview";
 import { NotificationInbox, type InboxItem } from "./NotificationInbox";
 
 type PreviewItem = {
     id: string;
-    sample: "match" | "welcome" | "request" | "accepted" | "cancelled";
+    sample: "match" | "welcome" | "request" | "accepted" | "rejected";
     to?: string;
     context?: string;
     icon: InboxItem["icon"];
@@ -17,17 +17,13 @@ type PreviewItem = {
     time: "justNow" | "fiveMinutes" | "halfHour" | "oneHour" | "yesterday";
 };
 
-const cancelledTarget = {
-    to: mockupRequestUrl(cancelledCompanionRoom.mate.requestId, cancelledCompanionRoom.searchId),
-    context: cancelledCompanionRoom.mate.nickname,
-};
-const cancellation: PreviewItem = {
-    id: "cancelled",
-    sample: "cancelled",
+const newMatch: PreviewItem = {
+    id: "match",
+    sample: "match",
     icon: "matching",
     section: "today",
     time: "justNow",
-    ...cancelledTarget,
+    to: `${mockupUrl("matching-found")}&searchId=${previewMatching.searchId}`,
 };
 const samples: readonly PreviewItem[] = [
     {
@@ -36,31 +32,26 @@ const samples: readonly PreviewItem[] = [
         icon: "mail",
         section: "today",
         time: "fiveMinutes",
-        to: mockupRequestUrl(previewRequestIds.received),
+        context: previewMatching.received.nickname,
+        to: mockupRequestUrl(previewMatching.received.requestId, previewMatching.searchId),
+    },
+    {
+        id: "rejected",
+        sample: "rejected",
+        icon: "request-declined",
+        section: "today",
+        time: "halfHour",
+        context: previewMatching.rejected.nickname,
+        to: mockupRequestUrl(previewMatching.rejected.requestId, previewMatching.searchId),
     },
     {
         id: "accepted",
         sample: "accepted",
         icon: "check",
         section: "today",
-        time: "halfHour",
-        to: mockupRequestUrl(previewRequestIds.accepted),
-    },
-    {
-        id: "match",
-        sample: "match",
-        icon: "matching",
-        section: "today",
         time: "oneHour",
-        to: mockupUrl("matching-found"),
-    },
-    {
-        id: "previous-acceptance",
-        sample: "accepted",
-        icon: "check",
-        section: "earlier",
-        time: "yesterday",
-        ...cancelledTarget,
+        context: previewCompanionRoom.mate.nickname,
+        to: mockupRequestUrl(previewCompanionRoom.mate.requestId, previewCompanionRoom.searchId),
     },
     { id: "welcome", sample: "welcome", icon: "compass", section: "earlier", time: "yesterday" },
 ];
@@ -74,9 +65,7 @@ export function NotificationInboxPreview({
 }) {
     const location = useLocation();
     const { t } = useTranslation();
-    const [readIds, setReadIds] = useState(
-        () => new Set<string>(["welcome", "previous-acceptance"]),
-    );
+    const [readIds, setReadIds] = useState(() => new Set<string>(["welcome"]));
     const [deletedIds, setDeletedIds] = useState(() => new Set<string>());
     const [arrived, setArrived] = useState(!simulateArrival);
     useEffect(() => {
@@ -84,7 +73,7 @@ export function NotificationInboxPreview({
         const timer = window.setTimeout(() => setArrived(true), 4000);
         return () => window.clearTimeout(timer);
     }, [simulateArrival]);
-    const records = arrived ? [cancellation, ...samples] : samples;
+    const records = arrived ? [newMatch, ...samples] : samples;
     const items: InboxItem[] = records
         .filter((item) => !deletedIds.has(item.id))
         .map((item) => ({

@@ -47,7 +47,7 @@ function pinElement(section: TripSection, order: number): HTMLElement {
     const pin = document.createElement("span");
     pin.className = `trip-pin ${tone}`;
     const label = document.createElement("span");
-    label.textContent = section.day === null ? "·" : String(order);
+    label.textContent = String(order);
     pin.append(label);
     root.append(pin);
     return root;

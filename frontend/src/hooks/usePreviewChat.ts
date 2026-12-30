@@ -1,6 +1,10 @@
 import { createContext, useState } from "react";
 import { roomPreviews, type PreviewRoom } from "@/data/preview";
-import { cancelledCompanionRoom, previewCompanionRoom } from "@/data/previewCompanion";
+import {
+    cancelledCompanionRoom,
+    otherCompanionRooms,
+    previewCompanionRoom,
+} from "@/data/previewCompanion";
 import type { Candidate, MatchingRegistration } from "./matching.types";
 import type { ChatMessage } from "./chat.types";
 
@@ -9,11 +13,18 @@ export type PreviewChatRoom = {
     messages: ChatMessage[];
     unread: number;
     closed?: boolean;
-} & ({ searchId: number; mate: Candidate; trip?: never } | { trip: PreviewRoom; mate?: never });
+} & (
+    | { searchId: number; mate: Candidate; destination?: string; trip?: never }
+    | { trip: PreviewRoom; mate?: never }
+);
 
 type PreviewChat = {
     searches: MatchingRegistration[] | undefined;
     setSearches: (posts: MatchingRegistration[]) => void;
+    rejectedRequests: ReadonlySet<string>;
+    sentPairs: ReadonlySet<string>;
+    rejectRequest: (postId: number, requestId: number) => void;
+    sendRequest: (postId: number, candidateId: number) => void;
     rooms: PreviewChatRoom[];
     current: PreviewChatRoom | undefined;
     cancelMatch: (searchId: number) => void;
@@ -30,9 +41,12 @@ export const PreviewChatContext = createContext<PreviewChat | null>(null);
 export function usePreviewChat(setOpen: (open: boolean) => void): PreviewChat {
     // 화면을 이동해도 모집과 채팅방이 같은 시점의 확정 상태를 유지한다.
     const [searches, setSearches] = useState<MatchingRegistration[]>();
+    const [rejectedRequests, setRejectedRequests] = useState(() => new Set<string>());
+    const [sentPairs, setSentPairs] = useState(() => new Set<string>());
     const [rooms, setRooms] = useState<PreviewChatRoom[]>(() => [
         previewCompanionRoom,
         cancelledCompanionRoom,
+        ...otherCompanionRooms,
         ...roomPreviews.map((trip, index) => ({
             roomId: -(index + 1),
             trip,
@@ -55,6 +69,14 @@ export function usePreviewChat(setOpen: (open: boolean) => void): PreviewChat {
     return {
         searches,
         setSearches,
+        rejectedRequests,
+        sentPairs,
+        rejectRequest(postId, requestId) {
+            setRejectedRequests((previous) => new Set(previous).add(`${postId}:${requestId}`));
+        },
+        sendRequest(postId, candidateId) {
+            setSentPairs((previous) => new Set(previous).add(`${postId}:${candidateId}`));
+        },
         rooms,
         current,
         open,

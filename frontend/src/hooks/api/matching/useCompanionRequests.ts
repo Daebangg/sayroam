@@ -74,3 +74,19 @@ export function useCompanionRequest(id: number) {
         recheck,
     };
 }
+
+export function useCompanionResponse() {
+    const mutation = useRequestMutation<number>();
+    return {
+        ...mutation,
+        respond(requestId: number, status: RequestDecision) {
+            return mutation.run(requestId, (signal) =>
+                api.call("respondToCompanionRequest", {
+                    params: { path: { requestId } },
+                    body: { status },
+                    signal,
+                }),
+            );
+        },
+    };
+}

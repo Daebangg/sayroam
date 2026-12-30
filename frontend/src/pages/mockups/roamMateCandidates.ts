@@ -1,87 +1,19 @@
-import { previewRequestIds } from "@/data/preview";
+import { similarStyle, styleToDiscuss, multipleDifferences } from "@/data/previewTravelStyles";
+import {
+    addCalendarDays,
+    calendarToday,
+    formatCalendarDate,
+} from "@/components/ui/inputs/calendar";
+import { previewMatching } from "@/data/preview";
 import type { CandidateResult } from "@/hooks/matching.types";
 
+// 모집과 추천 후보가 같은 기준일을 써야 목업을 언제 열어도 겹치는 일수가 유지된다.
+const today = calendarToday();
+export function matchingPreviewDate(daysFromToday: number) {
+    return formatCalendarDate(addCalendarDays(today, daysFromToday));
+}
+
 type Candidate = CandidateResult["candidates"][number];
-
-const similarStyle: NonNullable<Candidate["travelStyleMatch"]> = {
-    score: 93.75,
-    category: "SIMILAR",
-    items: [
-        {
-            code: "planning",
-            myScore: 2,
-            candidateScore: 2,
-            difference: 0,
-            similarity: "SAME",
-        },
-        {
-            code: "daily-pace",
-            myScore: 2,
-            candidateScore: 2,
-            difference: 0,
-            similarity: "SAME",
-        },
-        {
-            code: "time-together",
-            myScore: 4,
-            candidateScore: 3,
-            difference: 1,
-            similarity: "SIMILAR",
-        },
-        {
-            code: "spending",
-            myScore: 3,
-            candidateScore: 3,
-            difference: 0,
-            similarity: "SAME",
-        },
-    ],
-};
-
-const styleToDiscuss: NonNullable<Candidate["travelStyleMatch"]> = {
-    score: 87.5,
-    category: "NEEDS_DISCUSSION",
-    items: [
-        {
-            code: "planning",
-            myScore: 2,
-            candidateScore: 2,
-            difference: 0,
-            similarity: "SAME",
-        },
-        {
-            code: "daily-pace",
-            myScore: 2,
-            candidateScore: 4,
-            difference: 2,
-            similarity: "SOMEWHAT_DIFFERENT",
-        },
-        {
-            code: "time-together",
-            myScore: 4,
-            candidateScore: 4,
-            difference: 0,
-            similarity: "SAME",
-        },
-        {
-            code: "spending",
-            myScore: 3,
-            candidateScore: 3,
-            difference: 0,
-            similarity: "SAME",
-        },
-    ],
-};
-
-const multipleDifferences: NonNullable<Candidate["travelStyleMatch"]> = {
-    category: "NEEDS_DISCUSSION",
-    score: 68.75,
-    items: styleToDiscuss.items.map((item) =>
-        item.code === "planning"
-            ? { ...item, candidateScore: 5, difference: 3, similarity: "DIFFERENT" }
-            : item,
-    ),
-};
 
 const featuredCandidates: Candidate[] = [
     {
@@ -93,10 +25,10 @@ const featuredCandidates: Candidate[] = [
         gender: "FEMALE",
         title: "제주 동쪽, 바다 보며 걸어요",
         introduction: "아침엔 올레길을 걷고 오후엔 작은 책방에 들르고 싶어요.",
-        startDate: "2026-12-17",
-        endDate: "2026-12-21",
-        overlapStartDate: "2026-12-18",
-        overlapEndDate: "2026-12-21",
+        startDate: matchingPreviewDate(1),
+        endDate: matchingPreviewDate(5),
+        overlapStartDate: matchingPreviewDate(2),
+        overlapEndDate: matchingPreviewDate(5),
         overlapDays: 4,
         travelStyleMatch: similarStyle,
     },
@@ -113,16 +45,16 @@ const featuredCandidates: Candidate[] = [
         title: "성산에서 시작하는 오름 산책",
         introduction:
             "아침에는 성산에서 일출을 보고 해안길을 따라 천천히 걸으려고 해요. 작은 책방이나 조용한 카페를 만나면 잠시 쉬어 가고, 점심은 시장에서 각자 먹고 싶은 걸 골라 나눠요. 오후에는 날씨를 보고 오름에 가거나 바닷가에서 사진을 찍어요. 혼자 보내고 싶은 시간도 존중하고, 걷는 속도나 출발 시간은 만나기 전에 편하게 이야기해요. 가볍게 인사부터 나눠도 좋아요.",
-        startDate: "2026-12-19",
-        endDate: "2026-12-23",
-        overlapStartDate: "2026-12-19",
-        overlapEndDate: "2026-12-21",
+        startDate: matchingPreviewDate(3),
+        endDate: matchingPreviewDate(7),
+        overlapStartDate: matchingPreviewDate(3),
+        overlapEndDate: matchingPreviewDate(5),
         overlapDays: 3,
         travelStyleMatch: styleToDiscuss,
     },
     {
         searchId: 53,
-        requestId: previewRequestIds.accepted,
+        requestId: 501,
         requestStatus: "ACCEPTED",
         direction: "SENT",
         updatedAt: "2026-12-13T15:30:00Z",
@@ -132,10 +64,10 @@ const featuredCandidates: Candidate[] = [
         gender: null,
         title: "김녕에서 함께 필름 사진 찍어요",
         introduction: "골목을 걷다가 해 질 무렵에는 해변에서 사진을 찍고 싶어요.",
-        startDate: "2026-12-20",
-        endDate: "2026-12-22",
-        overlapStartDate: "2026-12-20",
-        overlapEndDate: "2026-12-21",
+        startDate: matchingPreviewDate(4),
+        endDate: matchingPreviewDate(6),
+        overlapStartDate: matchingPreviewDate(4),
+        overlapEndDate: matchingPreviewDate(5),
         overlapDays: 2,
         travelStyleMatch: multipleDifferences,
     },
@@ -143,12 +75,17 @@ const featuredCandidates: Candidate[] = [
 
 const morePosts = [
     [
-        "솔",
+        previewMatching.rejected.nickname,
         "세화 해변에서 아침 산책",
         "해가 뜨면 바닷가를 걷고 근처에서 따뜻한 국수를 먹어요.",
         "sunrise",
     ],
-    ["감귤", "구좌 당근밭 옆 자전거길", "평탄한 길을 따라 자주 쉬면서 달리려고 해요.", "flight"],
+    [
+        previewMatching.received.nickname,
+        "구좌 당근밭 옆 자전거길",
+        "평탄한 길을 따라 자주 쉬면서 달리려고 해요.",
+        "flight",
+    ],
     [
         "우도씨",
         "우도에서 보내는 느긋한 하루",
@@ -199,7 +136,7 @@ export const roamMateCandidates: CandidateResult["candidates"] = [
             direction: "SENT" as const,
         }),
         ...(index === 0 && {
-            requestId: 504,
+            requestId: previewMatching.rejected.requestId,
             requestStatus: "REJECTED" as const,
             direction: "SENT" as const,
         }),
@@ -219,7 +156,7 @@ export const roamMateCandidates: CandidateResult["candidates"] = [
             direction: "SENT" as const,
         }),
         ...(index === 1 && {
-            requestId: previewRequestIds.received,
+            requestId: previewMatching.received.requestId,
             requestStatus: "PENDING" as const,
             direction: "RECEIVED" as const,
         }),
@@ -229,10 +166,10 @@ export const roamMateCandidates: CandidateResult["candidates"] = [
         introduction,
         profileImageUrl: `/brand/avatars/${avatar}.svg`,
         age: index % 3 === 0 ? null : 24 + index,
-        startDate: "2026-12-21",
-        endDate: "2026-12-23",
-        overlapStartDate: "2026-12-21",
-        overlapEndDate: "2026-12-21",
+        startDate: matchingPreviewDate(5),
+        endDate: matchingPreviewDate(7),
+        overlapStartDate: matchingPreviewDate(5),
+        overlapEndDate: matchingPreviewDate(5),
         overlapDays: 1,
     })),
 ];
