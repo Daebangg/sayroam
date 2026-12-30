@@ -1,6 +1,7 @@
 package com.daebangg.sayroam.recruitment.application.port.out;
 
 import com.daebangg.sayroam.recruitment.application.dto.FindRecruitmentsQuery;
+import com.daebangg.sayroam.recruitment.application.dto.RecruitmentApplicationResult;
 import com.daebangg.sayroam.recruitment.application.dto.RecruitmentChatResult;
 import com.daebangg.sayroam.recruitment.application.dto.RecruitmentDetailResult;
 import com.daebangg.sayroam.recruitment.application.dto.RecruitmentMemberResult;
@@ -20,6 +21,12 @@ public interface RecruitmentQueryRepository {
     RecruitmentDetailResult.@Nullable Viewer findViewer(long userId, long recruitmentId);
 
     Optional<RecruitmentChatResult> findChat(long userId, long roomId, LocalDate today);
+
+    Optional<RecruitmentApplicationResult> findApplication(long userId, long applicationId, LocalDate today);
+
+    List<RecruitmentApplicationResult> findReceivedApplications(long hostId, long recruitmentId, LocalDate today);
+
+    List<RecruitmentApplicationResult> findSentApplications(long userId, LocalDate today);
 
     RecruitmentPageResult findAll(FindRecruitmentsQuery query, LocalDate today);
 

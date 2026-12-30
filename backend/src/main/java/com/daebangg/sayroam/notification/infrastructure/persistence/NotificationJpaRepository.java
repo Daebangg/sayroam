@@ -24,7 +24,9 @@ public interface NotificationJpaRepository extends NotificationRepository, JpaRe
     String CURRENT_TYPES = " (n.type in (WELCOME, COMPANION_MATCH_FOUND) or ("
             + "n.type in (COMPANION_REQUEST, COMPANION_ACCEPTED, COMPANION_REJECTED, COMPANION_CANCELLED) "
             + "and n.targetType = COMPANION_REQUEST and n.eventKey like 'companion-request:%') "
-            + "or (n.type = RECRUITMENT_CHAT_OPENED and n.targetType = RECRUITMENT_CHAT)) ";
+            + "or (n.type = RECRUITMENT_CHAT_OPENED and n.targetType = RECRUITMENT_CHAT) "
+            + "or (n.type in (RECRUITMENT_APPLIED, RECRUITMENT_ACCEPTED, RECRUITMENT_REJECTED, "
+            + "RECRUITMENT_PLAN_CHANGED) and n.targetType = RECRUITMENT_APPLICATION)) ";
 
     @Override
     <S extends Notification> S save(S notification);

@@ -12,13 +12,9 @@ public record RecruitmentChatResult(
         @Nullable RecruitmentApplicationResult application
 ) {
     public RecruitmentChatResult {
-        // 확정·만료된 글에서 아직 처리되지 않은 신청을 대기 중으로 표시하지 않는다.
-        if (application != null && application.status() == RecruitmentApplicationResult.Status.PENDING) {
-            application = switch (recruitment.status()) {
-                case CONFIRMED -> application.withStatus(RecruitmentApplicationResult.Status.CLOSED);
-                case EXPIRED -> application.withStatus(RecruitmentApplicationResult.Status.EXPIRED);
-                default -> application;
-            };
+        if (application != null) {
+            application = application.effective(recruitment.status() == RecruitmentSummaryResult.Status.CONFIRMED,
+                    recruitment.status() == RecruitmentSummaryResult.Status.EXPIRED);
         }
     }
 }

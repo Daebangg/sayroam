@@ -89,6 +89,17 @@
 
 [모집 채팅](../recruitment/README.md)을 처음 열면 방장에게 `RECRUITMENT_CHAT_OPENED` 알림을 저장합니다. 대상은 `RECRUITMENT_CHAT`과 방 ID이며 사건 키는 `recruitment-chat:<방 ID>`입니다. 방을 다시 열거나 재입장할 때는 추가로 알리지 않습니다.
 
+### 모집 참여 신청
+
+[참여 신청](../recruitment/README.md) 알림은 `RECRUITMENT_APPLICATION`과 신청 ID를 대상으로 합니다. 사건 키는 `recruitment-application:<신청 ID>:<알림 유형>`입니다.
+
+| 알림 유형 | 수신자 | 발생 시점 |
+| --- | --- | --- |
+| `RECRUITMENT_APPLIED` | 방장 | 새 신청 접수 |
+| `RECRUITMENT_ACCEPTED` | 신청자 | 신청 수락과 멤버 등록 |
+| `RECRUITMENT_REJECTED` | 신청자 | 신청 거절 |
+| `RECRUITMENT_PLAN_CHANGED` | 신청자 | 여행지·기간 변경에 따른 대기 신청 취소 |
+
 ### REST 재조회와 프론트 연동
 
 요약은 배지 확인에, 목록은 알림함을 열거나 새로 고칠 때 사용합니다. 재접속·다른 기기에서는 DB에 저장된 최신 상태를 REST로 다시 조회하며, 새 알림 확인에는 커서를 생략합니다. 상태 변경 후에는 요약과 목록을 재조회합니다. 이 요청들은 알림 저장·읽음·삭제 상태를 계정 기준으로 공유합니다.

@@ -1,5 +1,7 @@
 package com.daebangg.sayroam.recruitment.domain;
 
+import com.daebangg.sayroam.global.exception.BusinessException;
+import com.daebangg.sayroam.global.exception.CommonErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -13,15 +15,17 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "recruitment_chat", uniqueConstraints = @UniqueConstraint(
         name = "uk_recruitment_chat_guest", columnNames = {"recruitment_id", "guest_id"}))
-@Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class RecruitmentChat {
+    @Getter
     @Id
     private Long roomId;
 
+    @Getter
     @Column(nullable = false, updatable = false)
     private long recruitmentId;
 
+    @Getter
     @Column(nullable = false, updatable = false)
     private long guestId;
 
@@ -29,5 +33,11 @@ public class RecruitmentChat {
         this.roomId = roomId;
         this.recruitmentId = recruitmentId;
         this.guestId = guestId;
+    }
+
+    public void requireGuest(long userId) {
+        if (guestId != userId) {
+            throw new BusinessException(CommonErrorCode.ACCESS_DENIED);
+        }
     }
 }

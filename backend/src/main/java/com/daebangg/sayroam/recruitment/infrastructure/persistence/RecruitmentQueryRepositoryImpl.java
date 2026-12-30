@@ -11,6 +11,7 @@ import com.daebangg.sayroam.recruitment.application.dto.RecruitmentSummaryResult
 import com.daebangg.sayroam.recruitment.application.dto.TravelStyleAnswerResult;
 import com.daebangg.sayroam.recruitment.application.port.out.RecruitmentQueryRepository;
 import com.daebangg.sayroam.recruitment.domain.Recruitment;
+import com.daebangg.sayroam.recruitment.domain.RecruitmentApplication;
 import com.daebangg.sayroam.recruitment.domain.RecruitmentMember;
 import com.daebangg.sayroam.travelstyle.domain.TravelStyleItem;
 import com.daebangg.sayroam.user.domain.Gender;
@@ -36,6 +37,15 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
             join Destination d on d.id = r.destinationId
             join User h on h.id = r.hostId and h.deletedAt is null
             where r.deleted = false
+            """;
+    private static final String APPLICATIONS = """
+            select a.id, r.id, c.roomId, c.guestId, u.nickname, u.profileImageUrl,
+                   a.status, r.tripId, r.period.endDate
+            from RecruitmentApplication a join a.chat c
+            join Recruitment r on r.id = c.recruitmentId and r.deleted = false
+            join User u on u.id = c.guestId and u.deletedAt is null
+            join User h on h.id = r.hostId and h.deletedAt is null
+            where (r.hostId = :userId or c.guestId = :userId)
             """;
     private static final String FILTER = """
             and (:destinationId is null or r.destinationId = :destinationId)
@@ -114,7 +124,7 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
             Long applicationId = rs.getObject("application_id", Long.class);
             RecruitmentApplicationResult application = applicationId == null ? null :
                     new RecruitmentApplicationResult(applicationId, recruitmentId, roomId, guest,
-                            RecruitmentApplicationResult.Status.valueOf(rs.getString("status")));
+                            RecruitmentApplication.Status.valueOf(rs.getString("status")));
             return new ChatRow(recruitmentId, guest, application);
         }, roomId, userId, userId).stream().findFirst().flatMap(row ->
                 findDetail(row.guest().userId(), row.recruitmentId(), today)
@@ -126,6 +136,39 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
         RecruitmentChatResult result(long userId, long roomId, RecruitmentDetailResult detail) {
             return new RecruitmentChatResult(roomId, detail.recruitment(), guest,
                     userId == detail.recruitment().host().userId(), detail.participation(), application);
+        }
+    }
+
+    @Override
+    public Optional<RecruitmentApplicationResult> findApplication(long userId, long applicationId, LocalDate today) {
+        ApplicationRow row = applications(userId, " and a.id = :id").setParameter("id", applicationId)
+                .getSingleResultOrNull();
+        return Optional.ofNullable(row).map(application -> application.result(today));
+    }
+
+    @Override
+    public List<RecruitmentApplicationResult> findReceivedApplications(long hostId, long recruitmentId, LocalDate today) {
+        return applications(hostId, " and r.hostId = :userId and r.id = :id order by a.id desc")
+                .setParameter("id", recruitmentId).getResultList().stream().map(row -> row.result(today)).toList();
+    }
+
+    @Override
+    public List<RecruitmentApplicationResult> findSentApplications(long userId, LocalDate today) {
+        return applications(userId, " and c.guestId = :userId order by a.id desc")
+                .getResultList().stream().map(row -> row.result(today)).toList();
+    }
+
+    private TypedQuery<ApplicationRow> applications(long userId, String scope) {
+        return entityManager.createQuery(APPLICATIONS + scope, ApplicationRow.class).setParameter("userId", userId);
+    }
+
+    private record ApplicationRow(long id, long recruitmentId, long roomId, long guestId, String nickname,
+                                  @Nullable String profileImageUrl, RecruitmentApplication.Status status,
+                                  @Nullable Long tripId, LocalDate endDate) {
+        RecruitmentApplicationResult result(LocalDate today) {
+            return new RecruitmentApplicationResult(id, recruitmentId, roomId,
+                    new RecruitmentProfileResult(guestId, nickname, profileImageUrl),
+                    status.effective(tripId != null, endDate.isBefore(today)));
         }
     }
 

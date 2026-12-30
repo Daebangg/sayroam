@@ -16,15 +16,15 @@ import java.util.List;
 @SecurityRequirement(name = "bearerAuth")
 public interface RecruitmentApplicationApi {
     @Operation(operationId = "applyForRecruitment", summary = "채팅방에서 참여 신청",
-            description = "문의자가 대화 중인 모집글에 참여를 신청하면 방장에게 알립니다.")
+            description = "모집글 ID와 로그인한 회원으로 기존 1:1 채팅방을 찾습니다. 해당 방에 참여 중인 문의자만 신청할 수 있습니다.")
     @ApiResponse(responseCode = "201", description = "신청 완료")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
-    @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
-    @ApiResponse(responseCode = "404", description = "모집 채팅방 없음")
+    @ApiResponse(responseCode = "403", description = "해당 모집글의 채팅방에 참여 중인 문의자가 아니거나 모집에서 내보낸 회원")
+    @ApiResponse(responseCode = "404", description = "모집글 없음")
     @ApiResponse(responseCode = "409", description = "중복 신청 또는 신청할 수 없는 상태")
     ResponseEntity<RecruitmentApplicationResponse> apply(
             @Parameter(hidden = true) AuthenticatedAccount account,
-            @Parameter(description = "모집 채팅방 ID") long roomId);
+            @Parameter(description = "모집글 ID") long recruitmentId);
 
     @Operation(operationId = "withdrawRecruitmentApplication", summary = "참여 신청 철회",
             description = "신청자 본인이 방장의 응답 전까지 신청을 철회합니다.")
