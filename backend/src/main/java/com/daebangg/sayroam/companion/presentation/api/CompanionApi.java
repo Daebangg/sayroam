@@ -78,7 +78,7 @@ public interface CompanionApi {
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "404", ref = "#/components/responses/CompanionSearchNotFound")
     @ApiResponse(responseCode = "409", ref = "#/components/responses/CompanionCandidateUnavailable")
-    @Operation(operationId = "sendCompanionRequest", summary = "두 모집 사이의 롬 메이트 요청 생성 또는 기존 요청 확인")
+    @Operation(operationId = "sendCompanionRequest", summary = "두 모집 사이의 동행 요청 생성 또는 기존 요청 확인")
     ResponseEntity<CompanionRequestResponse> send(@Parameter(hidden = true) AuthenticatedAccount account, long searchId, SendCompanionRequest body);
 
     @Tag(name = "CompanionRequest")
@@ -115,9 +115,8 @@ public interface CompanionApi {
 
     @Tag(name = "CompanionSearch")
     @Operation(operationId = "getCompanionMatchingStatus", summary = "본인 모집의 후보 탐색 상태 조회",
-            description = "현재 모집 조건 버전의 최초 탐색 상태를 조회하며 작업을 새로 실행하지 않습니다. "
-                    + "SUCCEEDED는 탐색 완료로 후보가 없을 수도 있습니다. 현재 후보와 공개 프로필은 후보 조회 API로 확인합니다. "
-                    + "종료·만료·기존 자유 입력 지역은 SKIPPED, 현재 버전의 작업이 없으면 NOT_REQUESTED입니다.")
+            description = "현재 모집 조건 버전과 상태를 조회합니다. 후보를 바로 조회할 수 있으면 NOT_REQUESTED, "
+                    + "종료·확정·만료·기존 자유 입력 지역이면 SKIPPED입니다.")
     @ApiResponse(responseCode = "200", description = "현재 조건 버전과 탐색 상태")
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
@@ -157,7 +156,7 @@ public interface CompanionApi {
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "404", ref = "#/components/responses/CompanionRequestNotFound")
-    @Operation(operationId = "getCompanionRequest", summary = "당사자의 롬 메이트 요청 상세")
+    @Operation(operationId = "getCompanionRequest", summary = "당사자의 동행 요청 상세")
     ResponseEntity<CompanionRequestResponse> find(@Parameter(hidden = true) AuthenticatedAccount account, long requestId);
 
     @Tag(name = "CompanionRequest")

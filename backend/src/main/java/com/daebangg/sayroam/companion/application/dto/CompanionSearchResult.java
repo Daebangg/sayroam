@@ -29,13 +29,14 @@ public record CompanionSearchResult(
         CompanionMatchingStatus matchingStatus
 ) {
 
-    public static CompanionSearchResult from(CompanionSearch search, LocalDate today, CompanionMatchingStatus matchingStatus) {
+    public static CompanionSearchResult from(CompanionSearch search, LocalDate today) {
         AgeRange ageRange = search.getPreferredAgeRange();
         return new CompanionSearchResult(search.getId(), search.getDestinationId(), search.getRegion(),
                 search.getPeriod().startDate(), search.getPeriod().endDate(), search.getPreferredGender(),
                 ageRange == null ? null : ageRange.minAge(), ageRange == null ? null : ageRange.maxAge(),
                 search.currentStatus(today),
                 search.getTitle(), search.getUpdatedAt(), search.getIntroduction(), search.isShowAge(), search.isShowGender(),
-                search.travelStyleAnswers(), search.getMatchingRevision(), matchingStatus);
+                search.travelStyleAnswers(), search.getMatchingRevision(),
+                search.canMatch(today) ? CompanionMatchingStatus.NOT_REQUESTED : CompanionMatchingStatus.SKIPPED);
     }
 }

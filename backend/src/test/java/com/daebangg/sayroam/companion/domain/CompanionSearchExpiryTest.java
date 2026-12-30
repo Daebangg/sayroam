@@ -23,7 +23,7 @@ class CompanionSearchExpiryTest {
         assertThat(search.currentStatus(period.startDate().minusDays(1))).isEqualTo(CompanionSearch.CurrentStatus.ACTIVE);
         assertThat(search.currentStatus(end)).isEqualTo(CompanionSearch.CurrentStatus.ACTIVE);
         assertThat(search.currentStatus(tomorrow)).isEqualTo(CompanionSearch.CurrentStatus.EXPIRED);
-        assertThat(search.matchingStatus(null, tomorrow)).isEqualTo(CompanionMatchingStatus.SKIPPED);
+        assertThat(search.canMatch(tomorrow)).isFalse();
         assertThat(search.getStatus()).isEqualTo(CompanionSearchStatus.ACTIVE);
         assertThat(search.getMatchingRevision()).isEqualTo(revision);
     }
@@ -43,6 +43,7 @@ class CompanionSearchExpiryTest {
         CompanionSearch search = search(1L, period);
         assertExpired(() -> search.changeStatus(CompanionSearchStatus.ACTIVE, tomorrow));
         assertExpired(() -> search.changeStatus(CompanionSearchStatus.CLOSED, tomorrow));
+        assertThat(search.canMatch(tomorrow)).isFalse();
         assertThat(search.getStatus()).isEqualTo(CompanionSearchStatus.ACTIVE);
         search.changeStatus(CompanionSearchStatus.CLOSED, end);
         assertThat(search.currentStatus(end)).isEqualTo(CompanionSearch.CurrentStatus.CLOSED);

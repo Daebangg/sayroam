@@ -72,6 +72,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/signup", "/api/auth/login",
                                 "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/auth/social/providers").permitAll()
+                        // 숫자 ID의 상세와 전체 목록만 공개한다. 내 글·참여 글·추천은 인증이 필요하다.
+                        .requestMatchers(HttpMethod.GET, "/api/recruitments", "/api/recruitments/{recruitmentId:[0-9]+}").permitAll()
                         // 브라우저 WebSocket은 핸드셰이크에 Authorization을 넣을 수 없어 STOMP CONNECT에서 인증한다.
                         .requestMatchers(HttpMethod.GET, "/ws").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/email-verifications",

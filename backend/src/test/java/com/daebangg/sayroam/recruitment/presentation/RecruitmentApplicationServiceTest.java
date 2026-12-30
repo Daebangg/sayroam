@@ -1,0 +1,326 @@
+package com.daebangg.sayroam.recruitment.presentation;
+
+import com.daebangg.sayroam.auth.domain.AuthenticatedAccount;
+import com.daebangg.sayroam.destination.infrastructure.persistence.DestinationJpaRepository;
+import com.daebangg.sayroam.global.exception.BusinessException;
+import com.daebangg.sayroam.notification.application.dto.NotificationListQuery;
+import com.daebangg.sayroam.notification.application.service.NotificationService;
+import com.daebangg.sayroam.notification.domain.NotificationTargetType;
+import com.daebangg.sayroam.notification.domain.NotificationType;
+import com.daebangg.sayroam.recruitment.application.dto.RecruitmentApplicationResult;
+import com.daebangg.sayroam.recruitment.application.dto.RecruitmentDetailResult;
+import com.daebangg.sayroam.recruitment.application.dto.RecruitmentSummaryResult;
+import com.daebangg.sayroam.recruitment.application.dto.SaveRecruitmentCommand;
+import com.daebangg.sayroam.recruitment.application.service.RecruitmentApplicationService;
+import com.daebangg.sayroam.recruitment.application.service.RecruitmentChatService;
+import com.daebangg.sayroam.recruitment.application.service.RecruitmentService;
+import com.daebangg.sayroam.recruitment.domain.RecruitmentApplication.Decision;
+import com.daebangg.sayroam.recruitment.domain.RecruitmentApplication.Status;
+import com.daebangg.sayroam.recruitment.domain.error.RecruitmentErrorCode;
+import com.daebangg.sayroam.room.application.service.RoomService;
+import com.daebangg.sayroam.support.DatabaseIntegrationTest;
+import com.daebangg.sayroam.user.domain.Role;
+import com.daebangg.sayroam.user.domain.User;
+import com.daebangg.sayroam.user.infrastructure.persistence.UserJpaRepository;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@AutoConfigureMockMvc
+@TestPropertySource(properties = "app.recruitment.enabled=true")
+@Transactional
+class RecruitmentApplicationServiceTest extends DatabaseIntegrationTest {
+    private static final String APPLICATIONS = "/api/recruitments/{recruitmentId}/applications";
+    private static final String APPLICATION = "/api/recruitment-applications/{id}";
+
+    @Autowired MockMvc mvc;
+    @Autowired UserJpaRepository userRepository;
+    @Autowired DestinationJpaRepository destinationRepository;
+    @Autowired RecruitmentService recruitmentService;
+    @Autowired RecruitmentChatService recruitmentChatService;
+    @Autowired RecruitmentApplicationService applicationService;
+    @Autowired RoomService roomService;
+    @Autowired NotificationService notificationService;
+    @Autowired EntityManager entityManager;
+    @Autowired JdbcTemplate jdbc;
+
+    private final LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
+    private long host;
+    private long guest;
+    private long other;
+    private long postId;
+    private long roomId;
+
+    @BeforeEach
+    void setUp() {
+        host = user("방장");
+        guest = user("신청자");
+        other = user("다른 회원");
+        postId = recruitmentService.create(host, command(3, 2)).recruitment().recruitmentId();
+        roomId = recruitmentChatService.open(guest, postId).roomId();
+    }
+
+    @Test
+    void 신청과_수락을_알리고_멤버_추가와_정원_마감을_함께_처리한다() throws Exception {
+        mvc.perform(post(APPLICATIONS, postId).with(as(guest)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("PENDING"));
+        long id = applicationService.findMine(guest).getFirst().applicationId();
+        assertAlert(host, id, NotificationType.RECRUITMENT_APPLIED);
+        mvc.perform(get(APPLICATIONS, postId).with(as(host)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].applicant.userId").value(guest));
+        mvc.perform(get(APPLICATION, id).with(as(guest)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.roomId").value(roomId));
+        mvc.perform(patch(APPLICATION, id).with(as(host)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACCEPTED\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACCEPTED"));
+        flush();
+        assertAlert(guest, id, NotificationType.RECRUITMENT_ACCEPTED);
+        assertThat(recruitmentService.find(guest, postId).recruitment().status())
+                .isEqualTo(RecruitmentSummaryResult.Status.CLOSED);
+        assertThat(recruitmentChatService.find(host, roomId).participation())
+                .isEqualTo(RecruitmentDetailResult.Participation.MEMBER);
+        assertThat(recruitmentService.findMembersForHost(host, postId)).singleElement()
+                .satisfies(member -> assertThat(member.member().userId()).isEqualTo(guest));
+        mvc.perform(delete(APPLICATION, id).with(as(guest))).andExpect(status().isConflict());
+        mvc.perform(post(APPLICATIONS, postId).with(as(guest))).andExpect(status().isConflict());
+    }
+
+    @Test
+    void 철회_후_재신청은_새_이력으로_남고_거절은_멤버로_추가하지_않는다() throws Exception {
+        long first = applicationService.apply(guest, postId).applicationId();
+        mvc.perform(delete(APPLICATION, first).with(as(guest)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WITHDRAWN"));
+        long second = applicationService.apply(guest, postId).applicationId();
+        assertThat(second).isNotEqualTo(first);
+        assertThat(applicationService.respond(host, second, Decision.REJECTED).status()).isEqualTo(Status.REJECTED);
+        assertAlert(guest, second, NotificationType.RECRUITMENT_REJECTED);
+        mvc.perform(get("/api/recruitment-applications/me").with(as(guest)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("REJECTED"))
+                .andExpect(jsonPath("$[1].status").value("WITHDRAWN"));
+        assertThat(recruitmentService.findMembersForHost(host, postId)).isEmpty();
+        assertThat(applicationService.findMine(other)).isEmpty();
+        assertThatThrownBy(() -> applicationService.respond(host, first, Decision.ACCEPTED))
+                .isInstanceOf(BusinessException.class).extracting("errorCode")
+                .isEqualTo(RecruitmentErrorCode.RECRUITMENT_APPLICATION_NOT_PENDING);
+    }
+
+    @Test
+    void 중복과_다른_사람의_신청_조회_및_처리를_차단한다() throws Exception {
+        long id = applicationService.apply(guest, postId).applicationId();
+        mvc.perform(post(APPLICATIONS, postId).with(as(guest))).andExpect(status().isConflict());
+        mvc.perform(post(APPLICATIONS, postId).with(as(host))).andExpect(status().isForbidden());
+        mvc.perform(post(APPLICATIONS, postId).with(as(other))).andExpect(status().isForbidden());
+        mvc.perform(get(APPLICATION, id).with(as(other))).andExpect(status().isNotFound());
+        mvc.perform(get(APPLICATIONS, postId).with(as(guest))).andExpect(status().isForbidden());
+        mvc.perform(delete(APPLICATION, id).with(as(host))).andExpect(status().isNotFound());
+        mvc.perform(patch(APPLICATION, id).with(as(guest)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACCEPTED\"}")).andExpect(status().isForbidden());
+        mvc.perform(patch(APPLICATION, id).with(as(host)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PENDING\"}")).andExpect(status().isBadRequest());
+        assertThat(applicationService.find(host, id).status()).isEqualTo(Status.PENDING);
+    }
+
+    @Test
+    void 신청_API는_모집글_ID만_경로로_받는다() throws Exception {
+        String path = "$.paths['/api/recruitments/{recruitmentId}/applications']";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(path + ".post.operationId").value("applyForRecruitment"))
+                .andExpect(jsonPath(path + ".post.parameters[0].name").value("recruitmentId"))
+                .andExpect(jsonPath(path + ".post.requestBody").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/recruitment-chats/{roomId}/applications']").doesNotExist());
+    }
+
+    @Test
+    void 다른_글의_채팅방만_있으면_새_방을_만들거나_신청하지_않는다() throws Exception {
+        long anotherPost = recruitmentService.create(host, command(5, 2)).recruitment().recruitmentId();
+        mvc.perform(post(APPLICATIONS, anotherPost).with(as(guest))).andExpect(status().isForbidden());
+        assertThat(roomService.findRoomIds(guest)).containsExactly(roomId);
+        assertThat(applicationService.findMine(guest)).isEmpty();
+    }
+
+    @Test
+    void 같은_글에_여러_문의자가_있어도_신청자의_대화방에만_연결한다() throws Exception {
+        long otherRoom = recruitmentChatService.open(other, postId).roomId();
+        mvc.perform(get("/api/recruitment-chats/{roomId}", otherRoom).with(as(other)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recruitment.recruitmentId").value(postId));
+        mvc.perform(post(APPLICATIONS, postId).with(as(other)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.recruitmentId").value(postId))
+                .andExpect(jsonPath("$.roomId").value(otherRoom))
+                .andExpect(jsonPath("$.applicant.userId").value(other));
+        assertThat(recruitmentChatService.find(host, roomId).application()).isNull();
+        assertThat(recruitmentChatService.find(host, otherRoom).application()).isNotNull();
+    }
+
+    @Test
+    void 채팅방에서_나간_회원은_신청할_수_없다() throws Exception {
+        roomService.leave(roomId, guest);
+        flush();
+        mvc.perform(post(APPLICATIONS, postId).with(as(guest))).andExpect(status().isForbidden());
+        assertThat(roomService.findJoinedUserIds(roomId)).containsExactly(host);
+        assertThat(applicationService.findMine(guest)).isEmpty();
+    }
+
+    @Test
+    void 자진_탈퇴는_다시_신청할_수_있지만_모집에서_내보낸_회원은_막는다() throws Exception {
+        long first = applicationService.apply(guest, postId).applicationId();
+        applicationService.respond(host, first, Decision.ACCEPTED);
+        recruitmentService.leave(guest, postId);
+        flush();
+        long second = applicationService.apply(guest, postId).applicationId();
+        applicationService.respond(host, second, Decision.ACCEPTED);
+        recruitmentService.removeMember(host, postId, guest);
+        flush();
+        mvc.perform(post(APPLICATIONS, postId).with(as(guest))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void 기간이_변경되면_대기_신청만_취소하고_새로_신청할_수_있다() {
+        long id = applicationService.apply(guest, postId).applicationId();
+        recruitmentService.update(host, postId, command(3, 3));
+        assertThat(applicationService.find(guest, id).status()).isEqualTo(Status.PENDING);
+        recruitmentService.update(host, postId, command(4, 3));
+        flush();
+        assertThat(applicationService.find(guest, id).status()).isEqualTo(Status.CONDITIONS_CHANGED);
+        assertAlert(guest, id, NotificationType.RECRUITMENT_PLAN_CHANGED);
+        assertThat(recruitmentChatService.find(host, roomId).participation())
+                .isEqualTo(RecruitmentDetailResult.Participation.NONE);
+        assertThat(applicationService.apply(guest, postId).applicationId()).isNotEqualTo(id);
+    }
+
+    @Test
+    void 확정_시_남은_신청만_마감하고_수락_이력은_보존한다() {
+        long accepted = applicationService.apply(guest, postId).applicationId();
+        recruitmentChatService.open(other, postId);
+        long pending = applicationService.apply(other, postId).applicationId();
+        applicationService.respond(host, accepted, Decision.ACCEPTED);
+        assertThat(applicationService.find(other, pending).status()).isEqualTo(Status.PENDING);
+        recruitmentService.confirm(host, postId);
+        flush();
+        assertThat(applicationService.find(guest, accepted).status()).isEqualTo(Status.ACCEPTED);
+        assertThat(jdbc.queryForObject("select status from recruitment_application where id = ?", String.class, pending))
+                .isEqualTo("CLOSED");
+    }
+
+    @Test
+    void 기간이_만료되면_상세와_목록에_만료로_표시하고_응답과_철회를_막는다() throws Exception {
+        long id = applicationService.apply(guest, postId).applicationId();
+        jdbc.update("update recruitment set start_date = ?, end_date = ? where id = ?",
+                today.minusDays(3), today.minusDays(1), postId);
+        flush();
+        assertThat(applicationService.find(host, id).status()).isEqualTo(Status.EXPIRED);
+        assertThat(applicationService.findMine(guest).getFirst().status()).isEqualTo(Status.EXPIRED);
+        mvc.perform(delete(APPLICATION, id).with(as(guest))).andExpect(status().isConflict());
+        mvc.perform(patch(APPLICATION, id).with(as(host)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ACCEPTED\"}")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void 글을_삭제하면_대기_신청을_닫고_조회에서_제외한다() throws Exception {
+        long id = applicationService.apply(guest, postId).applicationId();
+        recruitmentService.delete(host, postId);
+        flush();
+        assertThat(jdbc.queryForObject("select status from recruitment_application where id = ?", String.class, id))
+                .isEqualTo("CLOSED");
+        assertThat(applicationService.findMine(guest)).isEmpty();
+        mvc.perform(get(APPLICATION, id).with(as(guest))).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void 마지막_자리에_동시에_수락해도_한_명만_추가된다() throws Exception {
+        long otherRoom = recruitmentChatService.open(other, postId).roomId();
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            long first = applicationService.apply(guest, postId).applicationId();
+            long second = applicationService.apply(other, postId).applicationId();
+            CountDownLatch start = new CountDownLatch(1);
+            Future<Boolean> one = pool.submit(() -> accept(start, first));
+            Future<Boolean> two = pool.submit(() -> accept(start, second));
+            start.countDown();
+            assertThat(List.of(one.get(15, TimeUnit.SECONDS), two.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(true, false);
+            assertThat(applicationService.findReceived(host, postId)).extracting(RecruitmentApplicationResult::status)
+                    .containsExactlyInAnyOrder(Status.ACCEPTED, Status.PENDING);
+            assertThat(recruitmentService.findMembersForHost(host, postId)).hasSize(1);
+        } finally {
+            jdbc.update("delete from notification where receiver_id in (?, ?, ?)", host, guest, other);
+            jdbc.update("delete from recruitment_application where room_id in (?, ?)", roomId, otherRoom);
+            jdbc.update("delete from recruitment_chat where recruitment_id = ?", postId);
+            jdbc.update("delete from recruitment_member where recruitment_id = ?", postId);
+            jdbc.update("delete from recruitment where id = ?", postId);
+            jdbc.update("delete from room_member where room_id in (?, ?)", roomId, otherRoom);
+            jdbc.update("delete from room where id in (?, ?)", roomId, otherRoom);
+            jdbc.update("delete from users where id in (?, ?, ?)", host, guest, other);
+        }
+    }
+
+    private boolean accept(CountDownLatch start, long id) throws InterruptedException {
+        start.await();
+        try {
+            applicationService.respond(host, id, Decision.ACCEPTED);
+            return true;
+        } catch (BusinessException exception) {
+            assertThat(exception.getErrorCode()).isEqualTo(RecruitmentErrorCode.RECRUITMENT_FULL);
+            return false;
+        }
+    }
+
+    private void assertAlert(long userId, long id, NotificationType type) {
+        assertThat(notificationService.findAll(new NotificationListQuery(userId, null, 20, false)))
+                .filteredOn(alert -> alert.type() == type && alert.targetType() == NotificationTargetType.RECRUITMENT_APPLICATION
+                        && alert.targetId() == id).hasSize(1);
+    }
+
+    private SaveRecruitmentCommand command(int start, int capacity) {
+        long destination = destinationRepository.findActiveByName("제주").getFirst().getId();
+        return new SaveRecruitmentCommand(destination, today.plusDays(start), today.plusDays(start + 2),
+                capacity, null, null, null, "함께 가요", "제주 여행",
+                Map.of("planning", 1, "daily-pace", 2, "time-together", 3, "spending", 4));
+    }
+
+    private long user(String nickname) {
+        return userRepository.save(User.builder().nickname(nickname).role(Role.USER).build()).getId();
+    }
+
+    private void flush() {
+        entityManager.flush();
+        entityManager.clear();
+    }
+
+    private RequestPostProcessor as(long id) {
+        var account = new AuthenticatedAccount(id, "user@example.com", "회원", null, Role.USER, 0L);
+        return authentication(new UsernamePasswordAuthenticationToken(account, null, List.of()));
+    }
+}

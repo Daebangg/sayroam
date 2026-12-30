@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 인증 (`auth`) | [인증](domain/auth/README.md) | 가입·이메일 인증·로그인·갱신·로그아웃·소셜 인증·계정 관리 |
 | 회원 (`user`) | [회원](domain/user/README.md) | 회원 생성·계정 상태 변경·본인 정보·프로필 사진·로그인 수단 |
-| 동행 (`companion`) | [동행](domain/companion/README.md) | 모집·후보 조회·요청·수락·백그라운드 탐색·모집별 스타일 |
+| 동행 (`companion`) | [동행](domain/companion/README.md) | 모집·후보 조회·요청·수락·모집별 스타일 |
 | 알림 (`notification`) | [알림](domain/notification/README.md) | 목록·개수·읽음 상태·삭제·생성 정책 |
 | 여행 (`trip`) | [여행](domain/trip/README.md) | 여행·초대·참여·장소 관리 |
 | 방 (`room`) | [방](domain/room/README.md) | 방 유형·참여·나가기·멤버 |

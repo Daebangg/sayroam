@@ -1,6 +1,6 @@
 # SayRoam
 
-여행 계획·롬 메이트 매칭·채팅을 제공하는 프로젝트입니다.
+여행 계획·동행 모집·채팅을 제공하는 프로젝트입니다.
 코드 작성 규칙과 도메인·개발 문서는 [아키텍처](backend/docs/architecture/README.md),
 이슈·브랜치·커밋·PR 작업은 [AGENTS.md](AGENTS.md)를 기준으로 합니다.
 

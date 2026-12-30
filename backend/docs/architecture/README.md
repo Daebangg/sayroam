@@ -86,7 +86,7 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
 - 도메인과 무관한 웹소켓 연결 기반은 계층을 나누지 않고 `global/websocket`에 둡니다. 엔드포인트·내장 브로커 설정(`WebSocketConfig`), 인증(`StompAuthInterceptor`)·경로 권한(`StompAuthorizationInterceptor`) 인터셉터, 구독 RECEIPT 보완, 연결 principal, 에러 프레임 변환, 서버 측 연결 종료(`StompSessionCloser`), 토큰 만료·로그인 무효화 시 종료, 회원별 이벤트 전송(`UserEventSender`)과 이벤트 형식(`UserEvent`, `EventType`, `EventPayload`)이 대상입니다. global은 도메인 규칙을 모르며, 받을 회원은 호출한 쪽이 정합니다.
 - 커밋된 도메인 이벤트를 클라이언트 실시간 이벤트로 내보내는 리스너는 각 도메인의 `presentation/event/`에 두고, payload는 `presentation/dto/`에 둡니다(예: `ChatMessagePushListener`, `RoomMemberPushListener`). 리스너는 받을 회원을 application 서비스에 묻고 `UserEventSender`로 보내며, 업무 판단은 하지 않습니다. REST 응답과 같은 표현이면 응답 DTO를 payload로 재사용합니다. 목적지·이벤트 형식·종료 코드 계약은 [실시간 연결](../infrastructure/websocket.md)을 따릅니다.
 - 서버 안에서 발행된 도메인 이벤트에 반응해 조회·판단을 거쳐 다른 서비스나 out 포트를 호출하는 리스너는 `application/listener/`에 둡니다.
-- 주기 실행처럼 서비스를 시작시키는 백그라운드 진입점은 `presentation/scheduling/`에 둡니다. 이벤트·주기 실행을 함께 받아 작업을 돌리는 워커(`CompanionMatchingWorker`)도 여기에 둡니다. 작업 선점·재시도·트랜잭션은 application 서비스가 담당합니다.
+- 주기 실행처럼 서비스를 시작시키는 백그라운드 진입점은 `presentation/scheduling/`에 둡니다. 작업 선점·재시도·트랜잭션은 application 서비스가 담당합니다.
 
 ### DTO 이름
 
