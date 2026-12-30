@@ -213,7 +213,6 @@
         "unscheduled": "가고 싶은 장소",
         "unscheduledEmpty": "일차를 정하지 않은 장소가 여기에 모여요.",
         "dockLabel": "일정 바로가기",
-        "emptyDay": "아직 담은 장소가 없어요.",
         "addPlace": "장소 추가",
         "searchLabel": "장소 검색",
         "searchPlaceholder": "장소 이름으로 찾기",
@@ -294,7 +293,9 @@
         "inviteKakaoFailed": "카카오톡 공유를 열지 못했어요. 링크를 복사해 보내 주세요.",
         "inviteCopied": "초대 링크를 복사했어요",
         "inviteCopyFailed": "링크를 복사하지 못했어요. 직접 선택해 복사해 주세요.",
-        "inviteFailed": "초대 링크를 불러오지 못했어요. 다시 시도해 주세요."
+        "inviteFailed": "초대 링크를 불러오지 못했어요. 다시 시도해 주세요.",
+        "placeCount_one": "{{count}}곳",
+        "placeCount_other": "{{count}}곳"
     },
     "join": {
         "heading": "여행 초대",

@@ -32,7 +32,7 @@ type PlaceDragOptions = {
 
 /** 손잡이를 이만큼 움직여야 끌기로 본다. */
 const DRAG_THRESHOLD = 4;
-/** 일정 영역에서 이만큼까지 벗어나도 놓을 수 있다. 왼쪽으로 튀어나온 손잡이를 포함한다. */
+/** 일정 영역에서 이만큼까지 벗어나도 놓을 수 있다. */
 const DROP_MARGIN = 40;
 /** 스크롤 영역의 위아래 끝에서 이 안에 들어오면 자동으로 스크롤한다. */
 const SCROLL_EDGE = 96;
@@ -64,11 +64,20 @@ function targetAt(
         ({ key }) => (rect(tripSectionId(key))?.top ?? Infinity) <= y,
     );
     if (!section) return null;
-    const centers = section.places
-        .filter((other) => other !== place)
-        .map((other) => {
-            const row = rect(tripPlaceId(other.tripPlaceId));
-            return row ? row.top + row.height / 2 : Infinity;
+    const rows = section.places.map((other) => ({
+        other,
+        row: rect(tripPlaceId(other.tripPlaceId)),
+    }));
+    // 미정 장소는 넓은 화면에서 두 칸씩 놓이므로 같은 줄에서는 가로 위치로 앞뒤를 정한다.
+    const sideBySide = rows.length > 1 && rows[0]?.row?.top === rows[1]?.row?.top;
+    const centers = rows
+        .filter(({ other }) => other !== place)
+        .map(({ row }) => {
+            // 접힌 일차에 놓으면 마지막에 넣는다.
+            if (!row) return -Infinity;
+            if (!sideBySide) return row.top + row.height / 2;
+            const passed = y > row.bottom || (y >= row.top && x > row.left + row.width / 2);
+            return passed ? -Infinity : Infinity;
         });
     return { key: section.key, order: dropOrder(centers, y) };
 }

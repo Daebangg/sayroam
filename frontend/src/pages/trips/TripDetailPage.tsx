@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useOutletContext, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ButtonLink, Button, PageState, Toast, type ToastTone } from "@/components/ui";
@@ -6,8 +7,8 @@ import { loadKakaoShare, shareInvitation } from "@/components/features/travel/ka
 import { PlaceAddBox } from "@/components/features/travel/PlaceAddBox";
 import { TripChatPanel } from "@/components/features/travel/TripChatPanel";
 import { TripDayDock } from "@/components/features/travel/TripDayDock";
-import { TripInvitePanel } from "@/components/features/travel/TripInvitePanel";
 import { TripHeader } from "@/components/features/travel/TripHeader";
+import { TripInvitePanel } from "@/components/features/travel/TripInvitePanel";
 import { TripItinerary } from "@/components/features/travel/TripItinerary";
 import { TripMap } from "@/components/features/travel/TripMap";
 import { TripMapLayers } from "@/components/features/travel/TripMapLayers";
@@ -132,6 +133,15 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         [sections, hidden],
     );
     const [activeKey, setActiveKey] = useState(sections[0]?.key ?? "");
+    // 처음에는 장소가 있는 일차와 첫 일차, 미정만 펼친다. 이후에는 회원이 접고 편 상태를 따른다.
+    const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(
+        () =>
+            new Set(
+                sections
+                    .filter(({ day, places }) => places.length > 0 || day === 1 || day === null)
+                    .map(({ key }) => key),
+            ),
+    );
     const [highlighted, setHighlighted] = useState<number | null>(null);
     const [focus, setFocus] = useState<{ placeId: number; seq: number } | null>(null);
     const [addingKey, setAddingKey] = useState<string | null>(null);
@@ -163,6 +173,15 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         setNotice((previous) => ({ id: (previous?.id ?? 0) + 1, message, tone }));
     }
 
+    function changeOpen(key: string, open: boolean) {
+        setOpenKeys((current) => {
+            const next = new Set(current);
+            if (open) next.add(key);
+            else next.delete(key);
+            return next;
+        });
+    }
+
     function showOnMap(placeId: number) {
         const section = sections.find((item) =>
             item.places.some((place) => place.tripPlaceId === placeId),
@@ -177,14 +196,24 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     }
 
     function revealInList(placeId: number) {
-        setHighlighted(placeId);
+        const section = sections.find(({ places }) =>
+            places.some((place) => place.tripPlaceId === placeId),
+        );
+        // 접힌 일차의 장소도 스크롤할 수 있게 먼저 펼쳐 그린다.
+        flushSync(() => {
+            if (section) changeOpen(section.key, true);
+            setHighlighted(placeId);
+        });
         document
             .getElementById(tripPlaceId(placeId))
             ?.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
     function goToSection(key: string) {
-        setActiveKey(key);
+        flushSync(() => {
+            setActiveKey(key);
+            changeOpen(key, true);
+        });
         document
             .getElementById(tripSectionId(key))
             ?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -196,6 +225,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     function openAdd(key: string) {
         addSession.current += 1;
         setAddingKey(key);
+        changeOpen(key, true);
         setQuery("");
         setPicking(null);
     }
@@ -295,6 +325,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         section: TripSection,
         order: number,
     ): Promise<boolean> {
+        changeOpen(section.key, true);
         const result = await detail.movePlace(place.tripPlaceId, section.day, order);
         // 옮긴 결과는 목록에 바로 보이므로 되돌렸거나 일정이 달라졌을 때만 알린다.
         if (result === "failed") notify(t("tripDetail.moveFailed"), "error");
@@ -335,6 +366,8 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     onMovePlace={movePlace}
                     changeDisabled={detail.adding || detail.deleting || detail.moving}
                     onActiveChange={setActiveKey}
+                    openKeys={openKeys}
+                    onOpenChange={changeOpen}
                     addingKey={addingKey}
                     onStartAdd={openAdd}
                     addBox={

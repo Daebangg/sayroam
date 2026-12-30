@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Button, DragPreview, Icon } from "@/components/ui";
 import { formatDayDate } from "@/i18n/locale";
 import type { TripPlace } from "@/hooks/trip.types";
+import { placeCategoryIcon } from "./placeCategoryIcon";
 import { isSameTarget } from "./placeTarget";
 import { tripPlaceId, tripSectionId, type TripSection } from "./tripDays";
 import { usePlaceDrag } from "./usePlaceDrag";
@@ -24,6 +25,9 @@ type TripItineraryProps = {
     changeDisabled: boolean;
     /** 화면에서 지금 읽고 있는 일차가 바뀌면 알린다. */
     onActiveChange: (key: string) => void;
+    /** 펼친 일차 */
+    openKeys: ReadonlySet<string>;
+    onOpenChange: (key: string, open: boolean) => void;
     addingKey: string | null;
     onStartAdd: (key: string) => void;
     /** 장소를 추가 중인 일차에 띄우는 추가 상자 */
@@ -75,6 +79,23 @@ function PlaceRow({
             className={`trip-place-row${lifted ? " is-lifted" : ""}${drop ? ` is-drop-${drop}` : ""}`}
         >
             <Button
+                variant="plain"
+                className={`trip-place${highlighted ? " is-highlighted" : ""}`}
+                aria-label={t("tripDetail.focusPlace", { name: place.name })}
+                onClick={onFocus}
+            >
+                <PlacePin order={order} tone={tone} />
+                <span className="trip-place__thumbnail">
+                    <Icon name={placeCategoryIcon(place.category)} />
+                </span>
+                <span className="trip-place__body">
+                    <span className="trip-place__name">{place.name}</span>
+                    <span className="trip-place__note">
+                        {detail ? `${category} · ${detail}` : category}
+                    </span>
+                </span>
+            </Button>
+            <Button
                 {...handleProps}
                 variant="plain"
                 className="trip-place-row__handle"
@@ -84,20 +105,6 @@ function PlaceRow({
                 aria-disabled={changeDisabled}
             >
                 <Icon name="grip" />
-            </Button>
-            <Button
-                variant="plain"
-                className={`trip-place${highlighted ? " is-highlighted" : ""}`}
-                aria-label={t("tripDetail.focusPlace", { name: place.name })}
-                onClick={onFocus}
-            >
-                <PlacePin order={order} tone={tone} />
-                <span className="trip-place__body">
-                    <span className="trip-place__name">{place.name}</span>
-                    <span className="trip-place__note">
-                        {detail ? `${category} · ${detail}` : category}
-                    </span>
-                </span>
             </Button>
             <Button
                 variant="ghost"
@@ -120,6 +127,8 @@ export function TripItinerary({
     onMovePlace,
     changeDisabled,
     onActiveChange,
+    openKeys,
+    onOpenChange,
     addingKey,
     onStartAdd,
     addBox,
@@ -144,9 +153,8 @@ export function TripItinerary({
     useEffect(() => {
         if (!drag || drag.start) return;
         const mark =
-            root.current?.querySelector(
-                ".is-drop-before, .is-drop-after, .is-drop-target .trip-day__empty",
-            ) ?? root.current?.querySelector(".is-lifted");
+            root.current?.querySelector(".is-drop-before, .is-drop-after") ??
+            root.current?.querySelector(".is-drop-target .trip-day__heading, .is-lifted");
         mark?.scrollIntoView({ block: "nearest" });
     }, [drag]);
 
@@ -197,6 +205,9 @@ export function TripItinerary({
             {sections.map((section) => {
                 const unscheduled = section.day === null;
                 const dropping = drop?.key === section.key;
+                // 키보드로 옮길 때는 접힌 일차도 펼쳐 놓을 자리를 보여 준다.
+                const open = openKeys.has(section.key) || (dropping && !drag?.start);
+                const contentId = `${tripSectionId(section.key)}-places`;
                 const others = dropping
                     ? section.places.filter((place) => place !== drag?.place)
                     : [];
@@ -207,61 +218,104 @@ export function TripItinerary({
                         key={section.key}
                         id={tripSectionId(section.key)}
                         data-section={section.key}
-                        className={`trip-day${unscheduled ? " trip-day--unscheduled" : ""}${dropping ? " is-drop-target" : ""}`}
+                        className={`trip-day${unscheduled ? " trip-day--unscheduled" : ""}${open ? " is-open" : ""}${dropping ? " is-drop-target" : ""}`}
                     >
                         <div className="trip-day__heading">
                             <h3>
-                                {unscheduled
-                                    ? t("tripDetail.unscheduled")
-                                    : t("tripDetail.dayTitle", { day: section.day })}
-                            </h3>
-                            {section.date && <span>{formatDayDate(language, section.date)}</span>}
-                        </div>
-                        {section.places.length > 0 ? (
-                            <ol className="trip-day__places">
-                                {section.places.map((place, index) => (
-                                    <PlaceRow
-                                        key={place.tripPlaceId}
-                                        place={place}
-                                        order={index + 1}
-                                        tone={section.tone}
-                                        highlighted={place.tripPlaceId === highlightedPlaceId}
-                                        onFocus={() => onFocusPlace(place.tripPlaceId)}
-                                        onDelete={() => onDeletePlace(place)}
-                                        changeDisabled={changeDisabled}
-                                        lifted={place === drag?.place}
-                                        drop={
-                                            place === next
-                                                ? "before"
-                                                : place === last
-                                                  ? "after"
-                                                  : null
-                                        }
-                                        handleProps={handleProps(place)}
+                                <Button
+                                    variant="plain"
+                                    className="trip-day__toggle"
+                                    aria-expanded={open}
+                                    aria-controls={contentId}
+                                    onClick={() => onOpenChange(section.key, !open)}
+                                >
+                                    {unscheduled && <Icon name="bookmark" />}
+                                    <span className="trip-day__title">
+                                        {unscheduled
+                                            ? t("tripDetail.unscheduled")
+                                            : t("tripDetail.dayTitle", { day: section.day })}
+                                    </span>
+                                    {section.date && (
+                                        <span className="trip-day__date">
+                                            {formatDayDate(language, section.date)}
+                                        </span>
+                                    )}
+                                    {section.places.length > 0 && (unscheduled || !open) && (
+                                        <span className="trip-day__count">
+                                            {t("tripDetail.placeCount", {
+                                                count: section.places.length,
+                                            })}
+                                        </span>
+                                    )}
+                                    <Icon
+                                        name="chevron"
+                                        variant="outline"
+                                        className="trip-day__chevron"
                                     />
-                                ))}
-                            </ol>
-                        ) : (
-                            <p className="trip-day__empty">
-                                {t(
-                                    unscheduled
-                                        ? "tripDetail.unscheduledEmpty"
-                                        : "tripDetail.emptyDay",
-                                )}
-                            </p>
-                        )}
-                        {addingKey === section.key ? (
-                            addBox
-                        ) : (
-                            <Button
-                                variant="plain"
-                                className="trip-day__add"
-                                onClick={() => onStartAdd(section.key)}
-                            >
-                                <Icon name="plus" variant="outline" />
-                                {t("tripDetail.addPlace")}
-                            </Button>
-                        )}
+                                </Button>
+                            </h3>
+                            {!open && (
+                                <Button
+                                    variant="ghost"
+                                    className="icon-button trip-day__quick-add"
+                                    aria-label={t("tripDetail.addPlace")}
+                                    onClick={() => onStartAdd(section.key)}
+                                >
+                                    <Icon name="plus" variant="outline" />
+                                </Button>
+                            )}
+                        </div>
+                        <div id={contentId} className="trip-day__content" hidden={!open}>
+                            {open && (
+                                <>
+                                    {section.places.length > 0 ? (
+                                        <ol className="trip-day__places">
+                                            {section.places.map((place, index) => (
+                                                <PlaceRow
+                                                    key={place.tripPlaceId}
+                                                    place={place}
+                                                    order={index + 1}
+                                                    tone={section.tone}
+                                                    highlighted={
+                                                        place.tripPlaceId === highlightedPlaceId
+                                                    }
+                                                    onFocus={() => onFocusPlace(place.tripPlaceId)}
+                                                    onDelete={() => onDeletePlace(place)}
+                                                    changeDisabled={changeDisabled}
+                                                    lifted={place === drag?.place}
+                                                    drop={
+                                                        place === next
+                                                            ? "before"
+                                                            : place === last
+                                                              ? "after"
+                                                              : null
+                                                    }
+                                                    handleProps={handleProps(place)}
+                                                />
+                                            ))}
+                                        </ol>
+                                    ) : (
+                                        unscheduled && (
+                                            <p className="trip-day__empty">
+                                                {t("tripDetail.unscheduledEmpty")}
+                                            </p>
+                                        )
+                                    )}
+                                    {addingKey === section.key ? (
+                                        addBox
+                                    ) : (
+                                        <Button
+                                            variant="plain"
+                                            className="trip-day__add"
+                                            onClick={() => onStartAdd(section.key)}
+                                        >
+                                            <Icon name="plus" variant="outline" />
+                                            {t("tripDetail.addPlace")}
+                                        </Button>
+                                    )}
+                                </>
+                            )}
+                        </div>
                     </div>
                 );
             })}
