@@ -682,7 +682,13 @@
             "style-budget-worthwhile": "쓸 땐 쓰기",
             "style-budget-experiences": "돈보다 경험",
             "conversation": "대화",
-            "compass": "나침반"
+            "compass": "나침반",
+            "place-attraction": "관광지",
+            "place-activity": "레포츠",
+            "place-culture": "문화시설",
+            "place-shopping": "쇼핑",
+            "place-lodging": "숙박",
+            "place-restaurant": "음식점"
         },
         "saveTrip": "{{title}} 북마크",
         "customControls": "여행 입력",

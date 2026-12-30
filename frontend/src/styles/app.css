@@ -11076,7 +11076,9 @@ body:has(.matching-details-panel) .mockup-toolbar {
     object-fit: cover;
 }
 .place-add-box__thumbnail.icon {
-    padding: 12px;
+    padding: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg);
 }
 .place-add-box__result > span {
     display: grid;
