@@ -10738,23 +10738,43 @@ body:has(.matching-details-panel) .mockup-toolbar {
     --pin-fg: #1e3c6b;
 }
 .trip-detail {
+    --trip-bg: var(--bg);
     display: grid;
-    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+    /* 첫 칸은 일차 바로가기 자리다. 지도는 전체의 45%를 유지한다. */
+    grid-template-columns: 80px minmax(0, calc(55% - 80px)) minmax(0, 1fr);
     height: calc(100svh - 64px);
+    background: var(--trip-bg);
 }
 .trip-detail__panel {
     display: grid;
+    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    gap: 28px;
+    gap: 22px;
     overflow-y: auto;
-    padding: 24px 28px 48px 100px;
+    scrollbar-width: none;
+    padding-bottom: 40px;
     border-right: 1px solid var(--border);
-    background: var(--bg);
+    background: var(--trip-bg);
 }
-/* 밝은 테마의 여행 상세는 상단 메뉴까지 흰 바탕을 쓴다. */
-:root[data-theme="light"] .app-shell:has(.trip-detail),
-:root[data-theme="light"] .trip-detail__panel {
+.trip-detail__panel::-webkit-scrollbar {
+    display: none;
+}
+/* 밝은 테마의 여행 상세는 상단 메뉴를 희게, 본문 바탕은 흰 블록이 구분되게 옅은 회색으로 둔다. */
+:root[data-theme="light"] .app-shell:has(.trip-detail) {
     background: var(--surface);
+}
+:root[data-theme="light"] .trip-detail {
+    --trip-bg: #f1f4f8;
+}
+/* 밝은 테마의 일정은 글자·선·강조색을 한 단계 가볍게 쓴다. */
+:root[data-theme="light"] .trip-detail__panel > * {
+    --text: #22304a;
+    --secondary-text: #62718b;
+    --border: #eef2f9;
+    --active-bg: #eff5ff;
+    --accent-text: #3568c0;
+    color: var(--text);
 }
 :root[data-theme="light"] .app-shell:has(.trip-detail) .site-header::before {
     --bg: var(--surface);
@@ -10802,14 +10822,82 @@ body:has(.matching-details-panel) .mockup-toolbar {
     color: var(--accent-text);
 }
 .trip-title {
+.trip-header__cover {
+    position: relative;
+    height: 180px;
+    overflow: hidden;
+    border-radius: 18px 0 0;
+}
+/* 그림 왼쪽의 문구용 여백이 비어 보이지 않게 오른쪽 풍경을 크게 맞춘다. */
+.trip-header__cover .travel-artwork {
+    position: absolute;
+    right: 0;
+    width: 150%;
+    max-width: none;
+    object-position: 100% 45%;
+}
+/* 도시·섬 그림은 여백이 없는 벡터라 확대하지 않고 물가가 보이는 아래쪽을 맞춘다. */
+.trip-header__cover svg.travel-artwork {
+    bottom: -12px;
+    width: 100%;
+    height: auto;
+    min-height: 100%;
+}
+:root[data-theme="dark"] .trip-header__cover .travel-artwork {
+    filter: brightness(0.86);
+}
+/* 제목 블록은 그림 아래쪽에 걸쳐 놓는다. */
+.trip-header__card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 150px;
+    margin: -100px 24px 0;
+    padding: 16px 24px 18px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: 0 10px 28px #1a31541a;
+}
+.trip-day__add:hover {
+    background: color-mix(in srgb, var(--active-bg) 88%, var(--primary));
+}
+.trip-header__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin: auto 0 0;
+    padding: 10px 0 0;
+    color: var(--secondary-text);
+    font-size: 18px;
+    list-style: none;
+}
+.trip-header__facts li {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
+}
+/* 멤버 수는 블록 오른쪽 끝에 둔다. */
+.trip-header__facts .trip-header__members {
+    margin-left: auto;
+}
+.trip-header__facts .icon {
+    width: 24px;
+    height: 24px;
+}
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
     min-height: 44px;
 }
 .trip-title h1 {
-    font-size: 26px;
-    font-weight: 650;
+.trip-title--editing {
+    flex: 1;
+}
+    overflow-wrap: anywhere;
+    font-size: 36px;
+    font-weight: 700;
     letter-spacing: -0.035em;
     line-height: 1.35;
     text-wrap: pretty;
@@ -10818,8 +10906,8 @@ body:has(.matching-details-panel) .mockup-toolbar {
     display: grid;
     flex-shrink: 0;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
     border-radius: var(--radius-pill);
     color: var(--secondary-text);
 }
@@ -10846,8 +10934,8 @@ body:has(.matching-details-panel) .mockup-toolbar {
     border-bottom: 2px solid var(--primary);
     border-radius: 0;
     background: transparent;
-    font-size: 26px;
-    font-weight: 650;
+    font-size: 36px;
+    font-weight: 700;
     letter-spacing: -0.035em;
 }
 .trip-itinerary {

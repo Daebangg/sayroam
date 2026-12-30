@@ -7,6 +7,7 @@ import { PlaceAddBox } from "@/components/features/travel/PlaceAddBox";
 import { TripChatPanel } from "@/components/features/travel/TripChatPanel";
 import { TripDayDock } from "@/components/features/travel/TripDayDock";
 import { TripInvitePanel } from "@/components/features/travel/TripInvitePanel";
+import { TripHeader } from "@/components/features/travel/TripHeader";
 import { TripItinerary } from "@/components/features/travel/TripItinerary";
 import { TripMap } from "@/components/features/travel/TripMap";
 import { TripMapLayers } from "@/components/features/travel/TripMapLayers";
@@ -315,15 +316,17 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                 onToggleInvite={toggleInvite}
             />
             <div className="trip-detail__panel">
-                <TripTitleEditor
-                    title={trip.title}
-                    maxLength={TRIP_TITLE_MAX_LENGTH}
-                    onSave={async (title) => {
-                        const result = await detail.rename(title);
-                        if (result === "saved") notify(t("tripDetail.titleSaved"));
-                        return result;
-                    }}
-                />
+                <TripHeader trip={trip} memberCount={chat.members.length}>
+                    <TripTitleEditor
+                        title={trip.title}
+                        maxLength={TRIP_TITLE_MAX_LENGTH}
+                        onSave={async (title) => {
+                            const result = await detail.rename(title);
+                            if (result === "saved") notify(t("tripDetail.titleSaved"));
+                            return result;
+                        }}
+                    />
+                </TripHeader>
                 <TripItinerary
                     sections={sections}
                     highlightedPlaceId={highlighted}

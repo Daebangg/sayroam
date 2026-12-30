@@ -17,6 +17,17 @@ export function formatDateRange(language: string, start: string, end: string): s
     }).formatRange(new Date(start), new Date(end));
 }
 
+/** 연도 없이 숫자로만 쓴 월·일. 예: "12/25" */
+function shortDate(value: string): string {
+    const date = new Date(value);
+    return `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
+}
+
+/** 여행 상세 제목 아래용. 예: "12/25 ~ 12/27", 당일 여행은 "12/25" */
+export function formatShortDateRange(start: string, end: string): string {
+    return start === end ? shortDate(start) : `${shortDate(start)} ~ ${shortDate(end)}`;
+}
+
 /** 짧은 일정 표시용. 연도를 빼고 월·일만 보여 준다. */
 export function formatMonthDay(language: string, value: string): string {
     return new Intl.DateTimeFormat(locale(language), {
