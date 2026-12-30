@@ -48,6 +48,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -158,7 +159,6 @@ class RecruitmentServiceTest {
         fails(RecruitmentErrorCode.RECRUITMENT_ALREADY_JOINED, () -> service.addMember(HOST, POST, GUEST));
         service.leave(GUEST, POST);
         assertThat(post.getMemberCount()).isOne();
-        verify(eventPublisher).publishEvent(new RecruitmentMemberChanged(POST, HOST, GUEST, RecruitmentMember.Status.LEFT));
         service.addMember(HOST, POST, GUEST);
         assertThat(member.getStatus()).isEqualTo(RecruitmentMember.Status.JOINED);
         assertThat(post.getMemberCount()).isEqualTo(2);
@@ -166,7 +166,18 @@ class RecruitmentServiceTest {
         service.removeMember(HOST, POST, GUEST);
         fails(RecruitmentErrorCode.RECRUITMENT_MEMBER_REMOVED, () -> service.addMember(HOST, POST, GUEST));
         assertThat(post.getMemberCount()).isOne();
-        verify(eventPublisher).publishEvent(new RecruitmentMemberChanged(POST, HOST, GUEST, RecruitmentMember.Status.REMOVED));
+
+        ArgumentCaptor<RecruitmentMemberChanged> changes = ArgumentCaptor.forClass(RecruitmentMemberChanged.class);
+        verify(eventPublisher, times(4)).publishEvent(changes.capture());
+        assertThat(changes.getAllValues()).allSatisfy(change -> {
+            assertThat(change.recruitmentId()).isEqualTo(POST);
+            assertThat(change.hostId()).isEqualTo(HOST);
+            assertThat(change.userId()).isEqualTo(GUEST);
+        }).extracting(RecruitmentMemberChanged::status).containsExactly(
+                RecruitmentMember.Status.JOINED, RecruitmentMember.Status.LEFT,
+                RecruitmentMember.Status.JOINED, RecruitmentMember.Status.REMOVED);
+        assertThat(changes.getAllValues()).extracting(RecruitmentMemberChanged::eventId)
+                .doesNotContainNull().doesNotHaveDuplicates();
     }
 
     @Test

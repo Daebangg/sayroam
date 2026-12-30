@@ -47,11 +47,18 @@
 - 여행지나 기간이 바뀌면 대기 신청을 `CONDITIONS_CHANGED`로 변경합니다. 신청자는 바뀐 글을 확인하고 다시 신청할 수 있습니다. 여행 확정이나 글 삭제 시 남은 대기 신청은 `CLOSED`로 변경합니다. 삭제된 글의 신청은 목록과 상세에서 제외합니다.
 - 여행을 확정하지 않고 종료일이 지나면 한국 날짜 기준으로 대기 신청을 `EXPIRED`로 표시하고 철회와 응답을 막습니다. 만료 여부는 조회와 처리 시점에 판단합니다.
 
+## 멤버 변경과 여행 확정 알림
+
+- 멤버가 참여를 취소하면 방장에게, 방장이 멤버를 내보내면 해당 멤버에게 모집글 ID를 담아 알립니다. 모집 채팅방에서만 나가거나 내보낸 경우에는 이 알림을 보내지 않습니다.
+- 여행 확정 시 현재 참여 중인 멤버에게 생성된 여행 ID를 담아 알립니다. 방장, 미처리 신청자, 이미 떠난 멤버는 수신 대상에서 제외합니다. [알림 유형과 이동 대상](../notification/README.md#모집-멤버-변경과-여행-확정)을 참고합니다.
+
 ## 검증
 
 `./backend/gradlew -p backend test --tests '*RecruitmentChatServiceTest'`로 개설·알림·접근 권한·재입장·내보내기·신청 상태 조회를 확인합니다.
 
 `./backend/gradlew -p backend test --tests '*RecruitmentApplicationServiceTest'`로 신청·응답·철회·재신청, 권한, 알림, 여행 변경과 확정에 따른 처리, 마지막 자리의 동시 수락을 검증합니다.
+
+`./backend/gradlew -p backend test --tests '*RecruitmentNotificationTest'`로 멤버 변경과 여행 확정 알림의 수신자·이동 대상, 재참여 후 탈퇴, 중복 이벤트 처리를 검증합니다.
 
 ## 관련 문서
 

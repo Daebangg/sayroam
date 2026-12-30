@@ -58,7 +58,8 @@ public interface RecruitmentApi {
 
     @SecurityRequirement(name = "bearerAuth")
     @Operation(operationId = "confirmRecruitment", summary = "여행 확정",
-            description = "방장 외 멤버가 한 명 이상이면 확정할 수 있습니다. 대기 신청을 마감하고 여행지·기간·멤버를 반영한 여행을 생성합니다.")
+            description = "방장 외 멤버가 한 명 이상이면 확정할 수 있습니다. 대기 신청을 마감하고 여행지·기간·멤버를 반영한 여행을 생성합니다. "
+                    + "확정 시점의 모집 멤버에게 생성한 여행 ID를 담은 알림을 보냅니다.")
     @ApiResponse(responseCode = "201", description = "생성된 여행 ID")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     @ApiResponse(responseCode = "404", description = "모집글 없음 또는 관리 권한 없음")
