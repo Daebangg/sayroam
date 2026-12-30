@@ -213,8 +213,6 @@
         "unscheduled": "Places to visit",
         "unscheduledEmpty": "Places without a day are collected here.",
         "dockLabel": "Jump to day",
-        "dockUnscheduledTop": "No",
-        "dockUnscheduledBottom": "day",
         "emptyDay": "No places yet.",
         "addPlace": "Add place",
         "searchLabel": "Search places",

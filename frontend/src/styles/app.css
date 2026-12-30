@@ -10801,12 +10801,13 @@ body:has(.matching-details-panel) .mockup-toolbar {
 .trip-day-dock__item {
     display: grid;
     place-content: center;
+    justify-items: center;
     gap: 1px;
-    width: 42px;
-    height: 42px;
+    width: 46px;
+    height: 46px;
     border-radius: 12px;
     color: var(--muted);
-    font-size: 11px;
+    font-size: 13px;
     font-weight: 700;
     line-height: 1.15;
     transform-origin: left center;
@@ -11400,8 +11401,8 @@ body:has(.matching-details-panel) .mockup-toolbar {
     background: var(--active-bg);
 }
 .trip-day-dock__item .icon {
-    width: 21px;
-    height: 21px;
+    width: 24px;
+    height: 24px;
 }
 .trip-day-dock__invite,
 .trip-day-dock__chat {
