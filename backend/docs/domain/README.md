@@ -6,7 +6,8 @@
 | --- | --- | --- |
 | `auth` | 가입·인증·토큰·본인 확인·비밀번호·탈퇴 흐름 | [인증 라우터와 정책](auth/README.md) |
 | `user` | 회원 생성·계정 상태 변경·프로필·공개 이미지·로그인 수단 조회 | [회원 라우터와 정책](user/README.md) |
-| `companion` | 모집·후보 탐색·매칭 요청·확정·발견 알림 | [동행 라우터와 정책](companion/README.md) |
+| `companion` | 모집·후보 탐색·매칭 요청·확정·요청 알림 | [동행 라우터와 정책](companion/README.md) |
+| `recruitment` | 모집글·멤버·1:1 문의·참여 신청 | [모집 채팅과 참여 신청](recruitment/README.md) |
 | `notification` | 본인 알림 조회·읽음 상태·숨김·생성 기준 | [알림 라우터와 정책](notification/README.md) |
 | `trip` | 여행·초대·참여·장소 관리 | [여행 라우터와 정책](trip/README.md) |
 | `room` | 방 유형·참여·나가기·멤버 | [방 라우터와 정책](room/README.md) |

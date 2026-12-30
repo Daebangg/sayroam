@@ -5,7 +5,6 @@ import com.daebangg.sayroam.companion.application.dto.*;
 import com.daebangg.sayroam.companion.application.port.out.CompanionQueryRepository;
 import com.daebangg.sayroam.companion.domain.*;
 import com.daebangg.sayroam.companion.domain.error.CompanionSearchErrorCode;
-import com.daebangg.sayroam.companion.domain.event.CompanionMatchingRequested;
 import com.daebangg.sayroam.destination.application.service.DestinationService;
 import com.daebangg.sayroam.global.exception.BusinessException;
 import com.daebangg.sayroam.global.exception.CommonErrorCode;
@@ -18,7 +17,6 @@ import com.daebangg.sayroam.user.application.service.UserService;
 import com.daebangg.sayroam.user.domain.Gender;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,12 +42,10 @@ public class CompanionService {
     private final CompanionSearchRepository companionSearchRepository;
     private final CompanionRequestRepository companionRequestRepository;
     private final CompanionQueryRepository companionQueryRepository;
-    private final CompanionMatchingJobRepository companionMatchingJobRepository;
     private final DestinationService destinationService;
     private final UserService userService;
     private final NotificationService notificationService;
     private final RoomService roomService;
-    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public CompanionSearchResult create(long userId, SaveCompanionSearchCommand command) {
@@ -72,8 +68,7 @@ public class CompanionService {
         search.updateTravelStyle(command.travelStyle() == null
                 ? findTravelStyleAnswers(userId) : command.travelStyle());
         companionSearchRepository.save(search);
-        enqueueMatching(search);
-        return result(search, today);
+        return CompanionSearchResult.from(search, today);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -94,8 +89,7 @@ public class CompanionService {
                 command.title(), command.introduction(), command.showAge(), command.showGender(), today);
         companionSearchRepository.flush();
         pending.forEach(request -> expireIfInvalid(request, today));
-        if (search.canMatch(today)) enqueueMatching(search);
-        return result(search, today);
+        return CompanionSearchResult.from(search, today);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -128,10 +122,7 @@ public class CompanionService {
         }
         search.changeStatus(status, today);
         companionSearchRepository.flush();
-        if (reopening) {
-            enqueueMatching(search);
-        }
-        return result(search, today);
+        return CompanionSearchResult.from(search, today);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -159,7 +150,7 @@ public class CompanionService {
             throw new BusinessException(CompanionSearchErrorCode.COMPANION_CANDIDATE_UNAVAILABLE);
         }
         CompanionRequest request = companionRequestRepository.save(mine.requestTo(userId, other, today));
-        notify(request.getReceiverId(), request, NotificationType.COMPANION_REQUEST, "You received a Roam Mate request.");
+        notify(request.getReceiverId(), request, NotificationType.COMPANION_REQUEST, "You received a request to travel together.");
         return result(request, userId, today);
     }
 
@@ -182,7 +173,7 @@ public class CompanionService {
             }
             notify(request.getSenderId(), request,
                     accepted ? NotificationType.COMPANION_ACCEPTED : NotificationType.COMPANION_REJECTED,
-                    accepted ? "Your Roam Mate request was accepted." : "Your Roam Mate request was declined.");
+                    accepted ? "Your request to travel together was accepted." : "Your request to travel together was declined.");
         }
         return result(request, userId, today);
     }
@@ -197,7 +188,7 @@ public class CompanionService {
             // 채팅 연결 도입 전에 수락한 요청은 방이 없을 수 있다.
             if (request.getRoomId() != null) roomService.close(request.getRoomId());
             notify(request.otherMemberId(userId), request, NotificationType.COMPANION_CANCELLED,
-                    "Your Roam Mate cancelled the match. You can reopen recruitment from My Recruitments.");
+                    "Your travel partner cancelled the match. You can reopen recruitment from My Recruitments.");
         }
         return result(request, userId, today);
     }
@@ -226,21 +217,14 @@ public class CompanionService {
 
     public List<CompanionSearchResult> findMine(long userId) {
         List<CompanionSearch> mine = companionSearchRepository.findByUserIdAndDeletedFalseOrderByIdDesc(userId);
-        if (mine.isEmpty()) {
-            return List.of();
-        }
-        Map<Long, CompanionMatchingJob> latest = companionMatchingJobRepository.findLatestBySearchIds(
-                        mine.stream().map(CompanionSearch::getId).toList()).stream()
-                .collect(Collectors.toMap(CompanionMatchingJob::getSearchId, job -> job));
         LocalDate today = LocalDate.now(KOREA_ZONE);
-        return mine.stream().map(search -> CompanionSearchResult.from(search, today,
-                search.matchingStatus(latest.get(search.getId()), today))).toList();
+        return mine.stream().map(search -> CompanionSearchResult.from(search, today)).toList();
     }
 
     public CompanionMatchingStatusResult findMatchingStatus(long userId, long searchId) {
         CompanionSearch search = companionSearchRepository.findAccessible(userId, searchId)
                 .orElseThrow(() -> new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_NOT_FOUND));
-        CompanionSearchResult result = result(search, LocalDate.now(KOREA_ZONE));
+        CompanionSearchResult result = CompanionSearchResult.from(search, LocalDate.now(KOREA_ZONE));
         return new CompanionMatchingStatusResult(searchId, result.matchingRevision(), result.matchingStatus(),
                 result.status());
     }
@@ -330,12 +314,6 @@ public class CompanionService {
                 .collect(Collectors.toMap(TravelStyleAnswerResult::code, TravelStyleAnswerResult::score));
     }
 
-    private CompanionSearchResult result(CompanionSearch search, LocalDate today) {
-        CompanionMatchingJob latest = companionMatchingJobRepository.findLatestBySearchIds(List.of(search.getId())).stream()
-                .findFirst().orElse(null);
-        return CompanionSearchResult.from(search, today, search.matchingStatus(latest, today));
-    }
-
     private CompanionRequestResult result(CompanionRequest request, long userId, LocalDate today) {
         CompanionRequestResult.MemberProfile profile = companionQueryRepository
                 .findMemberProfiles(List.of(request.otherMemberId(userId))).stream().findFirst().orElse(null);
@@ -346,11 +324,6 @@ public class CompanionService {
                                                  CompanionRequestResult.@Nullable MemberProfile profile,
                                                  LocalDate today) {
         return CompanionRequestResult.from(request, userId, profile, today, expirationReason(request, today));
-    }
-
-    private void enqueueMatching(CompanionSearch search) {
-        CompanionMatchingJob job = companionMatchingJobRepository.save(new CompanionMatchingJob(search, LocalDateTime.now(ZoneOffset.UTC)));
-        eventPublisher.publishEvent(new CompanionMatchingRequested(job.getId()));
     }
 
     private CompanionSearch findMineForUpdate(long userId, long searchId) {

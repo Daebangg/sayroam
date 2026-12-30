@@ -17,15 +17,11 @@ class CompanionSearchMatchingTest {
         search.updateTravelStyle(Map.of("planning", 3, "daily-pace", 3, "time-together", 3, "spending", 3));
         long revision = search.getMatchingRevision();
         assertThat(search.canMatch(end)).isTrue();
-        assertThat(search.canMatch(revision, end)).isTrue();
         assertThat(search.canMatch(end.plusDays(1))).isFalse();
-        assertThat(search.canMatch(revision, end.plusDays(1))).isFalse();
         search.changeStatus(CompanionSearchStatus.CLOSED, end);
         assertThat(search.canMatch(end)).isFalse();
-        assertThat(search.canMatch(revision, end)).isFalse();
         search.changeStatus(CompanionSearchStatus.ACTIVE, end);
-        assertThat(search.canMatch(revision, end)).isFalse();
+        assertThat(search.getMatchingRevision()).isGreaterThan(revision);
         assertThat(search.canMatch(end)).isTrue();
-        assertThat(search.canMatch(search.getMatchingRevision(), end)).isTrue();
     }
 }

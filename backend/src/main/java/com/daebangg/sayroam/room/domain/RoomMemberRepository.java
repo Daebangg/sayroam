@@ -9,6 +9,8 @@ public interface RoomMemberRepository {
 
     Optional<RoomMember> findByRoomIdAndUserId(Long roomId, Long userId);
 
+    Optional<RoomMember> findForUpdate(Long roomId, Long userId);
+
     List<RoomMember> findAllByUserIdAndStatus(Long userId, RoomMemberStatus status);
 
     long countByRoomIdAndStatus(Long roomId, RoomMemberStatus status);

@@ -140,6 +140,19 @@ class TripServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 여행을_함께_만든_멤버는_초대코드_없이_같은_여행을_조회한다() {
+        Long hostId = saveUser();
+        Long guestId = saveUser("동행");
+        CreateTripCommand command = new CreateTripCommand(destinationId, START_DATE, END_DATE, null);
+
+        Long tripId = tripService.create(hostId, command, List.of(guestId));
+
+        assertThat(roomService.findJoinedUserIds(findTrip(tripId).getRoomId()))
+                .containsExactlyInAnyOrder(hostId, guestId);
+        assertThat(tripService.find(guestId, tripId)).isEqualTo(tripService.find(hostId, tripId));
+    }
+
+    @Test
     void 여행을_만들면_만든_회원이_채팅방의_유일한_멤버다() {
         // given
         Long ownerId = saveUser();
