@@ -234,8 +234,6 @@
         "addFailed": "Couldn't add the place. Please try again.",
         "delete": "Delete",
         "deletePlace": "Delete {{name}}",
-        "deleteConfirmation": "Delete this place?",
-        "deleteHint": "“{{name}}” will be removed from this trip's itinerary. This can't be undone.",
         "deleteFailed": "Couldn't delete the place. Please try again.",
         "placeDeleted": "Deleted “{{name}}”",
         "placeAlreadyDeleted": "This place was already deleted. The itinerary is up to date.",

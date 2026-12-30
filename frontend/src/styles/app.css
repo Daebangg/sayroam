@@ -5784,8 +5784,7 @@ p {
     margin: 0 0 var(--space-3);
     font-size: 13px;
 }
-.matching-error,
-.trip-delete-dialog__error {
+.matching-error {
     color: var(--danger);
     font-size: 13px;
     line-height: 1.5;
@@ -7787,19 +7786,16 @@ p {
     min-height: 0;
     overflow: hidden;
 }
-.matching-end-dialog,
-.trip-delete-dialog {
+.matching-end-dialog {
     width: min(100% - 32px, 440px);
 }
-.matching-end-dialog h2,
-.trip-delete-dialog h2 {
+.matching-end-dialog h2 {
     text-align: left;
     font-size: 20px;
     line-height: 1.5;
     margin: 0;
 }
-.matching-end-dialog__title,
-.trip-delete-dialog__description {
+.matching-end-dialog__title {
     margin-block: var(--space-4) var(--space-6);
     color: var(--secondary-text);
     font-size: 13px;
@@ -7810,8 +7806,7 @@ p {
     word-break: keep-all;
     text-wrap: pretty;
 }
-.matching-end-dialog__actions,
-.trip-delete-dialog__actions {
+.matching-end-dialog__actions {
     display: flex;
     justify-content: flex-end;
     gap: var(--space-3);
@@ -10887,9 +10882,6 @@ body:has(.matching-details-panel) .mockup-toolbar {
     margin: 0;
     padding: 0;
     list-style: none;
-}
-.trip-delete-dialog__error {
-    margin: calc(-1 * var(--space-3)) 0 var(--space-5);
 }
 /* 손잡이는 왼쪽 여백에 걸어 핀이 일차 제목과 나란하게 둔다. */
 .trip-place-row {

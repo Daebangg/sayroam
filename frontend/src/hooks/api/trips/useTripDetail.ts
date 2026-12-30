@@ -8,6 +8,7 @@ export type TripDetailStatus = "loading" | "ready" | "notFound" | "failed";
 export type RenameResult = "saved" | "tooLong" | "failed";
 export type DeletePlaceResult = "deleted" | "missing" | "unconfirmed" | "failed";
 export type MovePlaceResult = "moved" | "missing" | "unconfirmed" | "failed";
+type ChangeResult = "saved" | "missing" | "unconfirmed" | "failed";
 
 type TripDetail = {
     trip: MyTrip | null;
@@ -29,7 +30,7 @@ type TripDetail = {
         day: number | null,
     ) => Promise<boolean | null>;
     deleting: boolean;
-    /** 이미 없는 장소면 missing, 없다는 응답 뒤 일정을 다시 받지 못했으면 unconfirmed, 다른 변경이 진행 중이라 보내지 않았으면 null */
+    /** 저장 전에 화면에서 먼저 빼고 실패하면 되돌린다. 이미 없는 장소면 missing, 없다는 응답 뒤 일정을 다시 받지 못했으면 unconfirmed, 다른 변경이 진행 중이라 보내지 않았으면 null */
     deletePlace: (tripPlaceId: number) => Promise<DeletePlaceResult | null>;
     moving: boolean;
     /** 저장 전에 화면부터 옮기고 실패하면 되돌린다. order는 놓은 뒤 그 일차에서의 순서(1부터). 결과는 deletePlace와 같은 뜻이다. */
@@ -149,32 +150,13 @@ export function useTripDetail(tripId: number): TripDetail {
 
     async function deletePlace(tripPlaceId: number): Promise<DeletePlaceResult | null> {
         if (pending.current) return null;
-        pending.current = true;
         setDeleting(true);
-        try {
-            let result: DeletePlaceResult = "deleted";
-            try {
-                await api.call("deleteTripPlace", { params: { path: { tripPlaceId } } });
-            } catch (error) {
-                if (!(error instanceof ApiError && error.problem?.code === "TRIP_PLACE_NOT_FOUND"))
-                    return "failed";
-                result = "missing";
-            }
-            try {
-                const list = await api.call("listTripPlaces", { params: { path: { tripId } } });
-                setPlaces(list.places);
-            } catch (error) {
-                if (error instanceof ApiError && error.status === 404) setStatus("notFound");
-                else if (result === "missing") return "unconfirmed";
-                setPlaces((current) =>
-                    current.filter((place) => place.tripPlaceId !== tripPlaceId),
-                );
-            }
-            return result;
-        } finally {
-            pending.current = false;
-            setDeleting(false);
-        }
+        const result = await change(
+            places.filter((place) => place.tripPlaceId !== tripPlaceId),
+            () => api.call("deleteTripPlace", { params: { path: { tripPlaceId } } }),
+        );
+        setDeleting(false);
+        return result === "saved" ? "deleted" : result;
     }
 
     async function movePlace(
@@ -183,16 +165,28 @@ export function useTripDetail(tripId: number): TripDetail {
         order: number,
     ): Promise<MovePlaceResult | null> {
         if (pending.current) return null;
-        pending.current = true;
         setMoving(true);
-        setPlaces(movePlaceTo(places, tripPlaceId, day, order));
+        const result = await change(movePlaceTo(places, tripPlaceId, day, order), () =>
+            api.call("moveTripPlace", {
+                params: { path: { tripPlaceId } },
+                body: { day, order },
+            }),
+        );
+        setMoving(false);
+        return result === "saved" ? "moved" : result;
+    }
+
+    // 화면부터 바꾸고 저장한다. 저장하지 못하면 되돌린다.
+    async function change(
+        changed: TripPlace[],
+        send: () => Promise<unknown>,
+    ): Promise<ChangeResult> {
+        pending.current = true;
+        setPlaces(changed);
         try {
-            let result: MovePlaceResult = "moved";
+            let result: ChangeResult = "saved";
             try {
-                await api.call("moveTripPlace", {
-                    params: { path: { tripPlaceId } },
-                    body: { day, order },
-                });
+                await send();
             } catch (error) {
                 setPlaces(places);
                 result =
@@ -214,7 +208,6 @@ export function useTripDetail(tripId: number): TripDetail {
             return result;
         } finally {
             pending.current = false;
-            setMoving(false);
         }
     }
 

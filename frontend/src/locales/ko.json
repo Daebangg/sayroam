@@ -234,8 +234,6 @@
         "addFailed": "장소를 추가하지 못했어요. 다시 시도해 주세요.",
         "delete": "삭제",
         "deletePlace": "{{name}} 삭제",
-        "deleteConfirmation": "장소를 삭제할까요?",
-        "deleteHint": "‘{{name}}’ 장소가 이 여행의 일정에서 사라지며 복구할 수 없어요.",
         "deleteFailed": "장소를 삭제하지 못했어요. 다시 시도해 주세요.",
         "placeDeleted": "‘{{name}}’ 장소를 삭제했어요",
         "placeAlreadyDeleted": "이미 삭제된 장소예요. 최신 일정으로 바꿨어요.",

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useOutletContext, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ButtonLink, Button, PageState, Toast, type ToastTone } from "@/components/ui";
@@ -10,7 +10,6 @@ import { TripInvitePanel } from "@/components/features/travel/TripInvitePanel";
 import { TripItinerary } from "@/components/features/travel/TripItinerary";
 import { TripMap } from "@/components/features/travel/TripMap";
 import { TripMapLayers } from "@/components/features/travel/TripMapLayers";
-import { TripPlaceDeleteDialog } from "@/components/features/travel/TripPlaceDeleteDialog";
 import { TripTitleEditor } from "@/components/features/travel/TripTitleEditor";
 import {
     tripPlaceId,
@@ -98,7 +97,6 @@ function TripDetail({ tripId, myUserId }: { tripId: number; myUserId: number }) 
 
 type Picking = { location: PickedLocation | null };
 type Notice = { id: number; message: string; tone: ToastTone };
-type Deletion = { place: TripPlace; status: "open" | "failed" | "cancelled" | "done" };
 type Invite = { link: string | null; loading: boolean; failed: boolean; copyFailed: boolean };
 
 const emptyInvite: Invite = { link: null, loading: false, failed: false, copyFailed: false };
@@ -138,7 +136,6 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     const [addingKey, setAddingKey] = useState<string | null>(null);
     const [query, setQuery] = useState("");
     const [picking, setPicking] = useState<Picking | null>(null);
-    const [deletion, setDeletion] = useState<Deletion | null>(null);
     const [notice, setNotice] = useState<Notice | null>(null);
     const [panel, setPanel] = useState<"chat" | "invite" | null>(null);
     const [invite, setInvite] = useState<Invite>(emptyInvite);
@@ -281,25 +278,15 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         return finishAdd(detail.addCustomPlace(location, name, section.day), name);
     }
 
-    // 삭제한 장소의 버튼이 사라져 포커스를 잃지 않게, 확인 창이 닫힌 뒤 일정 제목으로 옮긴다.
-    useEffect(() => {
-        if (deletion?.status === "done")
-            document.getElementById("trip-itinerary-title")?.focus({ preventScroll: true });
-    }, [deletion]);
-
-    async function confirmDelete({ place }: Deletion) {
-        setDeletion({ place, status: "open" });
-        const result = await detail.deletePlace(place.tripPlaceId);
-        if (result === null) return;
-        if (result === "failed") return setDeletion({ place, status: "failed" });
-        if (result === "unconfirmed") {
-            setDeletion({ place, status: "cancelled" });
-            return notify(t("tripDetail.deleteUnconfirmed"), "error");
-        }
-        setDeletion({ place, status: "done" });
+    async function deletePlace(place: TripPlace) {
+        // 누른 버튼이 바로 사라져 포커스를 잃지 않게 일정 제목으로 옮긴다.
+        document.getElementById("trip-itinerary-title")?.focus({ preventScroll: true });
         setHighlighted((current) => (current === place.tripPlaceId ? null : current));
+        const result = await detail.deletePlace(place.tripPlaceId);
         if (result === "deleted") notify(t("tripDetail.placeDeleted", { name: place.name }));
-        else notify(t("tripDetail.placeAlreadyDeleted"), "info");
+        if (result === "failed") notify(t("tripDetail.deleteFailed"), "error");
+        if (result === "unconfirmed") notify(t("tripDetail.deleteUnconfirmed"), "error");
+        if (result === "missing") notify(t("tripDetail.placeAlreadyDeleted"), "info");
     }
 
     async function movePlace(
@@ -341,7 +328,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     sections={sections}
                     highlightedPlaceId={highlighted}
                     onFocusPlace={showOnMap}
-                    onDeletePlace={(place) => setDeletion({ place, status: "open" })}
+                    onDeletePlace={(place) => void deletePlace(place)}
                     onMovePlace={movePlace}
                     changeDisabled={detail.adding || detail.deleting || detail.moving}
                     onActiveChange={setActiveKey}
@@ -430,16 +417,6 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     onReload={chat.reload}
                     onInvite={openInvite}
                     onClose={() => setPanel(null)}
-                />
-            )}
-            {deletion && (
-                <TripPlaceDeleteDialog
-                    open={deletion.status === "open" || deletion.status === "failed"}
-                    placeName={deletion.place.name}
-                    busy={detail.deleting}
-                    failed={deletion.status === "failed"}
-                    onCancel={() => setDeletion({ ...deletion, status: "cancelled" })}
-                    onConfirm={() => void confirmDelete(deletion)}
                 />
             )}
             {notice && (
