@@ -97,7 +97,7 @@ public class TripService {
         return tripPlaceRepository.save(tripPlace).getId();
     }
 
-    // 장소를 저장하기 전에 추가 권한과 일차를 먼저 확인해 거부될 요청이 외부 조회나 저장을 하지 않게 한다.
+    // 장소를 저장하기 전에 추가 권한과 일차를 먼저 확인해 거부될 요청이 장소를 조회하거나 저장하지 않게 한다.
     private Trip findPlaceAddableTrip(Long userId, Long tripId, Integer day) {
         Trip trip = tripRepository.findAccessible(userId, tripId)
                 .orElseThrow(() -> new BusinessException(TripErrorCode.TRIP_NOT_FOUND));

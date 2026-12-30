@@ -40,4 +40,34 @@ class PlaceNameTest {
                         e -> assertThat(e.getErrorCode()).isEqualTo(PlaceErrorCode.PLACE_NAME_TOO_LONG));
     }
 
+    @Test
+    void 기호와_공백을_빼고_붙인_이름을_준다() {
+        // when & then
+        assertThat(new PlaceName("경주 불국사 [유네스코]").joined()).isEqualTo("경주불국사유네스코");
+    }
+
+    @Test
+    void 이름이_같으면_닮은_정도가_1이다() {
+        // when & then
+        assertThat(new PlaceName("경주 불국사").likenessTo("경주불국사")).isEqualTo(1.0);
+    }
+
+    @Test
+    void 겹치는_글자가_많을수록_더_닮았다() {
+        // given
+        PlaceName temple = new PlaceName("불국사");
+        PlaceName shop = new PlaceName("불국사앞 기념품점");
+
+        // when & then
+        assertThat(temple.likenessTo("불국사")).isGreaterThan(shop.likenessTo("불국사"));
+        assertThat(shop.likenessTo("불국사")).isPositive();
+        assertThat(shop.likenessTo("경복궁")).isZero();
+    }
+
+    @Test
+    void 찾는_이름이_없으면_닮은_정도가_0이다() {
+        // when & then
+        assertThat(new PlaceName("불국사").likenessTo("")).isZero();
+        assertThat(new PlaceName("궁").likenessTo("")).isZero();
+    }
 }

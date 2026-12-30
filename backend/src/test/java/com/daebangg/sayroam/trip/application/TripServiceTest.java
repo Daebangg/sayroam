@@ -5,7 +5,6 @@ import com.daebangg.sayroam.common.domain.error.TravelPeriodErrorCode;
 import com.daebangg.sayroam.destination.infrastructure.persistence.DestinationJpaRepository;
 import com.daebangg.sayroam.global.exception.BusinessException;
 import com.daebangg.sayroam.global.exception.CommonErrorCode;
-import com.daebangg.sayroam.place.application.port.out.PlaceCatalog;
 import com.daebangg.sayroam.place.domain.Coordinate;
 import com.daebangg.sayroam.place.domain.Place;
 import com.daebangg.sayroam.place.domain.PlaceCategory;
@@ -39,7 +38,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -59,12 +57,6 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.clearInvocations;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 class TripServiceTest extends DatabaseIntegrationTest {
     private static final LocalDate START_DATE = LocalDate.of(2026, 12, 1);
@@ -88,9 +80,6 @@ class TripServiceTest extends DatabaseIntegrationTest {
 
     @Autowired
     TripPlaceJpaRepository tripPlaceJpaRepository;
-
-    @MockitoBean
-    PlaceCatalog placeCatalog;
 
     @Autowired
     UserJpaRepository userRepository;
@@ -119,7 +108,6 @@ class TripServiceTest extends DatabaseIntegrationTest {
         jdbc.update("UPDATE destination SET is_active = 1");
         tripPlaceJpaRepository.deleteAllInBatch();
         placeJpaRepository.deleteAllInBatch();
-        jdbc.update("DELETE FROM store");
         tripJpaRepository.deleteAllInBatch();
         roomMemberJpaRepository.deleteAllInBatch();
         roomJpaRepository.deleteAllInBatch();
@@ -982,11 +970,9 @@ class TripServiceTest extends DatabaseIntegrationTest {
         Long userId = saveUser();
         Long tripId = tripService.create(userId, new CreateTripCommand(destinationId, START_DATE, END_DATE, TITLE));
         String storeId = "MA0101202510A0009370";
-        jdbc.update("""
-                INSERT INTO store (id, name, category, industry_code, address, latitude, longitude, search_text)
-                VALUES (?, '비움안국', 'RESTAURANT', 'I20401', '서울특별시 종로구 북촌로4길 8',
-                    37.5789, 126.9861, '비움안국 서울특별시 종로구 경양식')
-                """, storeId);
+        placeJpaRepository.save(Place.store(storeId, new PlaceName("비움안국"), PlaceCategory.RESTAURANT, "I20401",
+                "서울특별시 종로구 북촌로4길 8",
+                new Coordinate(new BigDecimal("37.5789"), new BigDecimal("126.9861"))));
 
         // when
         tripService.addPlace(userId, tripId, new AddTripPlaceCommand(PlaceSource.STORE, storeId, 2, null));
@@ -1035,7 +1021,7 @@ class TripServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void 채팅방이_없는_여행에_다른_회원이_추가하면_TourAPI를_호출하지_않고_거부한다() {
+    void 채팅방이_없는_여행에_다른_회원이_추가하면_TRIP_NOT_FOUND로_거부한다() {
         // given
         Long ownerId = saveUser();
         Long otherId = saveUser("다른 회원");
@@ -1046,7 +1032,7 @@ class TripServiceTest extends DatabaseIntegrationTest {
         assertThatThrownBy(() -> tripService.addPlace(otherId, tripId, command(null, null)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_NOT_FOUND));
-        verify(placeCatalog, never()).find(any());
+        assertThat(tripPlaceJpaRepository.count()).isZero();
     }
 
     @Test
@@ -1061,7 +1047,7 @@ class TripServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void 일차가_기간을_벗어나면_TourAPI를_호출하지_않고_거부한다() {
+    void 일차가_기간을_벗어나면_TRIP_DAY_OUT_OF_RANGE로_거부한다() {
         // given
         Long userId = saveUser();
         Long tripId = tripService.create(userId, new CreateTripCommand(destinationId, START_DATE, END_DATE, TITLE));
@@ -1071,15 +1057,14 @@ class TripServiceTest extends DatabaseIntegrationTest {
         assertThatThrownBy(() -> tripService.addPlace(userId, tripId, command(5, null)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_DAY_OUT_OF_RANGE));
-        verify(placeCatalog, never()).find(any());
+        assertThat(tripPlaceJpaRepository.count()).isZero();
     }
 
     @Test
-    void TourAPI에서_찾을_수_없는_장소면_PLACE_NOT_FOUND로_거부하고_아무것도_저장하지_않는다() {
+    void 저장되지_않은_장소면_PLACE_NOT_FOUND로_거부하고_아무것도_저장하지_않는다() {
         // given
         Long userId = saveUser();
         Long tripId = tripService.create(userId, new CreateTripCommand(destinationId, START_DATE, END_DATE, TITLE));
-        given(placeCatalog.find(SOURCE_ID)).willReturn(Optional.empty());
 
         // when & then
         assertThatThrownBy(() -> tripService.addPlace(userId, tripId, command(1, null)))
@@ -1373,22 +1358,6 @@ class TripServiceTest extends DatabaseIntegrationTest {
                         e -> assertThat(e.getErrorCode()).isEqualTo(TripErrorCode.TRIP_NOT_FOUND));
     }
 
-    @Test
-    void 장소_목록을_조회할_때_TourAPI를_호출하지_않는다() {
-        // given
-        Long userId = saveUser();
-        Long tripId = tripService.create(userId, new CreateTripCommand(destinationId, START_DATE, END_DATE, TITLE));
-        givenTourPlace();
-        tripService.addPlace(userId, tripId, command(1, null));
-        clearInvocations(placeCatalog);
-
-        // when
-        tripService.findPlaces(userId, tripId);
-
-        // then
-        verifyNoInteractions(placeCatalog);
-    }
-
     private Long saveUser() {
         return saveUser("여행자");
     }
@@ -1415,12 +1384,11 @@ class TripServiceTest extends DatabaseIntegrationTest {
         roomService.join(roomId, memberId);
     }
 
-    // 실제 어댑터처럼 조회할 때마다 새 장소 객체를 돌려준다
     private void givenTourPlace() {
-        given(placeCatalog.find(SOURCE_ID)).willAnswer(invocation -> Optional.of(Place.tour(
+        placeJpaRepository.save(Place.tour(
                 SOURCE_ID, new PlaceName("송정해수욕장"), PlaceCategory.ATTRACTION, "12",
                 "부산광역시 해운대구 송정해변로 62",
-                new Coordinate(new BigDecimal("35.1786"), new BigDecimal("129.1997")))));
+                new Coordinate(new BigDecimal("35.1786"), new BigDecimal("129.1997"))));
     }
 
     private AddTripPlaceCommand command(Integer day, String memo) {

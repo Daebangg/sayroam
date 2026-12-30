@@ -1,41 +1,41 @@
 package com.daebangg.sayroam.place.application.service;
 
 import com.daebangg.sayroam.global.exception.BusinessException;
-import com.daebangg.sayroam.global.exception.CommonErrorCode;
-import com.daebangg.sayroam.place.application.port.out.PlaceCatalog;
+import com.daebangg.sayroam.place.PlaceRows;
+import com.daebangg.sayroam.place.application.dto.PlaceSearchItem;
+import com.daebangg.sayroam.place.application.dto.PlaceSearchQuery;
 import com.daebangg.sayroam.place.domain.Coordinate;
 import com.daebangg.sayroam.place.domain.Place;
 import com.daebangg.sayroam.place.domain.PlaceCategory;
+import com.daebangg.sayroam.place.domain.PlaceKeyword;
 import com.daebangg.sayroam.place.domain.PlaceName;
 import com.daebangg.sayroam.place.domain.PlaceSource;
+import com.daebangg.sayroam.place.domain.TourPlaces;
 import com.daebangg.sayroam.place.domain.error.PlaceErrorCode;
 import com.daebangg.sayroam.place.infrastructure.persistence.PlaceJpaRepository;
-import com.daebangg.sayroam.place.infrastructure.persistence.StoreJpaRepository;
 import com.daebangg.sayroam.support.DatabaseIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CyclicBarrier;
-import java.util.concurrent.TimeUnit;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 
 class PlaceServiceTest extends DatabaseIntegrationTest {
     private static final String SOURCE_ID = "126081";
-    private static final String STORE_ID = "MA0101202510A0009370";
     private static final Coordinate COORDINATE = new Coordinate(new BigDecimal("35.1786"), new BigDecimal("129.1997"));
+    private static final double LATITUDE = 37.5;
+    private static final double LONGITUDE = 127.0;
+    private static final Coordinate CENTER = coordinate(LATITUDE, LONGITUDE);
+    private static final String SEOUL_ADDRESS = "서울특별시 강남구 1";
+    private static final String GYEONGJU_ADDRESS = "경상북도 경주시 1";
 
     @Autowired
     PlaceService placeService;
@@ -44,38 +44,26 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
     PlaceJpaRepository placeJpaRepository;
 
     @Autowired
-    StoreJpaRepository storeJpaRepository;
+    TourPlaces tourPlaces;
 
     @Autowired
     JdbcTemplate jdbc;
 
-    @Autowired
-    TransactionTemplate transactionTemplate;
+    PlaceRows rows;
 
-    @MockitoBean
-    PlaceCatalog placeCatalog;
+    @BeforeEach
+    void setUp() {
+        rows = new PlaceRows(jdbc);
+    }
 
     @AfterEach
     void cleanUp() {
         placeJpaRepository.deleteAllInBatch();
-        storeJpaRepository.deleteAllInBatch();
+        tourPlaces.replaceAll(List.of());
     }
 
     @Test
-    void 처음_담는_장소는_상세_조회해_저장한다() {
-        // given
-        given(placeCatalog.find(SOURCE_ID)).willReturn(Optional.of(tourPlace(SOURCE_ID)));
-
-        // when
-        Long placeId = placeService.register(PlaceSource.TOUR, SOURCE_ID);
-
-        // then
-        assertThat(placeJpaRepository.findById(placeId)).isPresent();
-        assertThat(placeJpaRepository.count()).isEqualTo(1);
-    }
-
-    @Test
-    void 이미_저장된_장소는_다시_조회하지_않고_같은_장소를_준다() {
+    void 저장된_장소를_담으면_그_장소를_준다() {
         // given
         Long savedId = placeJpaRepository.save(tourPlace(SOURCE_ID)).getId();
 
@@ -85,112 +73,16 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
         // then
         assertThat(placeId).isEqualTo(savedId);
         assertThat(placeJpaRepository.count()).isEqualTo(1);
-        verify(placeCatalog, never()).find(any());
     }
 
-    @Test
-    void 같은_장소를_동시에_처음_담아도_모두_같은_장소를_준다() {
-        // given
-        CyclicBarrier bothNotFound = new CyclicBarrier(2);
-        given(placeCatalog.find(SOURCE_ID)).willAnswer(invocation -> {
-            // 두 요청 모두 저장된 장소가 없다고 확인한 뒤에 저장하게 한다.
-            bothNotFound.await(10, TimeUnit.SECONDS);
-            return Optional.of(tourPlace(SOURCE_ID));
-        });
-
-        // when
-        CompletableFuture<Long> first = CompletableFuture.supplyAsync(
-                () -> placeService.register(PlaceSource.TOUR, SOURCE_ID), Thread::startVirtualThread);
-        CompletableFuture<Long> second = CompletableFuture.supplyAsync(
-                () -> placeService.register(PlaceSource.TOUR, SOURCE_ID), Thread::startVirtualThread);
-        Long firstId = first.orTimeout(30, TimeUnit.SECONDS).join();
-        Long secondId = second.orTimeout(30, TimeUnit.SECONDS).join();
-
-        // then
-        assertThat(firstId).isEqualTo(secondId);
-        assertThat(placeJpaRepository.count()).isEqualTo(1);
-    }
-
-    @Test
-    void TourAPI에서_찾을_수_없는_장소면_PLACE_NOT_FOUND로_거부한다() {
-        // given
-        given(placeCatalog.find(SOURCE_ID)).willReturn(Optional.empty());
-
+    @ParameterizedTest
+    @EnumSource(PlaceSource.class)
+    void 저장되지_않은_장소는_PLACE_NOT_FOUND로_거부하고_저장하지_않는다(PlaceSource source) {
         // when & then
-        assertThatThrownBy(() -> placeService.register(PlaceSource.TOUR, SOURCE_ID))
+        assertThatThrownBy(() -> placeService.register(source, SOURCE_ID))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(PlaceErrorCode.PLACE_NOT_FOUND));
         assertThat(placeJpaRepository.count()).isZero();
-    }
-
-    @Test
-    void 가게를_장소로_저장한다() {
-        // given
-        saveStore();
-
-        // when
-        Long placeId = placeService.register(PlaceSource.STORE, STORE_ID);
-
-        // then
-        Place expected = storeJpaRepository.findById(STORE_ID).orElseThrow().toPlace();
-        assertThat(placeJpaRepository.findById(placeId).orElseThrow())
-                .usingRecursiveComparison()
-                .ignoringFields("id", "createdAt", "updatedAt")
-                .ignoringFieldsMatchingRegexes(".*_hibernate_.*")
-                .isEqualTo(expected);
-        assertThat(placeJpaRepository.countBySource(PlaceSource.STORE)).isEqualTo(1);
-        verify(placeCatalog, never()).find(any());
-    }
-
-    @Test
-    void 같은_가게를_동시에_처음_담아도_모두_같은_장소를_준다() {
-        // given
-        saveStore();
-        CyclicBarrier bothNotFound = new CyclicBarrier(2);
-
-        // when
-        CompletableFuture<Long> first = CompletableFuture.supplyAsync(
-                () -> registerStoreAfter(bothNotFound), Thread::startVirtualThread);
-        CompletableFuture<Long> second = CompletableFuture.supplyAsync(
-                () -> registerStoreAfter(bothNotFound), Thread::startVirtualThread);
-        Long firstId = first.orTimeout(30, TimeUnit.SECONDS).join();
-        Long secondId = second.orTimeout(30, TimeUnit.SECONDS).join();
-
-        // then
-        assertThat(firstId).isEqualTo(secondId);
-        assertThat(placeJpaRepository.countBySource(PlaceSource.STORE)).isEqualTo(1);
-    }
-
-    @Test
-    void 저장된_가게는_목록에서_사라져도_다시_쓴다() {
-        // given
-        saveStore();
-        Long savedId = placeService.register(PlaceSource.STORE, STORE_ID);
-        storeJpaRepository.deleteAllInBatch();
-
-        // when
-        Long placeId = placeService.register(PlaceSource.STORE, STORE_ID);
-
-        // then
-        assertThat(placeId).isEqualTo(savedId);
-        assertThat(placeJpaRepository.count()).isEqualTo(1);
-    }
-
-    @Test
-    void 없는_가게는_거부한다() {
-        // when & then
-        assertThatThrownBy(() -> placeService.register(PlaceSource.STORE, STORE_ID))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(PlaceErrorCode.PLACE_NOT_FOUND));
-        assertThat(placeJpaRepository.count()).isZero();
-    }
-
-    @Test
-    void 직접_추가한_장소는_번호로_담을_수_없다() {
-        // when & then
-        assertThatThrownBy(() -> placeService.register(PlaceSource.CUSTOM, "1"))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_INPUT));
     }
 
     @Test
@@ -216,26 +108,173 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
         assertThat(placeJpaRepository.count()).isEqualTo(2);
     }
 
-    // 두 트랜잭션이 모두 저장된 가게가 없는 시점을 읽은 뒤 담게 해, 항상 동시에 처음 담는 상황을 만든다.
-    private Long registerStoreAfter(CyclicBarrier bothNotFound) {
-        return transactionTemplate.execute(status -> {
-            assertThat(placeJpaRepository.findBySourceAndSourceId(PlaceSource.STORE, STORE_ID)).isEmpty();
-            try {
-                bothNotFound.await(10, TimeUnit.SECONDS);
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
-            }
-            return placeService.register(PlaceSource.STORE, STORE_ID);
+    @Test
+    void 멀리_있는_유명한_관광지도_이름으로_찾는다() {
+        // given
+        String temple = tour("불국사", GYEONGJU_ADDRESS, 35.79, 129.33, 60);
+        String restaurant = store("불국사식당", SEOUL_ADDRESS, 0.01);
+
+        // when & then
+        assertThat(search("불국사")).containsExactly(temple, restaurant);
+    }
+
+    @Test
+    void 종류만_말하면_지도에서_가까운_순으로_준다() {
+        // given
+        String second = store("숲카페", SEOUL_ADDRESS, 0.02);
+        String first = store("역카페", SEOUL_ADDRESS, 0.01);
+        store("국밥집", SEOUL_ADDRESS, 0.001);
+
+        // when & then
+        assertThat(search("카페")).containsExactly(first, second);
+    }
+
+    @Test
+    void 가까이에_다섯_곳이_없으면_20km까지_찾는다() {
+        // given
+        String near = store("역카페", SEOUL_ADDRESS, 0.01);
+        String within20km = store("숲카페", SEOUL_ADDRESS, 0.15);
+        store("바다카페", SEOUL_ADDRESS, 0.25);
+
+        // when & then
+        assertThat(search("카페")).containsExactly(near, within20km);
+    }
+
+    @Test
+    void 최대_다섯_곳만_준다() {
+        // given
+        for (int i = 0; i < 6; i++) {
+            store("카페 " + i, SEOUL_ADDRESS, 0.01);
+        }
+
+        // when & then
+        assertThat(search("카페")).hasSize(5);
+    }
+
+    @Test
+    void 지역과_종류를_붙여_써도_그_지역에서_찾는다() {
+        // given
+        String gyeongju = rows.store("경주국밥", PlaceCategory.RESTAURANT, GYEONGJU_ADDRESS, 35.84, 129.21);
+        store("서울국밥", SEOUL_ADDRESS, 0.01);
+
+        // when & then
+        assertThat(search("경주맛집")).containsExactly(gyeongju);
+    }
+
+    @Test
+    void 지도가_이미_그_지역이면_지도_중심에서_가까운_순으로_준다() {
+        // given: 지도는 경주 가운데가 아니라 불국사 앞에 있다
+        Coordinate bulguksa = coordinate(35.79, 129.33);
+        tour("불국사", GYEONGJU_ADDRESS, 35.79, 129.33, 60);
+        String center = rows.store("시내국밥", PlaceCategory.RESTAURANT, GYEONGJU_ADDRESS, 35.84, 129.21);
+        String nearby = rows.store("불국국밥", PlaceCategory.RESTAURANT, GYEONGJU_ADDRESS, 35.791, 129.331);
+
+        // when & then
+        assertThat(search("경주 맛집", bulguksa)).containsExactly(nearby, center);
+    }
+
+    @Test
+    void 지역의_관광지는_유명한_순으로_준다() {
+        // given
+        String unknown = tour("황촌마을", GYEONGJU_ADDRESS, 35.84, 129.21, 0);
+        String famous = tour("불국사", GYEONGJU_ADDRESS, 35.79, 129.33, 60);
+        tour("경복궁", SEOUL_ADDRESS, 37.58, 126.98, 90);
+
+        // when & then
+        assertThat(search("경주 관광지")).containsExactly(famous, unknown);
+        assertThat(search("경주")).containsExactly(famous, unknown);
+    }
+
+    @Test
+    void 근처에_없는_이름과_종류를_말하면_이름이_몰린_자리로_옮긴다() {
+        // given
+        for (int i = 0; i < 5; i++) {
+            rows.store("황리단길 상점 " + i, PlaceCategory.SHOPPING, GYEONGJU_ADDRESS, 35.837, 129.21);
+        }
+        String cafe = rows.store("한옥카페", PlaceCategory.RESTAURANT, GYEONGJU_ADDRESS, 35.838, 129.21);
+        store("역카페", SEOUL_ADDRESS, 0.01);
+
+        // when & then
+        assertThat(search("황리단길 카페")).containsExactly(cafe);
+        assertThat(search("황리단길카페")).containsExactly(cafe);
+    }
+
+    @Test
+    void 이름으로_못_찾으면_첫_낱말의_동네에서_나머지_낱말을_찾는다() {
+        // given
+        rows.store("홍대입구 공방", PlaceCategory.SHOPPING, SEOUL_ADDRESS, 37.556, 126.923);
+        String shabu = rows.storeWithText("모두애", "모두애 서교동 샤브샤브", 37.557, 126.924);
+
+        // when & then
+        assertThat(search("홍대 샤브샤브")).containsExactly(shabu);
+    }
+
+    @Test
+    void 숨긴_장소와_직접_추가한_장소는_주지_않는다() {
+        // given
+        rows.hidden("STORE", "송정해수욕장", LATITUDE, LONGITUDE);
+        placeService.registerCustom("송정해수욕장", CENTER);
+
+        // when & then
+        assertThat(search("송정해수욕장")).isEmpty();
+    }
+
+    @Test
+    void 기호뿐인_검색어는_빈_결과를_준다() {
+        // when & then
+        assertThat(search("!!!")).isEmpty();
+    }
+
+    @Test
+    void 검색_결과에_출처와_사진을_담는다() {
+        // given
+        String sourceId = tour("경복궁", SEOUL_ADDRESS, 37.5, 127.0, 0);
+        loadTourPlaces();
+
+        // when
+        List<PlaceSearchItem> items = placeService.search(new PlaceSearchQuery(new PlaceKeyword("경복궁"), CENTER));
+
+        // then
+        assertThat(items).singleElement().satisfies(item -> {
+            assertThat(item.source()).isEqualTo(PlaceSource.TOUR);
+            assertThat(item.sourceId()).isEqualTo(sourceId);
+            assertThat(item.name()).isEqualTo("경복궁");
+            assertThat(item.category()).isEqualTo(PlaceCategory.ATTRACTION);
+            assertThat(item.address()).isEqualTo(SEOUL_ADDRESS);
+            assertThat(item.latitude()).isEqualByComparingTo("37.5");
+            assertThat(item.longitude()).isEqualByComparingTo("127");
+            assertThat(item.thumbnailUrl()).isEqualTo("https://example.com/" + sourceId + ".jpg");
         });
     }
 
-    // 앱은 가게를 읽기만 하고 search_text는 매핑하지 않아 SQL로 넣는다.
-    private void saveStore() {
-        jdbc.update("""
-                INSERT INTO store (id, name, category, industry_code, address, latitude, longitude, search_text)
-                VALUES (?, '비움안국', 'RESTAURANT', 'I20401', '서울특별시 종로구 북촌로4길 8',
-                    37.5789, 126.9861, '비움안국 서울특별시 종로구 경양식')
-                """, STORE_ID);
+    private String store(String name, String address, double degreesNorth) {
+        return rows.store(name, PlaceCategory.RESTAURANT, address, LATITUDE + degreesNorth, LONGITUDE);
+    }
+
+    private String tour(String name, String address, double latitude, double longitude, int popularity) {
+        return rows.tour(name, PlaceCategory.ATTRACTION, address, latitude, longitude, popularity);
+    }
+
+    private List<String> search(String keyword) {
+        return search(keyword, CENTER);
+    }
+
+    private List<String> search(String keyword, Coordinate center) {
+        loadTourPlaces();
+        return placeService.search(new PlaceSearchQuery(new PlaceKeyword(keyword), center)).stream()
+                .map(PlaceSearchItem::sourceId)
+                .toList();
+    }
+
+    // 관광공사 장소는 서버를 켤 때 메모리에 올리므로 방금 넣은 장소를 다시 올린다
+    private void loadTourPlaces() {
+        tourPlaces.replaceAll(placeJpaRepository.findAll().stream()
+                .filter(place -> place.getSource() == PlaceSource.TOUR)
+                .toList());
+    }
+
+    private static Coordinate coordinate(double latitude, double longitude) {
+        return new Coordinate(BigDecimal.valueOf(latitude), BigDecimal.valueOf(longitude));
     }
 
     private Place tourPlace(String sourceId) {

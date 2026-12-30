@@ -663,7 +663,7 @@ export interface paths {
         };
         /**
          * 장소 키워드 검색
-         * @description 로그인한 회원이 여행에 담을 장소를 키워드로 검색합니다. 한국관광공사 TourAPI를 요청마다 호출하며 결과는 저장하지 않습니다. 한 페이지는 최대 20개이고, 축제·여행코스와 좌표가 없는 장소는 제외합니다.
+         * @description 로그인한 회원이 여행에 담을 장소를 최대 5개 찾습니다. 지도 중심에서 찾고, 지역을 말하면 그 지역에서 찾습니다. 이름이 비슷할수록, 유명한 관광지일수록, 가까울수록 먼저 보여 줍니다.
          */
         get: operations["searchPlaces"];
         put?: never;
@@ -809,26 +809,6 @@ export interface paths {
         patch: operations["advanceLastRead"];
         trace?: never;
     };
-    "/api/stores": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 동네 음식점·카페 키워드 검색
-         * @description 로그인한 회원이 여행에 담을 음식점·카페를 이름·지역·업종으로 검색합니다. 검색어의 모든 단어가 들어 있는 가게만 찾고, 여행지 안의 가게를 먼저, 밖의 가게를 뒤에 최대 10개 보여 줍니다. 담을 때는 source를 STORE로 보냅니다.
-         */
-        get: operations["searchStores"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/trip-members": {
         parameters: {
             query?: never;
@@ -950,13 +930,13 @@ export interface paths {
         };
         /**
          * 여행에 담긴 장소 목록 조회
-         * @description 여행에 담긴 장소를 한 번에 조회합니다. 장소 검색으로 추가한 장소(TOUR), 음식점·카페 검색으로 추가한 가게(STORE), 지도에서 직접 추가한 장소(CUSTOM)를 함께 돌려주며, 일차 순서대로, 일차 미정 장소는 마지막에, 같은 일차 안에서는 추가한 순서로 정렬합니다. 저장된 정보로 응답하고 TourAPI를 다시 호출하지 않습니다. 여행 채팅방에 참여 중인 멤버가 볼 수 있습니다.
+         * @description 여행에 담긴 장소를 한 번에 조회합니다. 장소 검색으로 추가한 관광공사 장소(TOUR)와 상가 데이터의 가게(STORE), 지도에서 직접 추가한 장소(CUSTOM)를 함께 돌려주며, 일차 순서대로, 일차 미정 장소는 마지막에, 같은 일차 안에서는 추가한 순서로 정렬합니다. 저장된 정보로 응답합니다. 여행 채팅방에 참여 중인 멤버가 볼 수 있습니다.
          */
         get: operations["listTripPlaces"];
         put?: never;
         /**
          * 여행에 장소 추가
-         * @description 장소 검색(TOUR)이나 음식점·카페 검색(STORE)에서 고른 장소를 여행에 추가합니다. 출처와 장소 ID만 받고, 이름·분류·주소·좌표는 서버가 TourAPI나 가게 데이터에서 읽어 저장합니다. 이미 저장된 장소는 다시 조회하지 않고 재사용합니다. 같은 장소를 한 여행에 여러 번 추가할 수 있습니다. 여행 채팅방에 참여 중인 멤버가 추가할 수 있습니다.
+         * @description 장소 검색에서 고른 장소를 여행에 추가합니다. 출처와 장소 ID만 받고, 이름·분류·주소·좌표는 서버에 저장된 장소의 정보를 사용합니다. 같은 장소를 한 여행에 여러 번 추가할 수 있습니다. 여행 채팅방에 참여 중인 멤버가 추가할 수 있습니다.
          */
         post: operations["addTripPlace"];
         delete?: never;
@@ -1155,7 +1135,7 @@ export interface components {
              */
             memo?: string | null;
             /**
-             * @description 장소 출처. TOUR는 장소 검색, STORE는 음식점·카페 검색에서 고른 장소. 생략하면 TOUR
+             * @description 장소 출처. TOUR는 관광공사 장소, STORE는 상가 데이터의 가게. 생략하면 TOUR
              * @default TOUR
              * @example STORE
              * @enum {string|null}
@@ -1246,8 +1226,6 @@ export interface components {
             | "PLACE_NAME_REQUIRED"
             | "PLACE_NAME_TOO_LONG"
             | "PLACE_NOT_FOUND"
-            | "PLACE_SEARCH_DISABLED"
-            | "PLACE_SEARCH_FAILED"
             | "REFRESH_TOKEN_INVALID"
             | "REFRESH_TOKEN_REUSED"
             | "ROOM_ACCESS_DENIED"
@@ -1866,18 +1844,24 @@ export interface components {
              */
             name: string;
             /**
-             * @description 출처의 장소 ID(TourAPI contentid 또는 상가업소번호). 여행에 담을 때 사용
+             * @description 출처. 여행에 담을 때 사용
+             * @example TOUR
+             * @enum {string}
+             */
+            source: "TOUR" | "STORE";
+            /**
+             * @description 출처의 장소 ID(관광공사 contentid 또는 상가업소번호). 여행에 담을 때 사용
              * @example 126081
              */
             sourceId: string;
+            /**
+             * @description 작은 사진 URL. 사진이 없으면 null
+             * @example https://example.com/thumbnail.jpg
+             */
+            thumbnailUrl: string | null;
         };
         PlaceSearchResponse: {
-            /**
-             * @description 다음 페이지가 있는지 여부
-             * @example true
-             */
-            hasNext: boolean;
-            /** @description 검색된 장소. 축제·여행코스와 좌표가 없는 장소는 제외하므로 한 페이지가 20개보다 적을 수 있음 */
+            /** @description 검색된 장소 */
             places: components["schemas"]["PlaceSearchItemResponse"][];
         };
         ReadAllNotificationsRequest: {
@@ -2100,10 +2084,6 @@ export interface components {
             /** @description 결과 교환에서 받은 가입 티켓 */
             signupTicket: string;
         };
-        StoreSearchResponse: {
-            /** @description 검색된 가게. 여행지 안의 가게가 먼저 나오며 최대 10개 */
-            stores: components["schemas"]["PlaceSearchItemResponse"][];
-        };
         StyleItem: {
             /** Format: int32 */
             candidateScore: number;
@@ -2181,7 +2161,7 @@ export interface components {
              */
             name: string;
             /**
-             * @description 추가한 방법. TOUR는 장소 검색, STORE는 음식점·카페 검색, CUSTOM은 지도에서 직접 추가
+             * @description 장소 출처. TOUR는 관광공사 장소, STORE는 상가 데이터의 가게, CUSTOM은 지도에서 직접 추가한 장소
              * @example TOUR
              * @enum {string}
              */
@@ -2216,7 +2196,7 @@ export interface components {
             boundsWest: number;
             /**
              * Format: int64
-             * @description 여행을 만들 때 고른 여행지 ID. 지도 초기 위치와 음식점·카페 검색 순서에 쓰며 담을 장소의 지역을 제한하지 않는다
+             * @description 여행을 만들 때 고른 여행지 ID. 지도 초기 위치에 쓰며 담을 장소의 지역을 제한하지 않는다
              * @example 2
              */
             destinationId: number;
@@ -2793,26 +2773,8 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
-        /** @description 400: INVALID_INPUT(검색어 누락·100자 초과, 없는 분류, 1보다 작은 페이지, errors 포함) */
+        /** @description 400: INVALID_INPUT(검색어 누락·100자 초과, 지도 중심의 위도·경도 누락·범위 초과·소수 20자리 초과, errors 포함) 또는 Spring 요청 오류 */
         PlaceSearchBadRequest: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 502: PLACE_SEARCH_FAILED. TourAPI 오류·호출 한도 초과·시간 초과 또는 해석할 수 없는 응답. 잠시 후 재요청 */
-        PlaceSearchFailed: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 503: PLACE_SEARCH_DISABLED(서버에 TourAPI가 설정되지 않음) 또는 AUTHENTICATION_UNAVAILABLE */
-        PlaceSearchUnavailable: {
             headers: {
                 [name: string]: unknown;
             };
@@ -2930,15 +2892,6 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
-        /** @description 400: INVALID_INPUT(검색어 누락·100자 초과, 여행지 ID 누락 또는 숫자가 아닌 값, errors 포함) */
-        StoreSearchBadRequest: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
         /** @description 409: TRAVEL_STYLE_REQUIRED. 모집 수정에서 여행 스타일 4문항을 저장한 뒤 다시 요청. 등록 전 조회는 4문항 점수를 전달 */
         TravelStyleRequired: {
             headers: {
@@ -2993,7 +2946,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
-        /** @description 404: TRIP_NOT_FOUND(없는 여행이거나 장소를 추가할 수 없는 여행. 둘을 구분하지 않음) 또는 PLACE_NOT_FOUND(TourAPI나 가게 데이터에 없거나 여행에 담을 수 없는 장소) */
+        /** @description 404: TRIP_NOT_FOUND(없는 여행이거나 장소를 추가할 수 없는 여행. 둘을 구분하지 않음) 또는 PLACE_NOT_FOUND(저장된 장소에 없는 출처와 장소 ID) */
         TripPlaceNotFound: {
             headers: {
                 [name: string]: unknown;
@@ -4140,22 +4093,15 @@ export interface operations {
         parameters: {
             query: {
                 /**
-                 * @description 분류. 생략하면 모든 분류를 검색
-                 * @example LODGING
+                 * @description 지도 중심의 위도(WGS84)
+                 * @example 35.1587
                  */
-                category?:
-                    | "ATTRACTION"
-                    | "CULTURE"
-                    | "ACTIVITY"
-                    | "LODGING"
-                    | "SHOPPING"
-                    | "RESTAURANT"
-                    | null;
+                latitude: number;
                 /**
-                 * @description 페이지 번호. 1부터 시작하며 생략하면 1
-                 * @example 1
+                 * @description 지도 중심의 경도(WGS84)
+                 * @example 129.1604
                  */
-                page?: number | null;
+                longitude: number;
                 /**
                  * @description 검색어. 앞뒤 공백 제거 후 1~100자
                  * @example 해운대
@@ -4180,8 +4126,7 @@ export interface operations {
             400: components["responses"]["PlaceSearchBadRequest"];
             401: components["responses"]["Unauthorized"];
             500: components["responses"]["InternalServerError"];
-            502: components["responses"]["PlaceSearchFailed"];
-            503: components["responses"]["PlaceSearchUnavailable"];
+            503: components["responses"]["AuthenticationUnavailable"];
         };
     };
     listMyRooms: {
@@ -4399,40 +4344,6 @@ export interface operations {
             404: components["responses"]["ChatMessageNotFound"];
             500: components["responses"]["InternalServerError"];
             503: components["responses"]["AuthenticationUnavailable"];
-        };
-    };
-    searchStores: {
-        parameters: {
-            query: {
-                /**
-                 * @description 여행의 여행지 ID. 이 여행지 안의 가게를 먼저 보여 줌
-                 * @example 1
-                 */
-                destinationId: number;
-                /**
-                 * @description 검색어. 앞뒤 공백 제거 후 1~100자. 한 글자 단어는 무시함
-                 * @example 성수동 카페
-                 */
-                query: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 검색 결과. 결과가 없으면 빈 배열 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StoreSearchResponse"];
-                };
-            };
-            400: components["responses"]["StoreSearchBadRequest"];
-            401: components["responses"]["Unauthorized"];
-            500: components["responses"]["InternalServerError"];
         };
     };
     joinTrip: {
@@ -4745,8 +4656,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["TripPlaceNotFound"];
             500: components["responses"]["InternalServerError"];
-            502: components["responses"]["PlaceSearchFailed"];
-            503: components["responses"]["PlaceSearchUnavailable"];
+            503: components["responses"]["AuthenticationUnavailable"];
         };
     };
     me: {
@@ -5251,13 +5161,6 @@ export const apiRoutes = {
     searchPlaces: {
         method: "get",
         path: "/api/places",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
-    },
-    searchStores: {
-        method: "get",
-        path: "/api/stores",
         auth: "required",
         csrf: false,
         responses: { "200": true },

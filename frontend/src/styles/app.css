@@ -10463,7 +10463,19 @@ body:has(.matching-details-panel) .mockup-toolbar {
     min-width: 0;
 }
 .place-add-box__search .ui-input {
+    padding-right: 40px;
     padding-left: 36px;
+}
+/* 이전 결과를 보여 주며 다시 찾는 동안 상자 높이가 바뀌지 않게 입력칸 안에 띄운다. */
+.place-add-box__search > .ui-loading {
+    position: absolute;
+    right: 12px;
+    pointer-events: none;
+}
+.place-add-box__search .ui-spinner--standalone {
+    width: 18px;
+    height: 18px;
+    border-width: 2px;
 }
 .place-add-box__results {
     display: grid;
@@ -10485,6 +10497,17 @@ body:has(.matching-details-panel) .mockup-toolbar {
 }
 .place-add-box__result:hover {
     background: color-mix(in srgb, var(--active-bg) 60%, transparent);
+}
+.place-add-box__thumbnail {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-control);
+    background: var(--active-bg);
+    object-fit: cover;
+}
+.place-add-box__thumbnail.icon {
+    padding: 12px;
 }
 .place-add-box__result > span {
     display: grid;

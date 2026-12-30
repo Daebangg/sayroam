@@ -13,15 +13,14 @@ import org.springframework.http.ResponseEntity;
 @Tag(name = "Place")
 public interface PlaceApi {
     @Operation(operationId = "searchPlaces", summary = "장소 키워드 검색",
-            description = "로그인한 회원이 여행에 담을 장소를 키워드로 검색합니다. 한국관광공사 TourAPI를 요청마다 호출하며 결과는 저장하지 않습니다. "
-                    + "한 페이지는 최대 20개이고, 축제·여행코스와 좌표가 없는 장소는 제외합니다.",
+            description = "로그인한 회원이 여행에 담을 장소를 최대 5개 찾습니다. 지도 중심에서 찾고, 지역을 말하면 그 지역에서 찾습니다. "
+                    + "이름이 비슷할수록, 유명한 관광지일수록, 가까울수록 먼저 보여 줍니다.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "검색 결과. 결과가 없으면 빈 배열"),
             @ApiResponse(responseCode = "400", ref = "#/components/responses/PlaceSearchBadRequest"),
             @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized"),
-            @ApiResponse(responseCode = "502", ref = "#/components/responses/PlaceSearchFailed"),
-            @ApiResponse(responseCode = "503", ref = "#/components/responses/PlaceSearchUnavailable"),
+            @ApiResponse(responseCode = "503", ref = "#/components/responses/AuthenticationUnavailable"),
             @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalServerError")
     })
     ResponseEntity<PlaceSearchResponse> search(@ParameterObject PlaceSearchRequest request);

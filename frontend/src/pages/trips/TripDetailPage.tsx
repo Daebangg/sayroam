@@ -136,7 +136,13 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
     const [notice, setNotice] = useState<Notice | null>(null);
     const [panel, setPanel] = useState<"chat" | "invite" | null>(null);
     const [invite, setInvite] = useState<Invite>({ link: null, loading: false, failed: false });
-    const search = usePlaceSearch(addingKey === null ? "" : query, trip.destinationId);
+    const [mapCenter, setMapCenter] = useState<PickedLocation | null>(null);
+    // 지도가 아직 준비되지 않았거나 지도를 쓸 수 없으면 여행지 영역의 가운데에서 찾는다.
+    const searchCenter = mapCenter ?? {
+        latitude: (destination.south + destination.north) / 2,
+        longitude: (destination.west + destination.east) / 2,
+    };
+    const search = usePlaceSearch(addingKey === null ? "" : query, searchCenter);
     // 패널을 닫아도 연결과 받은 메시지를 유지하도록 페이지에서 연결한다. 채팅방이 없으면 연결하지 않는다.
     const chat = useTripChat(trip.roomId, myUserId);
     const chatUnreadCount = useChatUnread({
@@ -312,6 +318,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                 picking={picking !== null}
                 picked={picking?.location ?? null}
                 onPick={(location) => setPicking({ location })}
+                onCenterChange={setMapCenter}
             >
                 <TripMapLayers
                     sections={sections}

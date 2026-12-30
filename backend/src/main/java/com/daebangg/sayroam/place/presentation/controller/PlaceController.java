@@ -1,6 +1,5 @@
 package com.daebangg.sayroam.place.presentation.controller;
 
-import com.daebangg.sayroam.place.application.dto.PlaceSearchResult;
 import com.daebangg.sayroam.place.application.service.PlaceService;
 import com.daebangg.sayroam.place.presentation.api.PlaceApi;
 import com.daebangg.sayroam.place.presentation.dto.PlaceSearchRequest;
@@ -21,7 +20,6 @@ public class PlaceController implements PlaceApi {
     @Override
     @GetMapping(value = "/api/places", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<PlaceSearchResponse> search(@Valid @ModelAttribute PlaceSearchRequest request) {
-        PlaceSearchResult result = placeService.search(request.toQuery());
-        return ResponseEntity.ok(PlaceSearchResponse.from(result));
+        return ResponseEntity.ok(PlaceSearchResponse.from(placeService.search(request.toQuery())));
     }
 }
