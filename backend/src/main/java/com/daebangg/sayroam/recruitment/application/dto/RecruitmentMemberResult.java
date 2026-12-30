@@ -1,5 +1,7 @@
 package com.daebangg.sayroam.recruitment.application.dto;
 
-/** 방장 전용 명단에서 수락된 멤버와 해당 멤버의 1:1 대화를 연결한다. */
-public record RecruitmentMemberResult(RecruitmentProfileResult member, long roomId) {
+import org.jspecify.annotations.Nullable;
+
+/** 방장이 1:1 대화에서 나가도 모집 멤버는 명단에 남는다. */
+public record RecruitmentMemberResult(RecruitmentProfileResult member, @Nullable Long roomId) {
 }

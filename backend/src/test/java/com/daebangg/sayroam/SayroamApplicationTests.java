@@ -46,16 +46,16 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
         assertThat(environment.getProperty("spring.flyway.enabled")).isEqualTo("false");
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
         // 이전 후보 탐색 작업과 발견 이력 테이블은 보존하되 엔티티로 매핑하지 않는다.
-        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(19);
+        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(21);
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
-                """, Integer.class)).isEqualTo(22);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("35");
+                """, Integer.class)).isEqualTo(26);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("36");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                Integer.class)).isEqualTo(35);
+                Integer.class)).isEqualTo(36);
     }
 
     @Test

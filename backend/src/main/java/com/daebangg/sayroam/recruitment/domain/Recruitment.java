@@ -1,41 +1,60 @@
 package com.daebangg.sayroam.recruitment.domain;
 
 import com.daebangg.sayroam.common.domain.TravelPeriod;
+import com.daebangg.sayroam.global.entity.BaseTimeEntity;
 import com.daebangg.sayroam.global.exception.BusinessException;
 import com.daebangg.sayroam.global.exception.CommonErrorCode;
 import com.daebangg.sayroam.recruitment.domain.error.RecruitmentErrorCode;
-import com.daebangg.sayroam.travelstyle.domain.TravelStyleItem;
-import com.daebangg.sayroam.travelstyle.domain.UserTravelStyle;
 import com.daebangg.sayroam.user.domain.Gender;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public class Recruitment {
+@Entity
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Recruitment extends BaseTimeEntity {
     public static final int MIN_CAPACITY = 2;
 
     @Getter
-    private final Long id;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
     @Getter
-    private final long hostId;
+    @Column(nullable = false, updatable = false)
+    private long hostId;
 
     @Getter
+    @Column(nullable = false)
     private long destinationId;
 
     @Getter
+    @Embedded
     private TravelPeriod period;
 
     @Getter
+    @Column(nullable = false)
     private int capacity;
 
     // 방장도 한 자리로 계산한다. 방장에게는 별도 멤버 행이 없다.
     @Getter
+    @Column(nullable = false)
     private int memberCount = 1;
 
     @Getter
@@ -45,21 +64,26 @@ public class Recruitment {
     private Integer preferredMaxAge;
 
     @Getter
+    @Enumerated(EnumType.STRING)
     private Gender preferredGender;
 
     @Getter
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String title;
 
     @Getter
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
-    @Getter
-    private Map<String, Integer> travelStyle;
+    @Embedded
+    private RecruitmentStyle travelStyle;
 
     @Getter
+    @Column(unique = true)
     private Long tripId;
 
     @Getter
+    @Column(nullable = false)
     private boolean deleted;
 
     @Builder
@@ -88,7 +112,7 @@ public class Recruitment {
             throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_PLAN_LOCKED);
         }
         setPost(destinationId, period, capacity, preferredMinAge, preferredMaxAge, preferredGender,
-                title, description, travelStyle == null ? this.travelStyle : travelStyle, today);
+                title, description, travelStyle == null ? getTravelStyle() : travelStyle, today);
         return planChanged;
     }
 
@@ -174,7 +198,7 @@ public class Recruitment {
         if (capacity < memberCount) {
             throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_FULL);
         }
-        this.travelStyle = copyStyle(style);
+        this.travelStyle = RecruitmentStyle.from(style);
         this.destinationId = destinationId;
         this.period = period;
         this.capacity = capacity;
@@ -185,17 +209,24 @@ public class Recruitment {
         this.description = description.strip();
     }
 
-    private static Map<String, Integer> copyStyle(Map<String, Integer> style) {
-        if (style == null || style.size() != TravelStyleItem.MATCHING_CODES.size()) {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+    public Map<String, Integer> getTravelStyle() {
+        return travelStyle.answers();
+    }
+
+    public boolean matchesAge(@Nullable LocalDate birthDate, LocalDate today) {
+        if (preferredMinAge == null && preferredMaxAge == null) {
+            return true;
         }
-        for (String code : TravelStyleItem.MATCHING_CODES) {
-            Integer score = style.get(code);
-            if (score == null || score < UserTravelStyle.MIN_SCORE || score > UserTravelStyle.MAX_SCORE) {
-                throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-            }
+        if (birthDate == null) {
+            return false;
         }
-        return Map.copyOf(style);
+        int age = Period.between(birthDate, today).getYears();
+        return (preferredMinAge == null || age >= preferredMinAge)
+                && (preferredMaxAge == null || age <= preferredMaxAge);
+    }
+
+    public boolean matchesGender(@Nullable Gender gender) {
+        return preferredGender == null || preferredGender == gender;
     }
 
     public void requireOwner(long userId) {

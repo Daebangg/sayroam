@@ -1,5 +1,7 @@
 package com.daebangg.sayroam.recruitment.application.dto;
 
+import com.daebangg.sayroam.common.domain.TravelPeriod;
+import com.daebangg.sayroam.recruitment.domain.Recruitment;
 import com.daebangg.sayroam.user.domain.Gender;
 import org.jspecify.annotations.Nullable;
 
@@ -25,4 +27,19 @@ public record RecruitmentSummaryResult(
 ) {
     /** 여행을 확정하지 않고 종료일이 지나면 EXPIRED로 표시한다. */
     public enum Status { OPEN, CLOSED, CONFIRMED, EXPIRED }
+
+    public static RecruitmentSummaryResult from(Recruitment post, String destinationName,
+                                               RecruitmentProfileResult host, LocalDate today) {
+        TravelPeriod period = post.getPeriod();
+        return new RecruitmentSummaryResult(post.getId(), post.getTitle(), post.getDestinationId(), destinationName,
+                period.startDate(), period.endDate(), post.getMemberCount(), post.getCapacity(),
+                post.getPreferredMinAge(), post.getPreferredMaxAge(), post.getPreferredGender(),
+                post.getTravelStyle(), host, status(post, today));
+    }
+
+    private static Status status(Recruitment post, LocalDate today) {
+        if (post.getTripId() != null) return Status.CONFIRMED;
+        if (post.isExpired(today)) return Status.EXPIRED;
+        return post.isRecruiting(today) ? Status.OPEN : Status.CLOSED;
+    }
 }
