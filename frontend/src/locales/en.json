@@ -232,7 +232,6 @@
         "addCustom": "Add",
         "placeAdded": "Added {{name}} to the itinerary",
         "addFailed": "Couldn't add the place. Please try again.",
-        "delete": "Delete",
         "deletePlace": "Delete {{name}}",
         "deleteFailed": "Couldn't delete the place. Please try again.",
         "placeDeleted": "Deleted “{{name}}”",

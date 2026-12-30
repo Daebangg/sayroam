@@ -6,7 +6,7 @@ import {
     type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, DragPreview, Icon, Tooltip } from "@/components/ui";
+import { Button, DragPreview, Icon } from "@/components/ui";
 import { formatDayDate } from "@/i18n/locale";
 import type { TripPlace } from "@/hooks/trip.types";
 import { isSameTarget } from "./placeTarget";
@@ -99,17 +99,15 @@ function PlaceRow({
                     </span>
                 </span>
             </Button>
-            <Tooltip content={t("tripDetail.delete")}>
-                <Button
-                    variant="ghost"
-                    className="icon-button trip-place-row__delete"
-                    aria-label={t("tripDetail.deletePlace", { name: place.name })}
-                    disabled={changeDisabled}
-                    onClick={onDelete}
-                >
-                    <Icon name="trash" variant="outline" />
-                </Button>
-            </Tooltip>
+            <Button
+                variant="ghost"
+                className="icon-button trip-place-row__delete"
+                aria-label={t("tripDetail.deletePlace", { name: place.name })}
+                disabled={changeDisabled}
+                onClick={onDelete}
+            >
+                <Icon name="trash" variant="outline" />
+            </Button>
         </li>
     );
 }
