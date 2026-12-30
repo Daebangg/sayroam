@@ -24,7 +24,6 @@ type PlaceAddBoxProps = {
     onClose: () => void;
 };
 
-// 지도 중심이 검색 기준이라 지도(일정 선택·핀 포함)를 조작하는 동안에는 상자와 검색어를 유지한다.
 function isInMap(target: EventTarget | null): boolean {
     return target instanceof Element && target.closest(".trip-map") !== null;
 }
@@ -65,14 +64,14 @@ export function PlaceAddBox({
     const root = useRef<HTMLDivElement>(null);
     const close = useEffectEvent(onClose);
 
-    // 지도와 상자 바깥을 누르면 닫는다. 지도에서 위치를 고르는 중에는 어디를 눌러도 닫지 않는다.
+    // 지도를 포함해 상자 바깥을 누르면 닫는다. 지도에서 위치를 고르는 중에는 어디를 눌러도 닫지 않는다.
     // 끌어서 스크롤할 때는 닫히지 않게 click에서 닫고, 상자에서 글자를 끌어 선택하다
     // 바깥에서 손을 뗀 click과 구분하려고 누르기 시작한 곳도 함께 확인한다.
     useEffect(() => {
         if (picking) return;
         let pressedOutside = false;
         function isOutside(target: EventTarget | null): boolean {
-            return target instanceof Node && !root.current?.contains(target) && !isInMap(target);
+            return target instanceof Node && !root.current?.contains(target);
         }
         function rememberPress(event: PointerEvent) {
             pressedOutside = isOutside(event.target);
@@ -90,7 +89,7 @@ export function PlaceAddBox({
         };
     }, [picking]);
 
-    // 지도를 누르면 포커스가 상자를 떠나므로, 지도나 문서에 포커스가 있어도 Escape로 닫는다.
+    // 지도에서 위치를 고르면 포커스가 상자를 떠나므로, 지도나 문서에 포커스가 있어도 Escape로 닫는다.
     useEffect(() => {
         function closeOnEscape(event: KeyboardEvent) {
             if (event.key !== "Escape" || !(event.target instanceof Node)) return;
@@ -100,9 +99,6 @@ export function PlaceAddBox({
         document.addEventListener("keydown", closeOnEscape);
         return () => document.removeEventListener("keydown", closeOnEscape);
     }, []);
-
-    const searching = search.status === "loading";
-    const refreshing = searching && search.places.length > 0;
 
     return (
         <div ref={root} className="place-add-box">
@@ -116,9 +112,8 @@ export function PlaceAddBox({
                     autoFocus
                     onChange={(event) => onQueryChange(event.currentTarget.value)}
                 />
-                {refreshing && <Spinner label={t("tripDetail.searching")} labelHidden />}
             </div>
-            {searching && !refreshing && <Spinner label={t("tripDetail.searching")} />}
+            {search.status === "loading" && <Spinner label={t("tripDetail.searching")} />}
             {search.status === "failed" && (
                 <p className="place-add-box__message" role="alert">
                     {t("tripDetail.searchFailed")}
