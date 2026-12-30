@@ -1,6 +1,8 @@
 package com.daebangg.sayroam.recruitment.infrastructure.persistence;
 
 import com.daebangg.sayroam.recruitment.application.dto.FindRecruitmentsQuery;
+import com.daebangg.sayroam.recruitment.application.dto.RecruitmentApplicationResult;
+import com.daebangg.sayroam.recruitment.application.dto.RecruitmentChatResult;
 import com.daebangg.sayroam.recruitment.application.dto.RecruitmentDetailResult;
 import com.daebangg.sayroam.recruitment.application.dto.RecruitmentMemberResult;
 import com.daebangg.sayroam.recruitment.application.dto.RecruitmentPageResult;
@@ -65,7 +67,8 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
     }
 
     // 모집 참여와 채팅방 참여는 별개다. 실제로 참여 중인 방과 여행만 연결한다.
-    private RecruitmentDetailResult.@Nullable Viewer findViewer(long userId, long recruitmentId) {
+    @Override
+    public RecruitmentDetailResult.@Nullable Viewer findViewer(long userId, long recruitmentId) {
         return jdbc.query("""
                 select u.birth_date, u.gender, m.status as member_status,
                        a.id is not null as pending, guest.status = 'KICKED' as kicked,
@@ -90,6 +93,40 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
                     rs.getBoolean("pending"), rs.getBoolean("kicked"),
                     rs.getObject("room_id", Long.class), rs.getObject("trip_id", Long.class));
         }, userId, recruitmentId).stream().findFirst().orElse(null);
+    }
+
+    @Override
+    public Optional<RecruitmentChatResult> findChat(long userId, long roomId, LocalDate today) {
+        return jdbc.query("""
+                select c.recruitment_id, c.guest_id, u.nickname, u.profile_image_url,
+                       a.id as application_id, a.status
+                from recruitment_chat c
+                join recruitment r on r.id = c.recruitment_id and r.deleted = false
+                join room chat on chat.id = c.room_id and chat.room_type = 'COMPANION'
+                join users u on u.id = c.guest_id and u.deleted_at is null
+                left join recruitment_application a on a.room_id = c.room_id
+                where c.room_id = ? and (r.host_id = ? or c.guest_id = ?)
+                order by a.id desc limit 1
+                """, (rs, index) -> {
+            long recruitmentId = rs.getLong("recruitment_id");
+            RecruitmentProfileResult guest = new RecruitmentProfileResult(rs.getLong("guest_id"),
+                    rs.getString("nickname"), rs.getString("profile_image_url"));
+            Long applicationId = rs.getObject("application_id", Long.class);
+            RecruitmentApplicationResult application = applicationId == null ? null :
+                    new RecruitmentApplicationResult(applicationId, recruitmentId, roomId, guest,
+                            RecruitmentApplicationResult.Status.valueOf(rs.getString("status")));
+            return new ChatRow(recruitmentId, guest, application);
+        }, roomId, userId, userId).stream().findFirst().flatMap(row ->
+                findDetail(row.guest().userId(), row.recruitmentId(), today)
+                        .map(detail -> row.result(userId, roomId, detail)));
+    }
+
+    private record ChatRow(long recruitmentId, RecruitmentProfileResult guest,
+                           @Nullable RecruitmentApplicationResult application) {
+        RecruitmentChatResult result(long userId, long roomId, RecruitmentDetailResult detail) {
+            return new RecruitmentChatResult(roomId, detail.recruitment(), guest,
+                    userId == detail.recruitment().host().userId(), detail.participation(), application);
+        }
     }
 
     @Override

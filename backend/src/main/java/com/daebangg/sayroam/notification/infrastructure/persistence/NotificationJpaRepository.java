@@ -23,7 +23,8 @@ public interface NotificationJpaRepository extends NotificationRepository, JpaRe
     // 이전 DB ENUM 값은 보존하되 현재 서비스에서 지원하는 알림만 노출한다.
     String CURRENT_TYPES = " (n.type in (WELCOME, COMPANION_MATCH_FOUND) or ("
             + "n.type in (COMPANION_REQUEST, COMPANION_ACCEPTED, COMPANION_REJECTED, COMPANION_CANCELLED) "
-            + "and n.targetType = COMPANION_REQUEST and n.eventKey like 'companion-request:%')) ";
+            + "and n.targetType = COMPANION_REQUEST and n.eventKey like 'companion-request:%') "
+            + "or (n.type = RECRUITMENT_CHAT_OPENED and n.targetType = RECRUITMENT_CHAT)) ";
 
     @Override
     <S extends Notification> S save(S notification);

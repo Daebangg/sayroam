@@ -74,6 +74,9 @@ public class RoomMember extends BaseTimeEntity {
         if (status == RoomMemberStatus.JOINED) {
             return false;
         }
+        if (status == RoomMemberStatus.KICKED) {
+            throw new BusinessException(RoomErrorCode.ROOM_ACCESS_DENIED);
+        }
         this.status = RoomMemberStatus.JOINED;
         this.joinedAt = now;
         this.leftAt = null;
@@ -84,6 +87,12 @@ public class RoomMember extends BaseTimeEntity {
         ensureJoined();
         this.status = RoomMemberStatus.LEFT;
         this.leftAt = leftAt;
+    }
+
+    public void kick(LocalDateTime now) {
+        ensureJoined();
+        this.status = RoomMemberStatus.KICKED;
+        this.leftAt = now;
     }
 
     public void ensureJoined() {

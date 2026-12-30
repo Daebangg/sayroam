@@ -43,14 +43,30 @@ public class RoomService {
     }
 
     @Transactional
+    public Long createForRecruitment(Long hostId, Long guestId) {
+        if (hostId.equals(guestId)) {
+            throw new BusinessException(RoomErrorCode.ROOM_ACCESS_DENIED);
+        }
+        Long roomId = createForCompanion();
+        join(roomId, hostId);
+        join(roomId, guestId);
+        return roomId;
+    }
+
+    @Transactional
     public void close(Long roomId) {
         lockRoom(roomId).close();
     }
 
     @Transactional
     public void ensureWritable(Long roomId, Long userId) {
-        ensureJoined(roomId, userId);
+        lockMember(roomId, userId).ensureJoined();
         lockRoom(roomId).ensureWritable();
+    }
+
+    private RoomMember lockMember(Long roomId, Long userId) {
+        return roomMemberRepository.findForUpdate(roomId, userId)
+                .orElseThrow(() -> new BusinessException(RoomErrorCode.ROOM_ACCESS_DENIED));
     }
 
     private Room lockRoom(Long roomId) {
@@ -74,9 +90,21 @@ public class RoomService {
 
     @Transactional
     public void leave(Long roomId, Long userId) {
-        RoomMember member = getMember(roomId, userId);
+        RoomMember member = lockMember(roomId, userId);
         member.leave(LocalDateTime.now(ZoneOffset.UTC));
         eventPublisher.publishEvent(new RoomMemberLeft(roomId, userId));
+    }
+
+    @Transactional
+    public void kick(Long roomId, Long actorId, Long guestId) {
+        if (actorId.equals(guestId)) {
+            throw new BusinessException(RoomErrorCode.ROOM_ACCESS_DENIED);
+        }
+        lockMember(roomId, actorId).ensureJoined();
+        RoomMember guest = lockMember(roomId, guestId);
+        lockRoom(roomId).ensureWritable();
+        guest.kick(LocalDateTime.now(ZoneOffset.UTC));
+        eventPublisher.publishEvent(new RoomMemberLeft(roomId, guestId));
     }
 
     // 탈퇴할 때 부른다. 화면 갱신은 UserWithdrawn이, 연결 종료는 LoginsInvalidated가 맡으므로 RoomMemberLeft는 보내지 않는다

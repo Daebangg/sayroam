@@ -8,5 +8,9 @@ public record RecruitmentApplicationResult(
         RecruitmentProfileResult applicant,
         Status status
 ) {
+    RecruitmentApplicationResult withStatus(Status status) {
+        return new RecruitmentApplicationResult(applicationId, recruitmentId, roomId, applicant, status);
+    }
+
     public enum Status { PENDING, WITHDRAWN, ACCEPTED, REJECTED, CONDITIONS_CHANGED, CLOSED, EXPIRED }
 }

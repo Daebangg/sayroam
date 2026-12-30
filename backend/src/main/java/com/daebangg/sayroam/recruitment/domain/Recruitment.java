@@ -168,13 +168,17 @@ public class Recruitment extends BaseTimeEntity {
         }
     }
 
-    void reserveSeat(long memberUserId, LocalDate today) {
+    public void ensureRecruiting(LocalDate today) {
         ensureMutable(today);
-        if (memberUserId <= 0 || memberUserId == hostId) {
-            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
-        }
         if (memberCount >= capacity) {
             throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_FULL);
+        }
+    }
+
+    void reserveSeat(long memberUserId, LocalDate today) {
+        ensureRecruiting(today);
+        if (memberUserId <= 0 || memberUserId == hostId) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
         memberCount++;
     }

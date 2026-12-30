@@ -29,7 +29,7 @@ public record RecruitmentDetailResult(
                     ChatAccess.LOGIN_REQUIRED, null, null);
         }
         Participation participation = viewer.participation(post, today);
-        ChatAccess access = viewer.chatAccess(post, participation, today);
+        ChatAccess access = viewer.chatAccess(post, today);
         return new RecruitmentDetailResult(summary, post.getDescription(), participation, access,
                 access == ChatAccess.EXISTING_ROOM ? viewer.roomId() : null, viewer.tripId());
     }
@@ -45,9 +45,13 @@ public record RecruitmentDetailResult(
             return Participation.NONE;
         }
 
-        private ChatAccess chatAccess(Recruitment post, Participation participation, LocalDate today) {
-            if (participation == Participation.HOST) return ChatAccess.OWN_POST;
-            if (kicked || participation == Participation.REMOVED) return ChatAccess.UNAVAILABLE;
+        public boolean isChatBlocked() {
+            return kicked || memberStatus == RecruitmentMember.Status.REMOVED;
+        }
+
+        public ChatAccess chatAccess(Recruitment post, LocalDate today) {
+            if (userId == post.getHostId()) return ChatAccess.OWN_POST;
+            if (isChatBlocked()) return ChatAccess.UNAVAILABLE;
             if (roomId != null) return ChatAccess.EXISTING_ROOM;
             if (!post.isRecruiting(today)) return ChatAccess.UNAVAILABLE;
             if (!post.matchesAge(birthDate, today)) return ChatAccess.AGE_MISMATCH;

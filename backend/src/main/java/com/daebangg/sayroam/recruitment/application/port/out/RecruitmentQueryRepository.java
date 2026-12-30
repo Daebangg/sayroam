@@ -1,6 +1,7 @@
 package com.daebangg.sayroam.recruitment.application.port.out;
 
 import com.daebangg.sayroam.recruitment.application.dto.FindRecruitmentsQuery;
+import com.daebangg.sayroam.recruitment.application.dto.RecruitmentChatResult;
 import com.daebangg.sayroam.recruitment.application.dto.RecruitmentDetailResult;
 import com.daebangg.sayroam.recruitment.application.dto.RecruitmentMemberResult;
 import com.daebangg.sayroam.recruitment.application.dto.RecruitmentPageResult;
@@ -15,6 +16,10 @@ import java.util.Optional;
 public interface RecruitmentQueryRepository {
     // 삭제된 글은 제외하고, 채팅방과 여행 ID는 조회자가 접근할 수 있을 때만 반환한다.
     Optional<RecruitmentDetailResult> findDetail(@Nullable Long userId, long recruitmentId, LocalDate today);
+
+    RecruitmentDetailResult.@Nullable Viewer findViewer(long userId, long recruitmentId);
+
+    Optional<RecruitmentChatResult> findChat(long userId, long roomId, LocalDate today);
 
     RecruitmentPageResult findAll(FindRecruitmentsQuery query, LocalDate today);
 
