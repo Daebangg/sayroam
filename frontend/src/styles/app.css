@@ -11263,9 +11263,27 @@ body:has(.matching-details-panel) .mockup-toolbar {
 .trip-day--unscheduled .trip-place-row::after {
     left: 0;
 }
-/* 채팅을 열면 화면이 넓어도 목록이 좁아지므로 목록 폭으로 두 칸 여부를 정한다. */
-.trip-day--unscheduled .trip-day__content {
+/* 채팅을 열면 화면이 넓어도 목록이 좁아지므로 배치를 목록 폭으로 정한다. */
+.trip-day__content {
     container-type: inline-size;
+}
+@container (max-width: 400px) {
+    .trip-day .trip-place-row {
+        grid-template-columns: minmax(0, 1fr) 38px;
+        align-content: center;
+        justify-items: center;
+        column-gap: 6px;
+    }
+    .trip-place-row .trip-place {
+        grid-row: span 2;
+    }
+    .trip-place {
+        grid-template-columns: 28px 64px minmax(0, 1fr);
+        gap: 10px;
+    }
+    .trip-place__thumbnail {
+        height: 64px;
+    }
 }
 @container (min-width: 600px) {
     .trip-day--unscheduled .trip-day__places {
