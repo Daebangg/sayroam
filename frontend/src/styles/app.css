@@ -10751,6 +10751,14 @@ body:has(.matching-details-panel) .mockup-toolbar {
     border-right: 1px solid var(--border);
     background: var(--bg);
 }
+/* 밝은 테마의 여행 상세는 상단 메뉴까지 흰 바탕을 쓴다. */
+:root[data-theme="light"] .app-shell:has(.trip-detail),
+:root[data-theme="light"] .trip-detail__panel {
+    background: var(--surface);
+}
+:root[data-theme="light"] .app-shell:has(.trip-detail) .site-header::before {
+    --bg: var(--surface);
+}
 .trip-day-dock {
     position: fixed;
     left: calc(var(--chat-inset) + 14px);
