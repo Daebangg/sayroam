@@ -517,7 +517,7 @@ class TripControllerTest {
     }
 
     @Test
-    void TourAPI에서_찾을_수_없는_장소면_404와_에러_코드를_응답한다() throws Exception {
+    void 저장되지_않은_장소면_404와_에러_코드를_응답한다() throws Exception {
         // given
         given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, null, null)))
                 .willThrow(new BusinessException(PlaceErrorCode.PLACE_NOT_FOUND));
@@ -528,20 +528,6 @@ class TripControllerTest {
                         """).with(login()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PLACE_NOT_FOUND"));
-    }
-
-    @Test
-    void TourAPI_조회에_실패하면_502와_에러_코드를_응답한다() throws Exception {
-        // given
-        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, null, null)))
-                .willThrow(new BusinessException(PlaceErrorCode.PLACE_SEARCH_FAILED));
-
-        // when & then
-        mvc.perform(addTripPlaceRequest(TRIP_ID, """
-                        {"sourceId": "126081"}
-                        """).with(login()))
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.code").value("PLACE_SEARCH_FAILED"));
     }
 
     @Test

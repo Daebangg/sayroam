@@ -70,6 +70,16 @@ public class Place extends BaseTimeEntity {
     @Getter
     private Coordinate coordinate;
 
+    // 데이터를 적재할 때만 채운다. 사진이 없거나 직접 고른 장소(CUSTOM)는 NULL
+    @Column(name = "thumbnail_url", length = 255)
+    @Getter
+    private String thumbnailUrl;
+
+    // 얼마나 널리 알려진 곳인지. 데이터를 적재할 때만 채우며 모르면 0
+    @Column(nullable = false)
+    @Getter
+    private int popularity;
+
     private Place(PlaceSource source, String sourceId, PlaceName name, PlaceCategory category,
                   String sourceCategoryCode, String address, Coordinate coordinate) {
         if (name == null || coordinate == null) {
@@ -117,4 +127,7 @@ public class Place extends BaseTimeEntity {
         return new Place(PlaceSource.CUSTOM, null, name, null, null, null, coordinate);
     }
 
+    public boolean isTourSpot() {
+        return source == PlaceSource.TOUR && category.isTourSpot();
+    }
 }

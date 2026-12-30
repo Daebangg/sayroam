@@ -96,13 +96,15 @@ function tripPlace(value: unknown): value is components["schemas"]["TripPlaceRes
 function searchedPlace(value: unknown): value is components["schemas"]["PlaceSearchItemResponse"] {
     return (
         record(value) &&
+        (value.source === "TOUR" || value.source === "STORE") &&
         text(value.sourceId) &&
         value.sourceId.length > 0 &&
         text(value.name) &&
         categories.has(String(value.category)) &&
         optionalText(value.address) &&
         coordinate(value.latitude, 90) &&
-        coordinate(value.longitude, 180)
+        coordinate(value.longitude, 180) &&
+        optionalText(value.thumbnailUrl)
     );
 }
 
@@ -142,23 +144,9 @@ export function validatePlaceSearch(
     value: unknown,
     status: number,
 ): components["schemas"]["PlaceSearchResponse"] {
-    if (
-        !record(value) ||
-        typeof value.hasNext !== "boolean" ||
-        !Array.isArray(value.places) ||
-        !value.places.every(searchedPlace)
-    )
+    if (!record(value) || !Array.isArray(value.places) || !value.places.every(searchedPlace))
         throw new ApiError("invalid-response", { status });
-    return { hasNext: value.hasNext, places: value.places };
-}
-
-export function validateStoreSearch(
-    value: unknown,
-    status: number,
-): components["schemas"]["StoreSearchResponse"] {
-    if (!record(value) || !Array.isArray(value.stores) || !value.stores.every(searchedPlace))
-        throw new ApiError("invalid-response", { status });
-    return { stores: value.stores };
+    return { places: value.places };
 }
 
 // 링크에 넣는 코드라 URL에 안전한 문자만 받는다

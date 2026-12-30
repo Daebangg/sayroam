@@ -1,20 +1,18 @@
 package com.daebangg.sayroam.place.presentation.dto;
 
-import com.daebangg.sayroam.place.application.dto.PlaceSearchResult;
+import com.daebangg.sayroam.place.application.dto.PlaceSearchItem;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
-@Schema(requiredProperties = {"places", "hasNext"})
+@Schema(requiredProperties = "places")
 public record PlaceSearchResponse(
-        @Schema(description = "검색된 장소. 축제·여행코스와 좌표가 없는 장소는 제외하므로 한 페이지가 20개보다 적을 수 있음")
-        List<PlaceSearchItemResponse> places,
-        @Schema(description = "다음 페이지가 있는지 여부", example = "true")
-        boolean hasNext) {
+        @Schema(description = "검색된 장소")
+        List<PlaceSearchItemResponse> places) {
 
-    public static PlaceSearchResponse from(PlaceSearchResult result) {
-        return new PlaceSearchResponse(result.places().stream()
+    public static PlaceSearchResponse from(List<PlaceSearchItem> items) {
+        return new PlaceSearchResponse(items.stream()
                 .map(PlaceSearchItemResponse::from)
-                .toList(), result.hasNext());
+                .toList());
     }
 }

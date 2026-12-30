@@ -2,7 +2,7 @@
 
 관광공사의 전국 장소와 `store` 테이블의 가게(음식점·숙박)를 합쳐 `place`에 넣습니다. 새 자료가 나오면 같은 방법으로 다시 실행합니다. 매일 자동으로 갱신하지 않으므로, 다시 넣기 전까지는 새로 생기거나 없어진 장소가 반영되지 않습니다.
 
-현재 검색 API는 아직 이 데이터를 쓰지 않습니다. `place`에서 가까운 순으로 찾는 검색은 후속 작업에서 다룹니다.
+여행에 담는 장소는 모두 여기서 찾습니다. 찾는 순서와 조건은 [장소 검색 정책](../../docs/domain/place/README.md#검색)을 따릅니다.
 
 CSV는 용량(약 220MB)이 커서 저장소에 올리지 않습니다. 2026년 12월 관광공사 자료와 2026년 6월 상가 자료를 기준으로 만들었습니다.
 
@@ -16,7 +16,7 @@ CSV는 용량(약 220MB)이 커서 저장소에 올리지 않습니다. 2026년 
 
 ## 준비
 
-- Flyway V34까지 적용된 DB
+- Flyway V34까지 적용된 DB. 검색하려면 유명도 열과 인덱스를 만드는 V36~V38도 필요합니다. 모두 적용 중에도 `place`에 저장할 수 있습니다.
 - [가게 데이터 적재](../stores/README.md)를 마친 `store` 테이블
 - Python 3과 TourAPI 일반 인증키(Decoding). 전체를 받는 데 6번 호출합니다.
 
@@ -42,8 +42,28 @@ docker exec -i "$CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot
 
 1번은 `관광공사 …개, 가게 …개`가 나오면 성공입니다. 이 줄을 확인한 뒤 2번을 실행합니다.
 
-로컬에서 약 92만 개를 넣는 데 9분쯤 걸렸습니다. 넣는 동안에는 여행에 장소를 담는 요청이 기다리거나 실패할 수 있으므로, 운영 DB에는 사용자가 적은 시간에 실행합니다.
+로컬에서 약 92만 개를 넣는 데 9분쯤 걸렸습니다. 검색 인덱스가 없을 때 잰 시간입니다. 인덱스가 있으면 한 줄 넣을 때마다 인덱스도 고쳐야 하므로, **장소가 없는 새 DB는 V34까지만 적용하고 데이터를 넣은 뒤 나머지를 적용합니다.** 넣는 동안에는 여행에 장소를 담는 요청이 기다리거나 실패할 수 있으므로, 운영 DB에는 사용자가 적은 시간에 실행합니다.
 
 마지막에 출처별 장소 수가 나오면 끝난 것입니다. 저장을 확정(`COMMIT`)하기 전에 오류가 나면 기존 장소는 바뀌지 않습니다. 확정한 뒤에 오류가 나거나 연결이 끊기면 이미 반영되었을 수 있으므로 `SELECT source, searchable, COUNT(*) FROM place GROUP BY source, searchable`로 확인합니다. 어느 쪽이든 원인을 고친 뒤 다시 실행해도 중복 저장되지 않습니다.
 
 `ck_place_not_shrunk` 오류는 관광공사나 가게 한쪽이 빠졌거나, 지금 검색되는 개수의 80%보다 적어 멈춘 것입니다. CSV가 온전한지 확인합니다.
+
+## 유명도 넣기
+
+`popularity.csv`는 관광공사 장소의 유명도입니다. 그 이름을 쓰는 가게 수와 위키데이터에 등록된 언어 수 중 큰 값이며, 목록에 없는 장소는 0입니다. 장소를 넣고 Flyway를 V38까지 적용한 뒤 실행합니다. `DB`와 `CONTAINER`는 위와 같습니다.
+
+```bash
+docker cp data/places/popularity.csv "$CONTAINER":/var/lib/mysql-files/popularity.csv &&
+docker exec -i "$CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot --default-character-set=utf8mb4 "$1"' sh "$DB" < data/places/load-popularity.sql
+```
+
+`places_with_popularity`에 4,000 안팎의 숫자가 나오면 끝난 것입니다. 장소나 유명도를 새로 넣으면 **서버를 다시 켜야** 검색에 반영됩니다.
+
+## 지역 표 다시 만들기
+
+검색어의 지역을 찾는 `src/main/resources/place/regions.tsv`는 장소의 주소로 만듭니다. 행정구역이 바뀐 자료를 넣었을 때만 다시 만듭니다.
+
+```bash
+docker exec "$CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot --default-character-set=utf8mb4 -N -e "SELECT address, latitude, longitude FROM place WHERE searchable AND address IS NOT NULL" "$1"' sh "$DB" > /tmp/addresses.tsv &&
+python3 data/places/build-regions.py /tmp/addresses.tsv src/main/resources/place/regions.tsv
+```

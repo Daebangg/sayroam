@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
 
 @Schema(requiredProperties = {"sourceId"})
 public record AddTripPlaceRequest(
-        @Schema(description = "장소 출처. TOUR는 장소 검색, STORE는 음식점·카페 검색에서 고른 장소. 생략하면 TOUR", example = "STORE",
+        @Schema(description = "장소 출처. TOUR는 관광공사 장소, STORE는 상가 데이터의 가게. 생략하면 TOUR", example = "STORE",
                 allowableValues = {"TOUR", "STORE"}, defaultValue = "TOUR", types = {"string", "null"})
         PlaceSource source,
         @Schema(description = "출처의 장소 ID. 검색 응답의 ID를 그대로 보냄", example = "MA0101202510A0009370")

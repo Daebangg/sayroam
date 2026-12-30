@@ -6,8 +6,6 @@ import type { FoundPlace, PickedLocation } from "@/hooks/trip.types";
 export type PlaceSearchState = {
     places: FoundPlace[];
     status: "idle" | "loading" | "ready" | "failed";
-    partial: boolean;
-    storeQueryTooShort: boolean;
 };
 
 type PlaceAddBoxProps = {
@@ -25,6 +23,26 @@ type PlaceAddBoxProps = {
     onAddCustom: (name: string) => void;
     onClose: () => void;
 };
+
+function isInMap(target: EventTarget | null): boolean {
+    return target instanceof Element && target.closest(".trip-map") !== null;
+}
+
+// 사진과 핀 아이콘이 같은 크기의 자리를 차지해, 사진을 불러오거나 실패해도 줄이 움직이지 않는다.
+function PlaceThumbnail({ url }: { url: string | null }) {
+    const [failed, setFailed] = useState(false);
+    if (!url || failed) return <Icon name="pin" className="place-add-box__thumbnail" />;
+    return (
+        <img
+            className="place-add-box__thumbnail"
+            src={url}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setFailed(true)}
+        />
+    );
+}
 
 export function PlaceAddBox({
     query,
@@ -46,24 +64,44 @@ export function PlaceAddBox({
     const root = useRef<HTMLDivElement>(null);
     const close = useEffectEvent(onClose);
 
-    // 상자 바깥을 누르면 닫는다. 지도에서 위치를 고르는 중에는 지도를 눌러야 하므로 닫지 않는다.
+    // 지도를 포함해 상자 바깥을 누르면 닫는다. 지도에서 위치를 고르는 중에는 어디를 눌러도 닫지 않는다.
+    // 끌어서 스크롤할 때는 닫히지 않게 click에서 닫고, 상자에서 글자를 끌어 선택하다
+    // 바깥에서 손을 뗀 click과 구분하려고 누르기 시작한 곳도 함께 확인한다.
     useEffect(() => {
         if (picking) return;
-        function closeOutside(event: PointerEvent) {
-            if (event.target instanceof Node && !root.current?.contains(event.target)) close();
+        let pressedOutside = false;
+        function isOutside(target: EventTarget | null): boolean {
+            return target instanceof Node && !root.current?.contains(target);
         }
-        document.addEventListener("pointerdown", closeOutside);
-        return () => document.removeEventListener("pointerdown", closeOutside);
+        function rememberPress(event: PointerEvent) {
+            pressedOutside = isOutside(event.target);
+        }
+        function closeOutside(event: MouseEvent) {
+            if (pressedOutside && isOutside(event.target)) close();
+            pressedOutside = false;
+        }
+        // React가 클릭을 처리하며 누른 요소를 없애기 전에 판정하도록 캡처 단계에서 듣는다.
+        document.addEventListener("pointerdown", rememberPress, true);
+        document.addEventListener("click", closeOutside, true);
+        return () => {
+            document.removeEventListener("pointerdown", rememberPress, true);
+            document.removeEventListener("click", closeOutside, true);
+        };
     }, [picking]);
 
+    // 지도에서 위치를 고르면 포커스가 상자를 떠나므로, 지도나 문서에 포커스가 있어도 Escape로 닫는다.
+    useEffect(() => {
+        function closeOnEscape(event: KeyboardEvent) {
+            if (event.key !== "Escape" || !(event.target instanceof Node)) return;
+            const inside = root.current?.contains(event.target);
+            if (inside || event.target === document.body || isInMap(event.target)) close();
+        }
+        document.addEventListener("keydown", closeOnEscape);
+        return () => document.removeEventListener("keydown", closeOnEscape);
+    }, []);
+
     return (
-        <div
-            ref={root}
-            className="place-add-box"
-            onKeyDown={(event) => {
-                if (event.key === "Escape") onClose();
-            }}
-        >
+        <div ref={root} className="place-add-box">
             <div className="place-add-box__search">
                 <Icon name="search" variant="outline" />
                 <TextField
@@ -96,7 +134,7 @@ export function PlaceAddBox({
                                 disabled={adding}
                                 onClick={() => onAddPlace(place)}
                             >
-                                <Icon name="pin" />
+                                <PlaceThumbnail url={place.thumbnailUrl} />
                                 <span>
                                     <strong>{place.name}</strong>
                                     <span>
@@ -109,16 +147,6 @@ export function PlaceAddBox({
                         </li>
                     ))}
                 </ul>
-            )}
-            {search.partial && (
-                <p className="place-add-box__message" role="status">
-                    {t("tripDetail.searchPartial")}
-                </p>
-            )}
-            {search.storeQueryTooShort && (
-                <p className="place-add-box__message" role="status">
-                    {t("tripDetail.storeQueryTooShort")}
-                </p>
             )}
             <div className="place-add-box__custom">
                 {picking ? (

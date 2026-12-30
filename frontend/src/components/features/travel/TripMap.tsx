@@ -34,6 +34,8 @@ type TripMapProps = {
     picking: boolean;
     picked: PickedLocation | null;
     onPick: (location: PickedLocation) => void;
+    /** 지도가 멈출 때마다 중심을 알린다. 지도를 쓸 수 없게 되면 null을 준다. */
+    onCenterChange: (center: PickedLocation | null) => void;
     /** 지도 위에 띄우는 조작(일정 선택 등) */
     children?: ReactNode;
 };
@@ -96,6 +98,7 @@ export function TripMap({
     picking,
     picked,
     onPick,
+    onCenterChange,
     children,
 }: TripMapProps) {
     const { t, i18n } = useTranslation();
@@ -116,6 +119,7 @@ export function TripMap({
     });
     const selectPlace = useEffectEvent(onSelectPlace);
     const pick = useEffectEvent(onPick);
+    const changeCenter = useEffectEvent(onCenterChange);
     const pickingNow = useRef(picking);
 
     useEffect(() => {
@@ -129,7 +133,13 @@ export function TripMap({
         const placeMarkers = markers.current;
         let cancelled = false;
         let clickListener: google.maps.MapsEventListener | null = null;
-        const stopAuthFailure = onGoogleMapsAuthFailure(() => setStatus("unavailable"));
+        let idleListener: google.maps.MapsEventListener | null = null;
+        const stopAuthFailure = onGoogleMapsAuthFailure(() => {
+            setStatus("unavailable");
+            // 보이지 않는 지도의 중심이 검색 기준으로 남지 않게 한다.
+            idleListener?.remove();
+            changeCenter(null);
+        });
         loadGoogleMaps(initial.current.language)
             .then((loaded) => {
                 if (cancelled) return;
@@ -152,6 +162,10 @@ export function TripMap({
                             pick({ latitude: event.latLng.lat(), longitude: event.latLng.lng() });
                     },
                 );
+                idleListener = instance.addListener("idle", () => {
+                    const center = instance.getCenter();
+                    if (center) changeCenter({ latitude: center.lat(), longitude: center.lng() });
+                });
                 libraries.current = loaded;
                 map.current = instance;
                 infoWindow.current = new loaded.maps.InfoWindow();
@@ -164,6 +178,7 @@ export function TripMap({
             cancelled = true;
             stopAuthFailure();
             clickListener?.remove();
+            idleListener?.remove();
             infoWindow.current?.close();
             for (const { marker } of placeMarkers.values()) marker.map = null;
             placeMarkers.clear();

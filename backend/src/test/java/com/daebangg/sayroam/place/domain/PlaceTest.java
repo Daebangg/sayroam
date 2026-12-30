@@ -182,4 +182,16 @@ class PlaceTest {
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(CommonErrorCode.INVALID_INPUT));
     }
+
+    @Test
+    void 관광공사의_관광지만_명소다() {
+        // when & then
+        assertThat(Place.tour(SOURCE_ID, NAME, CATEGORY, SOURCE_CATEGORY_CODE, ADDRESS, COORDINATE).isTourSpot())
+                .isTrue();
+        assertThat(Place.tour(SOURCE_ID, NAME, PlaceCategory.RESTAURANT, SOURCE_CATEGORY_CODE, ADDRESS, COORDINATE)
+                .isTourSpot()).isFalse();
+        assertThat(Place.store(STORE_ID, NAME, STORE_CATEGORY, INDUSTRY_CODE, ADDRESS, COORDINATE).isTourSpot())
+                .isFalse();
+        assertThat(Place.custom(NAME, COORDINATE).isTourSpot()).isFalse();
+    }
 }
