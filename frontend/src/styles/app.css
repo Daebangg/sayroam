@@ -11262,7 +11262,11 @@ body:has(.matching-details-panel) .mockup-toolbar {
 .trip-day--unscheduled .trip-place-row::after {
     left: 0;
 }
-@media (min-width: 1700px) {
+/* 채팅을 열면 화면이 넓어도 목록이 좁아지므로 목록 폭으로 두 칸 여부를 정한다. */
+.trip-day--unscheduled .trip-day__content {
+    container-type: inline-size;
+}
+@container (min-width: 740px) {
     .trip-day--unscheduled .trip-day__places {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }

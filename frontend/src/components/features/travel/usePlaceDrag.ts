@@ -46,6 +46,13 @@ function originOf(sections: TripSection[], place: TripPlace): PlaceTarget | null
     return null;
 }
 
+/** 장소가 하나뿐이어도 알 수 있게 목록의 실제 열 수로 판단한다. */
+function isSideBySide({ places }: TripSection): boolean {
+    const row = places[0] && document.getElementById(tripPlaceId(places[0].tripPlaceId));
+    if (!row?.parentElement) return false;
+    return getComputedStyle(row.parentElement).gridTemplateColumns.split(" ").length > 1;
+}
+
 function targetAt(
     root: HTMLElement,
     scrollArea: Element,
@@ -69,7 +76,7 @@ function targetAt(
         row: rect(tripPlaceId(other.tripPlaceId)),
     }));
     // 미정 장소는 넓은 화면에서 두 칸씩 놓이므로 같은 줄에서는 가로 위치로 앞뒤를 정한다.
-    const sideBySide = rows.length > 1 && rows[0]?.row?.top === rows[1]?.row?.top;
+    const sideBySide = isSideBySide(section);
     const centers = rows
         .filter(({ other }) => other !== place)
         .map(({ row }) => {

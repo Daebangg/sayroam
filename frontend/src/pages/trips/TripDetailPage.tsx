@@ -173,6 +173,8 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
         setNotice((previous) => ({ id: (previous?.id ?? 0) + 1, message, tone }));
     }
 
+    const joinedCount = chat.members.filter((member) => member.status === "JOINED").length;
+
     function changeOpen(key: string, open: boolean) {
         setOpenKeys((current) => {
             const next = new Set(current);
@@ -180,6 +182,12 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
             else next.delete(key);
             return next;
         });
+    }
+
+    function toggleDay(key: string, open: boolean) {
+        // 추가 상자가 사라지면 취소할 수 없으므로 지도에서 위치를 고르던 것도 함께 끝낸다.
+        if (!open && key === addingKey) closeAdd();
+        changeOpen(key, open);
     }
 
     function showOnMap(placeId: number) {
@@ -347,7 +355,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                 onToggleInvite={toggleInvite}
             />
             <div className="trip-detail__panel">
-                <TripHeader trip={trip} memberCount={chat.members.length}>
+                <TripHeader trip={trip} memberCount={joinedCount}>
                     <TripTitleEditor
                         title={trip.title}
                         maxLength={TRIP_TITLE_MAX_LENGTH}
@@ -367,7 +375,7 @@ function TripPlanner({ trip, detail, myUserId }: TripPlannerProps) {
                     changeDisabled={detail.adding || detail.deleting || detail.moving}
                     onActiveChange={setActiveKey}
                     openKeys={openKeys}
-                    onOpenChange={changeOpen}
+                    onOpenChange={toggleDay}
                     addingKey={addingKey}
                     onStartAdd={openAdd}
                     addBox={

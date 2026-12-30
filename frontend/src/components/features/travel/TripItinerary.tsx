@@ -154,7 +154,8 @@ export function TripItinerary({
         if (!drag || drag.start) return;
         const mark =
             root.current?.querySelector(".is-drop-before, .is-drop-after") ??
-            root.current?.querySelector(".is-drop-target .trip-day__heading, .is-lifted");
+            root.current?.querySelector(".is-drop-target .trip-day__heading") ??
+            root.current?.querySelector(".is-lifted");
         mark?.scrollIntoView({ block: "nearest" });
     }, [drag]);
 
