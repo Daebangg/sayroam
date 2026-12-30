@@ -19,9 +19,10 @@ public class TourPlaces {
                 .toList();
     }
 
-    /** 좌표가 있는 지역. 가장 가까운 장소의 주소로 안다. */
+    /** 좌표가 있는 지역. 주소가 있는 가장 가까운 장소로 안다. */
     public RegionPath regionPathAt(Coordinate coordinate) {
         return entries.stream()
+                .filter(entry -> !entry.regionPath.isUnknown())
                 .min(Comparator.comparingDouble(entry -> coordinate.distanceKmTo(entry.place.getCoordinate())))
                 .map(Entry::regionPath)
                 .orElseGet(() -> RegionPath.from(null));

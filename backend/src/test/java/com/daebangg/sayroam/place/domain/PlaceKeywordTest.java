@@ -112,6 +112,12 @@ class PlaceKeywordTest {
     }
 
     @Test
+    void 지역에_붙여_쓴_쓰이지_않는_말도_뺀다() {
+        // when & then
+        assertThat(split("경주근처", NamedPlaces.NONE)).containsExactly("경주");
+    }
+
+    @Test
     void 마지막_낱말이_종류나_지역이면_이름을_찾지_않고_그대로_둔다() {
         // given
         NameLookup neverSearched = new NameLookup(words -> {

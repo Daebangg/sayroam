@@ -19,6 +19,8 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 class PlaceRepositoryCustomImpl implements PlaceRepositoryCustom {
     private static final int NEARBY_LIMIT = 100;
+    // 한 글자로 시작하는 가게는 너무 많아 찾지 않는다
+    private static final int MIN_STORE_PREFIX_LENGTH = 2;
 
     private final EntityManager entityManager;
     private final TourPlaces tourPlaces;
@@ -30,6 +32,9 @@ class PlaceRepositoryCustomImpl implements PlaceRepositoryCustom {
 
     @SuppressWarnings("unchecked")
     private List<Place> findNamedStores(List<String> words) {
+        if (words.getFirst().length() < MIN_STORE_PREFIX_LENGTH) {
+            return List.of();
+        }
         Query query = entityManager.createNativeQuery("""
                 SELECT p.* FROM place p FORCE INDEX (ix_place_name)
                 WHERE p.name LIKE ?%s

@@ -45,6 +45,17 @@ class TourPlacesTest {
     }
 
     @Test
+    void 주소가_없는_장소는_건너뛰고_지역을_안다() {
+        // given
+        Place noAddress = tour("이름 없는 탑", PlaceCategory.ATTRACTION, null, 35.80, 129.30, 0);
+        tourPlaces.replaceAll(List.of(noAddress, bulguksa, palace));
+
+        // when & then
+        assertThat(tourPlaces.regionPathAt(PlaceFixture.coordinate(35.80, 129.30)))
+                .isEqualTo(new RegionPath(List.of("경북", "경주시")));
+    }
+
+    @Test
     void 장소가_하나도_없으면_지도가_있는_지역을_모른다() {
         // when & then
         assertThat(new TourPlaces().regionPathAt(PlaceFixture.coordinate(35.80, 129.30)))

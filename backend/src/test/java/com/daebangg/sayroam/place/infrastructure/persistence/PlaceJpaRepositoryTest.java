@@ -50,6 +50,15 @@ class PlaceJpaRepositoryTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 첫_낱말이_한_글자면_가게는_이름으로_찾지_않는다() {
+        // given
+        store("더 카페", 0.01);
+
+        // when & then
+        assertThat(findNamed("더", "카페")).isEmpty();
+    }
+
+    @Test
     void 숨긴_가게는_이름으로_찾지_않는다() {
         // given
         rows.hidden("STORE", "스타벅스", LATITUDE, LONGITUDE);

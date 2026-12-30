@@ -26,10 +26,19 @@ class NameLookupTest {
     }
 
     @Test
-    void 이름이_없거나_첫_낱말이_한_글자면_찾지_않는다() {
+    void 이름이_없거나_한_글자뿐이면_찾지_않는다() {
         // when & then
         assertThat(names.find(List.of()).isNone()).isTrue();
-        assertThat(names.find(List.of("궁", "카페")).isNone()).isTrue();
+        assertThat(names.find(List.of("궁")).isNone()).isTrue();
         assertThat(searched).isEmpty();
+    }
+
+    @Test
+    void 첫_낱말이_한_글자여도_다른_낱말이_있으면_찾는다() {
+        // when
+        names.find(List.of("더", "베이", "101"));
+
+        // then
+        assertThat(searched).containsExactly(List.of("더", "베이", "101"));
     }
 }

@@ -24,10 +24,11 @@ public record PlaceKeyword(String value) {
 
     /** 기호로만 이루어진 검색어는 낱말이 없다. */
     public List<String> words() {
-        return InputText.words(value).stream()
-                .filter(word -> !IGNORED_WORDS.contains(word))
-                .distinct()
-                .toList();
+        return withoutIgnored(InputText.words(value)).stream().distinct().toList();
+    }
+
+    private static List<String> withoutIgnored(List<String> words) {
+        return words.stream().filter(word -> !IGNORED_WORDS.contains(word)).toList();
     }
 
     /** "경주맛집"처럼 붙여 쓴 마지막 낱말까지 나눈다. 그 이름의 장소가 있는지 알아야 해서 names로 이름을 찾는다. */
@@ -38,7 +39,7 @@ public record PlaceKeyword(String value) {
         }
         List<String> split = new ArrayList<>(words.subList(0, words.size() - 1));
         split.addAll(splitLast(words.getLast(), regionTable, names));
-        return split;
+        return withoutIgnored(split);
     }
 
     private List<String> splitLast(String word, RegionTable regionTable, NameLookup names) {

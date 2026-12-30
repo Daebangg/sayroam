@@ -119,6 +119,15 @@ class PlaceServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 첫_낱말이_한_글자여도_멀리_있는_관광지를_찾는다() {
+        // given
+        String theBay = tour("더베이101", "부산광역시 해운대구 1", 35.156, 129.152, 0);
+
+        // when & then
+        assertThat(search("더 베이 101")).containsExactly(theBay);
+    }
+
+    @Test
     void 종류만_말하면_지도에서_가까운_순으로_준다() {
         // given
         String second = store("숲카페", SEOUL_ADDRESS, 0.02);

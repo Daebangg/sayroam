@@ -54,6 +54,10 @@ public record RegionPath(List<String> levels) {
                 name.substring(0, Math.min(SHORT_PROVINCE_LENGTH, name.length())));
     }
 
+    public boolean isUnknown() {
+        return levels.isEmpty();
+    }
+
     public boolean isInside(RegionPath wider) {
         return levels.size() >= wider.levels.size() && levels.subList(0, wider.levels.size()).equals(wider.levels);
     }
