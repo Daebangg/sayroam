@@ -40,11 +40,19 @@ public class TripService {
 
     @Transactional
     public Long create(Long userId, CreateTripCommand command) {
+        return create(userId, command, List.of());
+    }
+
+    @Transactional
+    public Long create(Long userId, CreateTripCommand command, List<Long> memberIds) {
         TravelPeriod period = new TravelPeriod(command.startDate(), command.endDate());
         Trip trip = new Trip(userId, command.destinationId(), period, command.title());
         requireActiveDestination(command.destinationId());
         Long roomId = roomService.createForTrip();
         roomService.join(roomId, userId);
+        for (Long memberId : memberIds) {
+            roomService.join(roomId, memberId);
+        }
         trip.linkRoom(roomId);
         return tripRepository.save(trip).getId();
     }

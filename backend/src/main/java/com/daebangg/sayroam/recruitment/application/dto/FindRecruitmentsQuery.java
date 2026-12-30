@@ -1,5 +1,7 @@
 package com.daebangg.sayroam.recruitment.application.dto;
 
+import com.daebangg.sayroam.global.exception.BusinessException;
+import com.daebangg.sayroam.global.exception.CommonErrorCode;
 import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
@@ -13,4 +15,10 @@ public record FindRecruitmentsQuery(
         int page,
         int size
 ) {
+    public FindRecruitmentsQuery {
+        if (page < 0 || size < 1 || (destinationId != null && destinationId <= 0)
+                || (startDate != null && endDate != null && startDate.isAfter(endDate))) {
+            throw new BusinessException(CommonErrorCode.INVALID_INPUT);
+        }
+    }
 }

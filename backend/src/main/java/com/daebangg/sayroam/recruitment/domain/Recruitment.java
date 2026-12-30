@@ -12,13 +12,15 @@ import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class Recruitment {
     public static final int MIN_CAPACITY = 2;
 
     @Getter
-    private final long id;
+    private final Long id;
 
     @Getter
     private final long hostId;
@@ -61,11 +63,11 @@ public class Recruitment {
     private boolean deleted;
 
     @Builder
-    private Recruitment(long id, long hostId, long destinationId, TravelPeriod period, int capacity,
+    private Recruitment(@Nullable Long id, long hostId, long destinationId, TravelPeriod period, int capacity,
                         @Nullable Integer preferredMinAge, @Nullable Integer preferredMaxAge,
                         @Nullable Gender preferredGender, String title, String description,
                         Map<String, Integer> travelStyle, LocalDate today) {
-        if (id <= 0 || hostId <= 0) {
+        if ((id != null && id <= 0) || hostId <= 0) {
             throw new BusinessException(CommonErrorCode.INVALID_INPUT);
         }
         this.id = id;
@@ -113,6 +115,14 @@ public class Recruitment {
         ensureMutable(today);
         if (memberCount < MIN_CAPACITY) {
             throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_MEMBER_REQUIRED);
+        }
+    }
+
+    // 모집 인원에는 방장이 포함되지만 여행에 추가할 멤버 목록에는 포함되지 않는다.
+    public void requireCurrentMembers(List<Long> memberIds) {
+        if (memberIds.size() != memberCount - 1 || memberIds.contains(hostId)
+                || Set.copyOf(memberIds).size() != memberIds.size()) {
+            throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_MEMBER_UNAVAILABLE);
         }
     }
 
@@ -188,14 +198,14 @@ public class Recruitment {
         return Map.copyOf(style);
     }
 
-    private void requireOwner(long userId) {
+    public void requireOwner(long userId) {
         ensureVisible();
         if (hostId != userId) {
             throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_NOT_FOUND);
         }
     }
 
-    private void ensureVisible() {
+    public void ensureVisible() {
         if (deleted) {
             throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_NOT_FOUND);
         }

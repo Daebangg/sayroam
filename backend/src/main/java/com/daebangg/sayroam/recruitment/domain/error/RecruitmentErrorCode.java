@@ -9,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum RecruitmentErrorCode implements ErrorCode {
     RECRUITMENT_NOT_FOUND(ErrorType.NOT_FOUND, "Recruitment does not exist"),
+    RECRUITMENT_DESTINATION_UNAVAILABLE(ErrorType.INVALID, "Destination is unavailable"),
+    RECRUITMENT_MEMBER_UNAVAILABLE(ErrorType.CONFLICT, "A member is no longer available"),
     RECRUITMENT_CONFIRMED(ErrorType.CONFLICT, "The trip is already confirmed"),
     RECRUITMENT_EXPIRED(ErrorType.CONFLICT, "The travel period has ended"),
     RECRUITMENT_FULL(ErrorType.CONFLICT, "Recruitment capacity has been reached"),

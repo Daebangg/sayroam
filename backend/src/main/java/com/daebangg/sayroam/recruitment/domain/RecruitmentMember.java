@@ -56,14 +56,18 @@ public class RecruitmentMember {
         }
     }
 
-    public long getRecruitmentId() {
+    public Long getRecruitmentId() {
         return recruitment.getId();
     }
 
-    public void leave(long userId, LocalDate today) {
+    public void requireJoined(long userId) {
         if (this.userId != userId || status != Status.JOINED) {
             throw new BusinessException(CommonErrorCode.ACCESS_DENIED);
         }
+    }
+
+    public void leave(long userId, LocalDate today) {
+        requireJoined(userId);
         recruitment.releaseSeat(today);
         status = Status.LEFT;
     }

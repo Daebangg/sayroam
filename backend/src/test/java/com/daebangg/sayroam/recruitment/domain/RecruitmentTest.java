@@ -84,7 +84,7 @@ class RecruitmentTest {
     void 다른_모집글이나_회원의_참여_이력을_사용할_수_없다() {
         RecruitmentMember member = join(GUEST);
         member.leave(GUEST, TODAY);
-        Recruitment otherPost = post().id(43).build();
+        Recruitment otherPost = post().id(43L).build();
 
         fails(CommonErrorCode.INVALID_INPUT, () -> RecruitmentMember.join(otherPost, HOST, GUEST, member, TODAY));
         fails(CommonErrorCode.INVALID_INPUT, () -> RecruitmentMember.join(recruitment, HOST, OTHER, member, TODAY));
@@ -173,7 +173,7 @@ class RecruitmentTest {
     }
 
     private Recruitment.RecruitmentBuilder post() {
-        return Recruitment.builder().id(42).hostId(HOST).destinationId(7).period(PERIOD).capacity(2)
+        return Recruitment.builder().id(42L).hostId(HOST).destinationId(7).period(PERIOD).capacity(2)
                 .title("제주 여행").description("같이 가요").travelStyle(STYLE).today(TODAY);
     }
 
