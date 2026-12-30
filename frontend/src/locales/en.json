@@ -682,7 +682,13 @@
             "style-budget-worthwhile": "Spend when it counts",
             "style-budget-experiences": "Experiences come first",
             "conversation": "Chat",
-            "compass": "Compass"
+            "compass": "Compass",
+            "place-attraction": "Attraction",
+            "place-activity": "Activity",
+            "place-culture": "Culture",
+            "place-shopping": "Shopping",
+            "place-lodging": "Lodging",
+            "place-restaurant": "Restaurant"
         },
         "saveTrip": "Bookmark {{title}}",
         "customControls": "Travel controls",
