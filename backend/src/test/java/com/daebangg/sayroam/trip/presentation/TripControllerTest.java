@@ -517,7 +517,7 @@ class TripControllerTest {
     }
 
     @Test
-    void TourAPI에서_찾을_수_없는_장소면_404와_에러_코드를_응답한다() throws Exception {
+    void 저장되지_않은_장소면_404와_에러_코드를_응답한다() throws Exception {
         // given
         given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, null, null)))
                 .willThrow(new BusinessException(PlaceErrorCode.PLACE_NOT_FOUND));
@@ -528,20 +528,6 @@ class TripControllerTest {
                         """).with(login()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PLACE_NOT_FOUND"));
-    }
-
-    @Test
-    void TourAPI_조회에_실패하면_502와_에러_코드를_응답한다() throws Exception {
-        // given
-        given(tripService.addPlace(USER_ID, TRIP_ID, new AddTripPlaceCommand(PlaceSource.TOUR, SOURCE_ID, null, null)))
-                .willThrow(new BusinessException(PlaceErrorCode.PLACE_SEARCH_FAILED));
-
-        // when & then
-        mvc.perform(addTripPlaceRequest(TRIP_ID, """
-                        {"sourceId": "126081"}
-                        """).with(login()))
-                .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.code").value("PLACE_SEARCH_FAILED"));
     }
 
     @Test
@@ -864,6 +850,115 @@ class TripControllerTest {
     }
 
     @Test
+    void 여행_장소를_옮기면_204를_응답하고_일차와_순서를_전달한다() throws Exception {
+        // when & then
+        mvc.perform(moveTripPlaceRequest(TRIP_PLACE_ID, """
+                        {"day": 2, "order": 3}
+                        """).with(login()))
+                .andExpect(status().isNoContent());
+
+        then(tripService).should().movePlace(USER_ID, TRIP_PLACE_ID, 2, 3);
+    }
+
+    @Test
+    void 옮길_일차를_null로_보내면_일차_미정으로_전달한다() throws Exception {
+        // when & then
+        mvc.perform(moveTripPlaceRequest(TRIP_PLACE_ID, """
+                        {"day": null, "order": 1}
+                        """).with(login()))
+                .andExpect(status().isNoContent());
+
+        then(tripService).should().movePlace(USER_ID, TRIP_PLACE_ID, null, 1);
+    }
+
+    @Test
+    void 옮길_일차를_생략하면_400을_응답하고_장소를_옮기지_않는다() throws Exception {
+        // when & then
+        mvc.perform(moveTripPlaceRequest(TRIP_PLACE_ID, """
+                        {"order": 1}
+                        """).with(login()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+
+        then(tripService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void 옮길_순서를_생략하면_400을_응답하고_장소를_옮기지_않는다() throws Exception {
+        // when & then
+        mvc.perform(moveTripPlaceRequest(TRIP_PLACE_ID, """
+                        {"day": 2}
+                        """).with(login()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        then(tripService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void 옮길_일차가_1보다_작으면_400을_응답하고_장소를_옮기지_않는다() throws Exception {
+        // when & then
+        mvc.perform(moveTripPlaceRequest(TRIP_PLACE_ID, """
+                        {"day": 0, "order": 1}
+                        """).with(login()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        then(tripService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void 옮길_순서가_1보다_작으면_400을_응답하고_장소를_옮기지_않는다() throws Exception {
+        // when & then
+        mvc.perform(moveTripPlaceRequest(TRIP_PLACE_ID, """
+                        {"day": 2, "order": 0}
+                        """).with(login()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        then(tripService).shouldHaveNoInteractions();
+    }
+
+    @Test
+    void 옮길_일차가_여행_기간을_벗어나면_400과_에러_코드를_응답한다() throws Exception {
+        // given
+        willThrow(new BusinessException(TripErrorCode.TRIP_DAY_OUT_OF_RANGE))
+                .given(tripService).movePlace(USER_ID, TRIP_PLACE_ID, 5, 1);
+
+        // when & then
+        mvc.perform(moveTripPlaceRequest(TRIP_PLACE_ID, """
+                        {"day": 5, "order": 1}
+                        """).with(login()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("TRIP_DAY_OUT_OF_RANGE"));
+    }
+
+    @Test
+    void 옮길_수_없는_여행_장소면_404와_에러_코드를_응답한다() throws Exception {
+        // given
+        willThrow(new BusinessException(TripErrorCode.TRIP_PLACE_NOT_FOUND))
+                .given(tripService).movePlace(USER_ID, TRIP_PLACE_ID, 2, 1);
+
+        // when & then
+        mvc.perform(moveTripPlaceRequest(TRIP_PLACE_ID, """
+                        {"day": 2, "order": 1}
+                        """).with(login()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRIP_PLACE_NOT_FOUND"));
+    }
+
+    @Test
+    void 로그인하지_않으면_401을_응답하고_장소를_옮기지_않는다() throws Exception {
+        // when & then
+        mvc.perform(moveTripPlaceRequest(TRIP_PLACE_ID, """
+                        {"day": 2, "order": 1}
+                        """))
+                .andExpect(status().isUnauthorized());
+
+        then(tripService).shouldHaveNoInteractions();
+    }
+
+    @Test
     void 여행_장소를_삭제하면_204를_응답한다() throws Exception {
         // when & then
         mvc.perform(deleteTripPlaceRequest(TRIP_PLACE_ID).with(login()))
@@ -921,6 +1016,12 @@ class TripControllerTest {
 
     private MockHttpServletRequestBuilder addTripPlaceRequest(Long tripId, String body) {
         return post("/api/trips/{tripId}/places", tripId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
+    }
+
+    private MockHttpServletRequestBuilder moveTripPlaceRequest(Long tripPlaceId, String body) {
+        return patch("/api/trip-places/{tripPlaceId}/position", tripPlaceId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body);
     }

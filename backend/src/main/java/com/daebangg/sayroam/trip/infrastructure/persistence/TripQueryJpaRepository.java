@@ -50,7 +50,8 @@ public interface TripQueryJpaRepository extends TripQueryRepository, Repository<
             from TripPlace tp
             join Place p on p.id = tp.placeId
             where tp.trip.id = :tripId
-            order by case when tp.dayNumber is null then 1 else 0 end, tp.dayNumber, tp.id
+            order by case when tp.dayNumber is null then 1 else 0 end, tp.dayNumber,
+                     case when tp.visitOrder is null then 1 else 0 end, tp.visitOrder, tp.id
             """)
     List<TripPlaceResult> findPlaces(@Param("tripId") Long tripId);
 }

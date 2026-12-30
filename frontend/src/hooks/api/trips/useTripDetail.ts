@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/api";
 import { ApiError } from "@/api/apiError";
 import type { MyTrip, PickedLocation, SearchedPlaceSource, TripPlace } from "../../trip.types";
+import { movePlaceTo } from "./movePlaceTo";
 
 export type TripDetailStatus = "loading" | "ready" | "notFound" | "failed";
 export type RenameResult = "saved" | "tooLong" | "failed";
 export type DeletePlaceResult = "deleted" | "missing" | "unconfirmed" | "failed";
+export type MovePlaceResult = "moved" | "missing" | "unconfirmed" | "failed";
+type ChangeResult = "saved" | "missing" | "unconfirmed" | "failed";
 
 type TripDetail = {
     trip: MyTrip | null;
@@ -27,8 +30,15 @@ type TripDetail = {
         day: number | null,
     ) => Promise<boolean | null>;
     deleting: boolean;
-    /** 이미 없는 장소면 missing, 없다는 응답 뒤 일정을 다시 받지 못했으면 unconfirmed, 다른 추가나 삭제가 진행 중이라 보내지 않았으면 null */
+    /** 저장 전에 화면에서 먼저 빼고 실패하면 되돌린다. 이미 없는 장소면 missing, 없다는 응답 뒤 일정을 다시 받지 못했으면 unconfirmed, 다른 변경이 진행 중이라 보내지 않았으면 null */
     deletePlace: (tripPlaceId: number) => Promise<DeletePlaceResult | null>;
+    moving: boolean;
+    /** 저장 전에 화면부터 옮기고 실패하면 되돌린다. order는 놓은 뒤 그 일차에서의 순서(1부터). 결과는 deletePlace와 같은 뜻이다. */
+    movePlace: (
+        tripPlaceId: number,
+        day: number | null,
+        order: number,
+    ) => Promise<MovePlaceResult | null>;
     /** 지금 쓸 수 있는 초대 코드. 없거나 만료됐으면 새로 발급한다. 실패하면 null */
     loadInvitation: () => Promise<string | null>;
 };
@@ -41,6 +51,7 @@ export function useTripDetail(tripId: number): TripDetail {
     const [revision, setRevision] = useState(0);
     const [adding, setAdding] = useState(false);
     const [deleting, setDeleting] = useState(false);
+    const [moving, setMoving] = useState(false);
     const pending = useRef(false);
 
     useEffect(() => {
@@ -139,31 +150,64 @@ export function useTripDetail(tripId: number): TripDetail {
 
     async function deletePlace(tripPlaceId: number): Promise<DeletePlaceResult | null> {
         if (pending.current) return null;
-        pending.current = true;
         setDeleting(true);
+        const result = await change(
+            places.filter((place) => place.tripPlaceId !== tripPlaceId),
+            () => api.call("deleteTripPlace", { params: { path: { tripPlaceId } } }),
+        );
+        setDeleting(false);
+        return result === "saved" ? "deleted" : result;
+    }
+
+    async function movePlace(
+        tripPlaceId: number,
+        day: number | null,
+        order: number,
+    ): Promise<MovePlaceResult | null> {
+        if (pending.current) return null;
+        setMoving(true);
+        const result = await change(movePlaceTo(places, tripPlaceId, day, order), () =>
+            api.call("moveTripPlace", {
+                params: { path: { tripPlaceId } },
+                body: { day, order },
+            }),
+        );
+        setMoving(false);
+        return result === "saved" ? "moved" : result;
+    }
+
+    // 화면부터 바꾸고 저장한다. 저장하지 못하면 되돌린다.
+    async function change(
+        changed: TripPlace[],
+        send: () => Promise<unknown>,
+    ): Promise<ChangeResult> {
+        pending.current = true;
+        setPlaces(changed);
         try {
-            let result: DeletePlaceResult = "deleted";
+            let result: ChangeResult = "saved";
             try {
-                await api.call("deleteTripPlace", { params: { path: { tripPlaceId } } });
+                await send();
             } catch (error) {
-                if (!(error instanceof ApiError && error.problem?.code === "TRIP_PLACE_NOT_FOUND"))
-                    return "failed";
-                result = "missing";
+                setPlaces(places);
+                result =
+                    error instanceof ApiError && error.problem?.code === "TRIP_PLACE_NOT_FOUND"
+                        ? "missing"
+                        : "failed";
             }
+            // 응답을 받지 못한 변경도 저장됐을 수 있으므로 실패해도 서버의 일정으로 맞춘다.
             try {
                 const list = await api.call("listTripPlaces", { params: { path: { tripId } } });
-                setPlaces(list.places);
+                // 이미 같은 일정이면 참조를 유지해 지도를 다시 맞추지 않는다.
+                setPlaces((current) =>
+                    JSON.stringify(current) === JSON.stringify(list.places) ? current : list.places,
+                );
             } catch (error) {
                 if (error instanceof ApiError && error.status === 404) setStatus("notFound");
                 else if (result === "missing") return "unconfirmed";
-                setPlaces((current) =>
-                    current.filter((place) => place.tripPlaceId !== tripPlaceId),
-                );
             }
             return result;
         } finally {
             pending.current = false;
-            setDeleting(false);
         }
     }
 
@@ -190,6 +234,8 @@ export function useTripDetail(tripId: number): TripDetail {
         addCustomPlace,
         deleting,
         deletePlace,
+        moving,
+        movePlace,
         loadInvitation,
     };
 }

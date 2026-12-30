@@ -255,32 +255,10 @@ SMTP 계정이 없는 환경의 **실제 메일 발송·수신은 미확인**입
 설정 근거: [Spring Boot Redis 연결](https://docs.spring.io/spring-boot/reference/data/nosql.html#data.nosql.redis.connecting),
 [메일 자동 설정과 timeout](https://docs.spring.io/spring-boot/reference/io/email.html).
 
-## TourAPI 장소 검색·여행 장소 추가
-
-장소 검색은 한국관광공사 TourAPI(data.go.kr "한국관광공사_국문 관광정보 서비스_GW")를 요청마다 호출하며 결과를 저장하지 않습니다.
-여행에 장소를 추가하면 처음 담는 장소만 TourAPI 공통정보조회(`detailCommon2`)로 상세 정보를 받아 `place`에 저장하고,
-이후에는 저장된 장소를 다시 조회하지 않고 재사용합니다. 클라이언트는 출처(`source`, 생략하면 `TOUR`)와 장소 ID(`sourceId`)만 보냅니다.
-기본값은 비활성화이고, 꺼져 있으면 검색·추가 API가 `PLACE_SEARCH_DISABLED`(503)로 응답합니다.
-이미 저장된 장소만 추가할 때는 TourAPI를 호출하지 않으므로 비활성화 상태에서도 추가됩니다.
-활용 신청 후 받은 일반 인증키(Decoding)를 개인 파일에 넣고 활성화합니다.
-
-```properties
-app.place.tour-api.enabled=true
-app.place.tour-api.service-key=발급받은_일반_인증키
-```
-
-운영은 환경변수 `APP_PLACE_TOUR_API_ENABLED=true`, `APP_PLACE_TOUR_API_SERVICE_KEY`로 주입합니다.
-개발계정은 일일 1,000건 호출 한도가 있으므로 출시 전에 운영계정을 신청합니다.
-TourAPI 오류·시간 초과·해석할 수 없는 응답은 `PLACE_SEARCH_FAILED`(502)로 응답합니다.
-
-## 음식점·카페 검색 데이터
-
-음식점·카페 검색은 `store` 테이블을 사용합니다. Flyway는 빈 테이블만 만들므로 [가게 데이터 적재](../../data/stores/README.md)를 따라 데이터를 따로 넣습니다.
-넣지 않아도 앱은 실행되며 검색 결과만 비어 있습니다.
-
 ## 장소 데이터
 
-관광공사 장소와 가게를 `place`에 모으려면 [장소 데이터 적재](../../data/places/README.md)를 따릅니다. 아직 검색에 쓰지 않으므로 넣지 않아도 앱은 지금처럼 동작합니다.
+여행에 담을 장소는 `place` 테이블에서 찾습니다. Flyway는 빈 테이블만 만들므로 [장소 데이터 적재](../../data/places/README.md)를 따라 데이터를 따로 넣습니다.
+넣지 않아도 앱은 실행되지만 직접 추가를 뺀 장소 추가가 `PLACE_NOT_FOUND`(404)로 거부됩니다. 앱은 관광공사 TourAPI를 호출하지 않으며, 인증키는 장소 CSV를 만들 때만 씁니다.
 
 ## 인증 접근 규칙 (기반 설정)
 

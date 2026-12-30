@@ -9,6 +9,7 @@ import com.daebangg.sayroam.trip.presentation.dto.CreateTripResponse;
 import com.daebangg.sayroam.trip.presentation.dto.CurrentTripInvitationResponse;
 import com.daebangg.sayroam.trip.presentation.dto.JoinTripRequest;
 import com.daebangg.sayroam.trip.presentation.dto.JoinTripResponse;
+import com.daebangg.sayroam.trip.presentation.dto.MoveTripPlaceRequest;
 import com.daebangg.sayroam.trip.presentation.dto.TripInvitationResponse;
 import com.daebangg.sayroam.trip.presentation.dto.TripListResponse;
 import com.daebangg.sayroam.trip.presentation.dto.TripPlaceListResponse;
@@ -109,8 +110,8 @@ public interface TripApi {
             @Parameter(description = "여행 ID", example = "12") Long tripId);
 
     @Operation(operationId = "addTripPlace", summary = "여행에 장소 추가",
-            description = "장소 검색(TOUR)이나 음식점·카페 검색(STORE)에서 고른 장소를 여행에 추가합니다. 출처와 장소 ID만 받고, "
-                    + "이름·분류·주소·좌표는 서버가 TourAPI나 가게 데이터에서 읽어 저장합니다. 이미 저장된 장소는 다시 조회하지 않고 재사용합니다. "
+            description = "장소 검색에서 고른 장소를 여행에 추가합니다. 출처와 장소 ID만 받고, "
+                    + "이름·분류·주소·좌표는 서버에 저장된 장소의 정보를 사용합니다. "
                     + "같은 장소를 한 여행에 여러 번 추가할 수 있습니다. "
                     + "여행 채팅방에 참여 중인 멤버가 추가할 수 있습니다.",
             security = @SecurityRequirement(name = "bearerAuth"))
@@ -119,8 +120,7 @@ public interface TripApi {
             @ApiResponse(responseCode = "400", ref = "#/components/responses/TripPlaceBadRequest"),
             @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized"),
             @ApiResponse(responseCode = "404", ref = "#/components/responses/TripPlaceNotFound"),
-            @ApiResponse(responseCode = "502", ref = "#/components/responses/PlaceSearchFailed"),
-            @ApiResponse(responseCode = "503", ref = "#/components/responses/PlaceSearchUnavailable"),
+            @ApiResponse(responseCode = "503", ref = "#/components/responses/AuthenticationUnavailable"),
             @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalServerError")
     })
     ResponseEntity<AddTripPlaceResponse> addPlace(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount account,
@@ -144,6 +144,23 @@ public interface TripApi {
                                                         @Parameter(description = "여행 ID", example = "12") Long tripId,
                                                         @RequestBody AddTripCustomPlaceRequest request);
 
+    @Operation(operationId = "moveTripPlace", summary = "여행에 담긴 장소의 일차와 순서 변경",
+            description = "여행에 담긴 장소 한 건을 지정한 일차의 지정한 순서에 놓습니다. 같은 일차를 보내면 그 안에서 순서만 바뀝니다. "
+                    + "일차와 순서는 항상 함께 보냅니다. 일차를 null로 보내면 일차 미정으로 옮기고, 순서가 장소 수보다 크면 마지막에 놓습니다. "
+                    + "여행 채팅방에 참여 중인 멤버면 다른 멤버가 추가한 장소도 옮길 수 있습니다.",
+            security = @SecurityRequirement(name = "bearerAuth"))
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "일차와 순서 변경 완료"),
+            @ApiResponse(responseCode = "400", ref = "#/components/responses/TripPlacePositionBadRequest"),
+            @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized"),
+            @ApiResponse(responseCode = "404", ref = "#/components/responses/TripPlaceAccessNotFound"),
+            @ApiResponse(responseCode = "503", ref = "#/components/responses/AuthenticationUnavailable"),
+            @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalServerError")
+    })
+    ResponseEntity<Void> movePlace(@Parameter(hidden = true) @AuthenticationPrincipal AuthenticatedAccount account,
+                                   @Parameter(description = "여행 장소 ID", example = "31") Long tripPlaceId,
+                                   @RequestBody MoveTripPlaceRequest request);
+
     @Operation(operationId = "deleteTripPlace", summary = "여행에 담긴 장소 삭제",
             description = "여행에 담긴 장소 한 건을 일정에서 삭제합니다. 삭제한 장소는 복구할 수 없습니다. "
                     + "여행 채팅방에 참여 중인 멤버면 다른 멤버가 추가한 장소도 삭제할 수 있습니다.",
@@ -151,7 +168,7 @@ public interface TripApi {
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "여행 장소 삭제 완료"),
             @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized"),
-            @ApiResponse(responseCode = "404", ref = "#/components/responses/TripPlaceDeletionNotFound"),
+            @ApiResponse(responseCode = "404", ref = "#/components/responses/TripPlaceAccessNotFound"),
             @ApiResponse(responseCode = "503", ref = "#/components/responses/AuthenticationUnavailable"),
             @ApiResponse(responseCode = "500", ref = "#/components/responses/InternalServerError")
     })
@@ -186,9 +203,9 @@ public interface TripApi {
                                              @Parameter(description = "여행 ID", example = "12") Long tripId);
 
     @Operation(operationId = "listTripPlaces", summary = "여행에 담긴 장소 목록 조회",
-            description = "여행에 담긴 장소를 한 번에 조회합니다. 장소 검색으로 추가한 장소(TOUR), 음식점·카페 검색으로 추가한 가게(STORE), 지도에서 직접 추가한 장소(CUSTOM)를 함께 돌려주며, "
-                    + "일차 순서대로, 일차 미정 장소는 마지막에, 같은 일차 안에서는 추가한 순서로 정렬합니다. "
-                    + "저장된 정보로 응답하고 TourAPI를 다시 호출하지 않습니다. "
+            description = "여행에 담긴 장소를 한 번에 조회합니다. 장소 검색으로 추가한 관광공사 장소(TOUR)와 상가 데이터의 가게(STORE), 지도에서 직접 추가한 장소(CUSTOM)를 함께 돌려주며, "
+                    + "일차 순서대로, 일차 미정 장소는 마지막에, 같은 일차 안에서는 정한 순서로 정렬합니다. 순서를 정한 뒤에 추가한 장소는 그 일차의 마지막에 나옵니다. "
+                    + "저장된 정보로 응답합니다. "
                     + "여행 채팅방에 참여 중인 멤버가 볼 수 있습니다.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({

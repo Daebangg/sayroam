@@ -247,12 +247,10 @@ public class OpenApiConfig {
                                 + "COMPANION_SEARCH_DESTINATION_REQUIRED(기준 여행지 선택 필요), TRAVEL_STYLE_REQUIRED(STYLE 정렬에 4문항 응답 필요)"))
                 .addResponses("TripPlaceBadRequest", problemResponse("400: INVALID_INPUT(장소 ID 누락, TOUR·STORE가 아닌 출처, 1보다 작은 일차, 255자 초과 메모, errors 포함), TRIP_DAY_OUT_OF_RANGE(여행 기간을 벗어난 일차) 또는 Spring 요청 오류"))
                 .addResponses("TripCustomPlaceBadRequest", problemResponse("400: INVALID_INPUT(이름 누락·100자 초과, 위도·경도 누락 또는 범위 초과, 1보다 작은 일차, 255자 초과 메모, errors 포함), TRIP_DAY_OUT_OF_RANGE(여행 기간을 벗어난 일차) 또는 Spring 요청 오류"))
-                .addResponses("TripPlaceDeletionNotFound", problemResponse("404: TRIP_PLACE_NOT_FOUND. 없거나 이미 삭제된 여행 장소, 접근할 수 없는 여행의 장소. 서로 구분하지 않음"))
-                .addResponses("TripPlaceNotFound", problemResponse("404: TRIP_NOT_FOUND(없는 여행이거나 장소를 추가할 수 없는 여행. 둘을 구분하지 않음) 또는 PLACE_NOT_FOUND(TourAPI나 가게 데이터에 없거나 여행에 담을 수 없는 장소)"))
-                .addResponses("PlaceSearchBadRequest", problemResponse("400: INVALID_INPUT(검색어 누락·100자 초과, 없는 분류, 1보다 작은 페이지, errors 포함)"))
-                .addResponses("StoreSearchBadRequest", problemResponse("400: INVALID_INPUT(검색어 누락·100자 초과, 여행지 ID 누락 또는 숫자가 아닌 값, errors 포함)"))
-                .addResponses("PlaceSearchFailed", problemResponse("502: PLACE_SEARCH_FAILED. TourAPI 오류·호출 한도 초과·시간 초과 또는 해석할 수 없는 응답. 잠시 후 재요청"))
-                .addResponses("PlaceSearchUnavailable", problemResponse("503: PLACE_SEARCH_DISABLED(서버에 TourAPI가 설정되지 않음) 또는 AUTHENTICATION_UNAVAILABLE"));
+                .addResponses("TripPlacePositionBadRequest", problemResponse("400: INVALID_INPUT(순서 누락, 1보다 작은 일차 또는 순서, errors 포함), TRIP_DAY_OUT_OF_RANGE(여행 기간을 벗어난 일차) 또는 BAD_REQUEST(일차 누락 등 읽을 수 없는 본문)"))
+                .addResponses("TripPlaceAccessNotFound", problemResponse("404: TRIP_PLACE_NOT_FOUND. 없거나 이미 삭제된 여행 장소, 접근할 수 없는 여행의 장소. 서로 구분하지 않음"))
+                .addResponses("TripPlaceNotFound", problemResponse("404: TRIP_NOT_FOUND(없는 여행이거나 장소를 추가할 수 없는 여행. 둘을 구분하지 않음) 또는 PLACE_NOT_FOUND(저장된 장소에 없는 출처와 장소 ID)"))
+                .addResponses("PlaceSearchBadRequest", problemResponse("400: INVALID_INPUT(검색어 누락·100자 초과, 지도 중심의 위도·경도 누락·범위 초과·소수 20자리 초과, errors 포함) 또는 Spring 요청 오류"));
         return new OpenAPI().components(components).servers(List.of(new Server().url("/")))
                 .info(new Info().title("Sayroam API").version(buildProperties.map(BuildProperties::getVersion).orElse("dev")));
     }

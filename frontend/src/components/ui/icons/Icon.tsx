@@ -20,6 +20,7 @@ export type IconName =
     | "minus"
     | "request-declined"
     | "more"
+    | "grip"
     | "arrow"
     | "chevron"
     | "close"

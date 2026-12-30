@@ -5,6 +5,7 @@ export { Icon } from "./icons/Icon";
 export type { IconName } from "./icons/Icon";
 export { Modal, ModalCloseButton } from "./overlays/Modal";
 export { Tooltip } from "./overlays/Tooltip";
+export { DragPreview } from "./overlays/DragPreview";
 export { KeyboardShortcut } from "./navigation/KeyboardShortcut";
 export { TextField } from "./inputs/TextField";
 export { Checkbox } from "./inputs/Checkbox";

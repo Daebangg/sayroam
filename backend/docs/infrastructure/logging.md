@@ -151,7 +151,7 @@ Boot 기본 실행기(MVC Callable 포함)에 적용하며, 실행 종료·실�
 `spring.task.execution.mode=force`로 Boot의 `applicationTaskExecutor` 생성을 보장합니다.
 채팅 세션 만료 작업에도 적용하여 실행 실패를 안전한 진단 형식으로 기록합니다.
 
-메일·Redis·외부 장소 검색 실패도 일정한 `event` 이름과 안전한 진단 필드를 사용합니다.
+메일·Redis 실패도 일정한 `event` 이름과 안전한 진단 필드를 사용합니다.
 회원·방 관련 이벤트는 필요한 내부 숫자 ID만 남기며 이름·이메일·채팅 내용·세션 토큰을 기록하지 않습니다.
 
 ## 로그 작성 기준

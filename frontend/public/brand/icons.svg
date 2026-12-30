@@ -141,6 +141,9 @@
 <path d="M7.5 12h9" stroke="#315b9d" stroke-width="2.6" stroke-linecap="round"/>
 </symbol>
 <symbol id="request-declined-outline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M7.5 12h9"/></symbol>
+<symbol id="grip" viewBox="0 0 24 24" fill="currentColor">
+  <circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/>
+</symbol>
 <symbol id="more" viewBox="0 0 24 24" fill="currentColor">
   <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
 </symbol>
