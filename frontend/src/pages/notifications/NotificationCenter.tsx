@@ -8,6 +8,8 @@ import { useNotifications } from "@/hooks/api/notifications/useNotifications";
 import { localizeNotificationContent, notificationMessageKeys } from "@/i18n/notification";
 import { formatDate } from "@/i18n/locale";
 import {
+    recruitmentUrl,
+    tripDetailPath,
     companionRequestUrl,
     recruitmentResultsUrl,
     matchingNotificationNavigation,
@@ -48,6 +50,20 @@ export function NotificationCenter({ enabled }: { enabled: boolean }) {
                       },
                   }
                 : {}),
+            ...(item.targetId !== null &&
+                item.targetType === "RECRUITMENT_CHAT" && {
+                    action: { to: recruitmentUrl("chat", item.targetId) },
+                }),
+            ...(item.targetId !== null &&
+                item.targetType === "RECRUITMENT_APPLICATION" && {
+                    action: { to: recruitmentUrl("application", item.targetId) },
+                }),
+            ...(item.targetId !== null &&
+                item.targetType === "RECRUITMENT" && {
+                    action: { to: recruitmentUrl("post", item.targetId) },
+                }),
+            ...(item.targetId !== null &&
+                item.targetType === "TRIP" && { action: { to: tripDetailPath(item.targetId) } }),
             ...(context && { context }),
             isRead: item.isRead,
         };

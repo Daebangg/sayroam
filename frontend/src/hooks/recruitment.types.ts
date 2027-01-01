@@ -1,0 +1,11 @@
+import type { components, operations } from "@/api/generated/schema";
+type Schemas = components["schemas"];
+export type Post = Schemas["RecruitmentSummaryResponse"];
+export type Detail = Schemas["RecruitmentDetailResponse"];
+export type Draft = Schemas["SaveRecruitmentRequest"];
+export type Conversation = Schemas["RecruitmentChatResponse"];
+export type Application = Schemas["RecruitmentApplicationResponse"];
+export type Profile = Schemas["RecruitmentProfileResponse"];
+export type Destination = Schemas["DestinationSummary"];
+export type Filters = NonNullable<operations["listRecruitments"]["parameters"]["query"]>;
+export type Tab = "all" | "mine" | "joined";

@@ -70,3 +70,9 @@ export function formatTime(language: string, value: Date): string {
         value,
     );
 }
+
+export function nicknameEnding(name: string) {
+    const last = name.charCodeAt(name.length - 1);
+    if (last < 0xac00 || last > 0xd7a3) return "user";
+    return (last - 0xac00) % 28 === 0 ? "vowel" : "consonant";
+}

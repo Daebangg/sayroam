@@ -155,7 +155,11 @@ export function RecruitmentDetails({
                     </>
                 )}
             </dl>
-            <RecruitmentStyleDetails candidate={candidate} registration={registration} />
+            <RecruitmentStyleDetails
+                travelStyle={registration?.travelStyle}
+                match={candidate?.travelStyleMatch}
+                showTitle={!!candidate}
+            />
         </>
     );
 }

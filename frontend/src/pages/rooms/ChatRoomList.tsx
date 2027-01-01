@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import {
     Avatar,
     Spinner,
-    Badge,
     Button,
     Icon,
     TextField,
@@ -14,12 +13,10 @@ import {
 import type { RoomSummary } from "@/hooks/chatContext";
 import { formatTime } from "@/i18n/locale";
 
-const filters = ["all", "unread", "trip", "companion"] as const;
+const filters = ["all", "unread"] as const;
 const filterIcons = {
     all: "conversation",
     unread: "mail",
-    trip: "trips",
-    companion: "matching",
 } as const;
 type ChatFilter = (typeof filters)[number];
 
@@ -49,8 +46,6 @@ export function ChatRoomList({
     const groups = {
         all: matches,
         unread: matches.filter((room) => room.unreadCount > 0),
-        trip: matches.filter((room) => room.roomType === "TRIP"),
-        companion: matches.filter((room) => room.roomType === "COMPANION"),
     };
     const visible = groups[filter];
     const rows = <RoomRows rooms={visible} title={title} open={open} />;
@@ -70,11 +65,7 @@ export function ChatRoomList({
         ? "mockup.chat.empty"
         : filter === "unread"
           ? "mockup.chat.caughtUp"
-          : filter === "trip"
-            ? "rooms.noTrips"
-            : filter === "companion"
-              ? "rooms.noCompanions"
-              : "rooms.empty";
+          : "rooms.empty";
     const content =
         feedback ??
         (visible.length ? (
@@ -168,14 +159,10 @@ function RoomRows({
                     <Avatar src={room.companionProfileImageUrl} />
                 )}
                 <span className="room-preview-row__body">
-                    <span className="preview-chat-name">
-                        <strong>{title(room)}</strong>
-                        <Badge
-                            tone={cancelled ? "neutral" : trip ? "success" : "brand"}
-                            label={t(trip ? "navigation.trips" : "navigation.matching")}
-                        />
-                        {cancelled && <Badge tone="warm" label={t("mockup.cancelledMatch")} />}
-                    </span>
+                    <strong className="preview-chat-name">{title(room)}</strong>
+                    {cancelled && (
+                        <span className="visually-hidden">{t("mockup.cancelledMatch")}</span>
+                    )}
                     <span>
                         {room.lastMessage ??
                             t(cancelled ? "mockup.noMessages" : "mockup.firstMessage")}

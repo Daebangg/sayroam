@@ -22,11 +22,11 @@ export function useChatRoomList(active = true) {
                   unreadCount: room.unread,
                   lastMessage: last?.content ?? (room.trip ? t(room.trip.message) : null),
                   lastMessageAt: last?.createdAt ?? null,
-                  roomStatus: room.closed ? "CLOSED" : "ACTIVE",
+                  roomStatus: "ACTIVE",
                   roomType: room.trip ? "TRIP" : "COMPANION",
                   tripTitle: room.trip ? t(room.trip.title) : null,
-                  companionNickname: room.mate?.nickname ?? null,
-                  companionProfileImageUrl: room.mate?.profileImageUrl ?? null,
+                  companionNickname: room.peer?.nickname ?? null,
+                  companionProfileImageUrl: room.peer?.profileImageUrl ?? null,
                   ...(room.trip && { scene: room.trip.scene, time: t(room.trip.time) }),
               };
           })

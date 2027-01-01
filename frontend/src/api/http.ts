@@ -16,9 +16,9 @@ import { ensureCsrfToken, requiresCsrf } from "./csrf.ts";
 import type { paths } from "./generated/schema.ts";
 import { sendResponse, type RequestOptions as TransportOptions } from "./transport.ts";
 
-type PolicyOptions = TransportOptions & { auth?: "none" | "required"; csrf?: boolean };
+type PolicyOptions = TransportOptions & { auth?: "none" | "optional" | "required"; csrf?: boolean };
 export type RequestOptions = Pick<TransportOptions, "signal"> & {
-    auth?: "none" | "required";
+    auth?: "none" | "optional" | "required";
     csrf?: boolean;
     cookieAction?: CookieAction;
     responses?: Readonly<Record<string, boolean>>;
@@ -45,7 +45,7 @@ export async function withRequestPolicy<T>(
     recover?: (revision: number) => Promise<AccessTokenSnapshot>,
 ): Promise<T> {
     const { auth = "none", csrf, ...transportOptions } = options;
-    let snapshot = auth === "required" ? getAccessTokenSnapshot() : undefined;
+    let snapshot = auth !== "none" ? getAccessTokenSnapshot() : undefined;
     assertCurrentRequest(snapshot, options.signal);
     if (auth === "required" && !snapshot) throw new ApiError("authentication-required");
 

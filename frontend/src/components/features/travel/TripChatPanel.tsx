@@ -18,6 +18,8 @@ const BOTTOM_THRESHOLD_PX = 80;
 type TripChatPanelProps = {
     readOnlyNotice?: string | undefined;
     headerStart?: ReactNode;
+    headerActions?: ReactNode;
+    messageCards?: ReadonlyMap<number, ReactNode>;
     title: string;
     myUserId: number;
     status: TripChatStatus;
@@ -37,6 +39,8 @@ type TripChatPanelProps = {
 
 export function TripChatPanel({
     headerStart,
+    headerActions,
+    messageCards,
     readOnlyNotice,
     title,
     myUserId,
@@ -80,14 +84,19 @@ export function TripChatPanel({
         element.scrollTop = element.scrollHeight;
         atBottom.current = true;
         justSent.current = false;
-    }, [messages, outgoing, status]);
+    }, [messages, outgoing, status, messageCards?.size]);
 
     return (
         <section
             className="trip-side-panel trip-chat"
             aria-labelledby="trip-chat-title"
             onKeyDown={(event) => {
-                if (event.key === "Escape") onClose();
+                if (event.key !== "Escape") return;
+                if (event.currentTarget.querySelector("[popover]:popover-open, dialog[open]")) {
+                    event.stopPropagation();
+                    return;
+                }
+                onClose();
             }}
         >
             <header className="trip-side-panel__header">
@@ -98,6 +107,7 @@ export function TripChatPanel({
                         <span>{t("tripDetail.chatMembers", { count: joinedCount })}</span>
                     )}
                 </div>
+                {headerActions}
                 <Tooltip content={t("tripDetail.chatClose")} shortcut={["Escape"]} touchHint>
                     <Button
                         variant="ghost"
@@ -193,6 +203,9 @@ export function TripChatPanel({
                                             <p>{message.content}</p>
                                         </li>
                                     );
+                                const content = messageCards?.get(message.messageId) ?? (
+                                    <p>{message.content}</p>
+                                );
                                 if (message.senderId === myUserId)
                                     return (
                                         <li
@@ -201,7 +214,7 @@ export function TripChatPanel({
                                         >
                                             <div className="trip-chat__body">
                                                 <div className="trip-chat__bubble">
-                                                    <p>{message.content}</p>
+                                                    {content}
                                                     {time}
                                                 </div>
                                             </div>
@@ -217,7 +230,7 @@ export function TripChatPanel({
                                                     t("tripDetail.chatUnknownMember")}
                                             </span>
                                             <div className="trip-chat__bubble">
-                                                <p>{message.content}</p>
+                                                {content}
                                                 {time}
                                             </div>
                                         </div>
@@ -285,6 +298,8 @@ export function TripChatPanel({
                             />
                             <Button
                                 type="submit"
+                                variant="brand"
+                                className="icon-button trip-chat__send"
                                 aria-label={t("tripDetail.chatSend")}
                                 disabled={!text || !canSend}
                             >

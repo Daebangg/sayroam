@@ -2,6 +2,7 @@ export const pagePaths = {
     plaza: "/",
     trips: "/trips",
     matching: "/matching",
+    recruitments: "/recruitments",
     rooms: "/rooms",
     join: "/join",
     brand: "/brand",
@@ -67,17 +68,12 @@ export function matchingNotificationNavigation(location: {
 }) {
     const params = new URLSearchParams(location.search);
     const isResults =
-        (location.pathname === pagePaths.matching &&
-            params.has("searchId") &&
-            params.get("view") !== "requests") ||
-        (location.pathname === pagePaths.brand &&
-            ["matching-found", "matching-searching", "matching-empty", "matching-delayed"].includes(
-                params.get("preview") ?? "",
-            ));
+        location.pathname === pagePaths.matching &&
+        params.has("searchId") &&
+        params.get("view") !== "requests";
     const state = location.state && typeof location.state === "object" ? location.state : {};
     const isMine =
-        (location.pathname === pagePaths.matching ||
-            (location.pathname === pagePaths.brand && params.get("preview") === "matching")) &&
+        location.pathname === pagePaths.matching &&
         "matchingView" in state &&
         state.matchingView === "mine";
     // 목록에서 연 결과는 취소 알림으로 목록에 돌아간 뒤에도 앞으로가기로 복원한다.
@@ -96,4 +92,9 @@ export function matchingNotificationNavigation(location: {
         replace: isResults || isMine,
         state: { fromMatchingMain: true, hasMineParent: !!previousResult, previousResult },
     };
+}
+
+export function recruitmentUrl(target: "post" | "application" | "chat", id: number): string {
+    if (target === "post") return `${pagePaths.recruitments}/${id}`;
+    return `${pagePaths.recruitments}?${target}=${id}`;
 }

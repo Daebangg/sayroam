@@ -253,3 +253,59 @@ test("동행 취소는 확정 요청 ID로 전송하고 취소 후 이전 대화
     assert.equal(request.status, "CANCELLED");
     assert.equal(request.roomId, 99);
 });
+
+test("동행 공개 상세는 로그인한 경우에만 토큰을 쓰고 목록은 공개로 요청한다", async (t) => {
+    const calls: Array<[string, string | null]> = [];
+    const recruitment = {
+        recruitmentId: 42,
+        title: "제주 여행",
+        descriptionPreview: "함께 가요",
+        destinationId: 1,
+        destinationName: "제주",
+        startDate: "2027-01-01",
+        endDate: "2027-01-05",
+        memberCount: 1,
+        capacity: 3,
+        preferredGender: null,
+        preferredMinAge: null,
+        preferredMaxAge: null,
+        status: "OPEN",
+        travelStyle: { planning: 2, "daily-pace": 3, "time-together": 4, spending: 1 },
+        host: { userId: 1, nickname: "여행자", profileImageUrl: null },
+    };
+    let malformed = false;
+    t.mock.method(globalThis, "fetch", async (path: string, options?: RequestInit) => {
+        const auth = new Headers(options?.headers).get("Authorization");
+        calls.push([path, auth]);
+        if (path === "/api/recruitments")
+            return Response.json({
+                recruitments: [
+                    malformed ? { ...recruitment, descriptionPreview: 42 } : recruitment,
+                ],
+                hasNext: false,
+            });
+        return Response.json({
+            recruitment,
+            description: "함께 가요",
+            participation: "NONE",
+            chatAccess: auth ? "CAN_OPEN" : "LOGIN_REQUIRED",
+            roomId: null,
+            tripId: null,
+        });
+    });
+    const params = { path: { recruitmentId: 42 } };
+    assert.equal((await api.call("getRecruitment", { params })).chatAccess, "LOGIN_REQUIRED");
+    setAccessToken(token);
+    assert.equal((await api.call("getRecruitment", { params })).chatAccess, "CAN_OPEN");
+    assert.equal(
+        (await api.call("listRecruitments", {})).recruitments[0]?.descriptionPreview,
+        "함께 가요",
+    );
+    assert.deepEqual(calls, [
+        ["/api/recruitments/42", null],
+        ["/api/recruitments/42", "Bearer router-token"],
+        ["/api/recruitments", null],
+    ]);
+    malformed = true;
+    await assert.rejects(api.call("listRecruitments", {}), invalidResponse);
+});

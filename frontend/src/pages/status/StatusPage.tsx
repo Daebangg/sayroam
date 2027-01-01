@@ -1,5 +1,6 @@
+import { DelayedLoading } from "@/components/layout/DelayedLoading";
 import { useTheme } from "@/hooks/useTheme";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { isRouteErrorResponse, useRouteError } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Brand, Button, ButtonLink, PageState, Spinner, type PageStateKind } from "@/components/ui";
@@ -76,19 +77,12 @@ export function RootErrorPage() {
 export function RootLoadingPage() {
     const { t } = useTranslation();
     const { resolved } = useTheme();
-    const [visible, setVisible] = useState(false);
-    useEffect(() => {
-        const timer = window.setTimeout(() => setVisible(true), 300);
-        return () => window.clearTimeout(timer);
-    }, []);
     return (
         <div className={`app-theme app-theme--${resolved} root-loading`}>
-            {visible && (
-                <>
-                    <Brand />
-                    <Spinner label={t("pageState.loading.label")} labelHidden />
-                </>
-            )}
+            <DelayedLoading>
+                <Brand />
+                <Spinner label={t("pageState.loading.label")} labelHidden />
+            </DelayedLoading>
         </div>
     );
 }

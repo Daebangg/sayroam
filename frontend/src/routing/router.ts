@@ -40,6 +40,13 @@ export const router = createBrowserRouter([
                         }),
                     },
                     {
+                        path: `${pagePaths.recruitments}/:recruitmentId?`,
+                        lazy: async () => ({
+                            Component: (await import("@/pages/recruitment/RecruitmentPage"))
+                                .RecruitmentPage,
+                        }),
+                    },
+                    {
                         path: pagePaths.matching,
                         lazy: async () => ({
                             Component: (await import("@/pages/matching/MatchingPage")).MatchingPage,

@@ -25,10 +25,22 @@ function notification(value: unknown): value is Notification {
             value.type === "COMPANION_REQUEST" ||
             value.type === "COMPANION_ACCEPTED" ||
             value.type === "COMPANION_REJECTED" ||
-            value.type === "COMPANION_CANCELLED") &&
+            value.type === "COMPANION_CANCELLED" ||
+            value.type === "RECRUITMENT_CHAT_OPENED" ||
+            value.type === "RECRUITMENT_APPLIED" ||
+            value.type === "RECRUITMENT_ACCEPTED" ||
+            value.type === "RECRUITMENT_REJECTED" ||
+            value.type === "RECRUITMENT_PLAN_CHANGED" ||
+            value.type === "RECRUITMENT_MEMBER_LEFT" ||
+            value.type === "RECRUITMENT_MEMBER_REMOVED" ||
+            value.type === "RECRUITMENT_TRIP_CONFIRMED") &&
         (value.targetType === null ||
             value.targetType === "COMPANION_SEARCH" ||
-            value.targetType === "COMPANION_REQUEST") &&
+            value.targetType === "COMPANION_REQUEST" ||
+            value.targetType === "RECRUITMENT_CHAT" ||
+            value.targetType === "RECRUITMENT_APPLICATION" ||
+            value.targetType === "RECRUITMENT" ||
+            value.targetType === "TRIP") &&
         (value.targetId === null || integer(value.targetId, 1))
     );
 }

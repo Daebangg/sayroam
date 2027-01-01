@@ -13,7 +13,7 @@ type MatchingFilterPopoverProps = {
     icon?: "calendar" | "journey-age";
     triggerIcon?: IconName;
     /** 기본은 트리거 아래. top이어도 위 공간이 모자라고 아래가 더 넓으면 아래에 띄운다. */
-    placement?: "top" | "bottom";
+    placement?: "top" | "bottom" | "auto";
 };
 
 export function MatchingFilterPopover({
@@ -63,8 +63,11 @@ export function MatchingFilterPopover({
             const left = triggerIcon ? rect.right - element.offsetWidth : rect.left;
             element.style.left = `${Math.max(8, Math.min(left, window.innerWidth - element.offsetWidth - 8))}px`;
             const above = rect.top - 8 - element.offsetHeight;
+            const below = window.innerHeight - rect.bottom;
             const up =
-                placement === "top" && (above >= 8 || rect.top > window.innerHeight - rect.bottom);
+                placement === "auto"
+                    ? below < element.offsetHeight + 16 && rect.top > below
+                    : placement === "top" && (above >= 8 || rect.top > below);
             element.style.top = `${Math.max(8, Math.min(up ? above : rect.bottom + 8, window.innerHeight - element.offsetHeight - 8))}px`;
             if (triggerIcon) element.style.visibility = "visible";
         };

@@ -1,3 +1,4 @@
+import { DelayedLoading } from "@/components/layout/DelayedLoading";
 import { useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -46,12 +47,14 @@ function MyTrips({ userId }: { userId: number }) {
     const { trips, status, reload } = useMyTrips(userId);
     if (status === "loading")
         return (
-            <PageState
-                kind="loading"
-                headingAs="h3"
-                title={t("trips.loading")}
-                description={t("trips.loading")}
-            />
+            <DelayedLoading>
+                <PageState
+                    kind="loading"
+                    headingAs="h3"
+                    title={t("trips.loading")}
+                    description={t("trips.loading")}
+                />
+            </DelayedLoading>
         );
     if (status === "failed")
         return (

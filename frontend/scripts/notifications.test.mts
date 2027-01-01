@@ -470,3 +470,24 @@ test("변경 없는 폴링에서는 펼친 100개 목록과 마지막 서버 커
     assert.equal(calls.at(-1)?.url.searchParams.get("beforeId"), "1");
     assert.equal(controller.getSnapshot().hasMore, false);
 });
+
+test("기존 매칭 알림과 동행 신청, 멤버, 확정 알림이 함께 도착해도 목록을 읽는다", () => {
+    const targets = [
+        ["RECRUITMENT_CHAT_OPENED", "RECRUITMENT_CHAT"],
+        ["RECRUITMENT_APPLIED", "RECRUITMENT_APPLICATION"],
+        ["RECRUITMENT_ACCEPTED", "RECRUITMENT_APPLICATION"],
+        ["RECRUITMENT_REJECTED", "RECRUITMENT_APPLICATION"],
+        ["RECRUITMENT_PLAN_CHANGED", "RECRUITMENT"],
+        ["RECRUITMENT_MEMBER_LEFT", "RECRUITMENT"],
+        ["RECRUITMENT_MEMBER_REMOVED", "RECRUITMENT"],
+        ["RECRUITMENT_TRIP_CONFIRMED", "TRIP"],
+        ["COMPANION_REQUEST", "COMPANION_REQUEST"],
+    ] as const;
+    const notifications = targets.map(([type, targetType], index) => ({
+        ...notification(targets.length - index),
+        type,
+        targetType,
+        targetId: 42,
+    }));
+    assert.deepEqual(validateNotificationList({ notifications }, 200).notifications, notifications);
+});

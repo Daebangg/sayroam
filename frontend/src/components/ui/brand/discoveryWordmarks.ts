@@ -27,6 +27,23 @@ export const discoveryGlyphs = {
 } as const;
 
 export const discoveryWordmarks = {
+    together: {
+        width: 774.89,
+        letters: [
+            { glyph: "R", x: 0 },
+            { glyph: "o", x: 67.93 },
+            { glyph: "a", x: 133.81 },
+            { glyph: "m", x: 193.21 },
+            { glyph: "T", x: 316.33 },
+            { glyph: "o", x: 377.67 },
+            { glyph: "g", x: 443.55 },
+            { glyph: "e", x: 511.8 },
+            { glyph: "t", x: 573.79 },
+            { glyph: "h", x: 610.51 },
+            { glyph: "e", x: 673.58 },
+            { glyph: "r", x: 735.57 },
+        ],
+    },
     searching: {
         width: 1138.97,
         letters: [

@@ -5,6 +5,14 @@ type NotificationMessage = Pick<components["schemas"]["NotificationResponse"], "
 
 export const notificationMessageKeys = {
     WELCOME: "welcome",
+    RECRUITMENT_CHAT_OPENED: "chatOpened",
+    RECRUITMENT_APPLIED: "application",
+    RECRUITMENT_ACCEPTED: "joined",
+    RECRUITMENT_REJECTED: "declined",
+    RECRUITMENT_PLAN_CHANGED: "planChanged",
+    RECRUITMENT_MEMBER_LEFT: "memberLeft",
+    RECRUITMENT_MEMBER_REMOVED: "removed",
+    RECRUITMENT_TRIP_CONFIRMED: "tripConfirmed",
     COMPANION_MATCH_FOUND: "match",
     COMPANION_REQUEST: "request",
     COMPANION_ACCEPTED: "accepted",

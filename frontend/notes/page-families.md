@@ -10,15 +10,15 @@
 | 앱 셸          | `components/layout/AppShell.tsx`                                              | 뷰포트 전체 폭·상단 고정·흐린 그라데이션 배경·로고 옆 여행·롬 메이트·채팅 메뉴·모바일 상단 아이콘 메뉴·알림·프로필                                                                                |
 | 설정·계정      | `pages/settings/SettingsPage.tsx`                                             | 해안 풍경 배경·데스크톱 좌측/모바일 상단 고정 설정 메뉴·일반(언어)/화면(테마)/키보드/계정·구분선 중심 정보 행·프로필은 사이드바 없이 중앙 배치·가입일·사진 업로드·기본 아바타 선택·회원 전용 접근 |
 | 여행 카드      | `pages/trips/TripsPage.tsx`                                                   | 일러스트·제목·날짜·멤버·필터·저장 액션·카드 표면                                                                                                                                                  |
-| 동행 목록      | `pages/matching/MatchingPage.tsx`                                             | 일러스트·제목·일정·인원·필터·저장·빈 상태                                                                                                                                                         |
+| 동행 목록·상세 | `pages/recruitment/RecruitmentPage.tsx`                                       | 여행지별 사진 카드·필터·상세·글쓰기·채팅·참여 신청·멤버 관리·여행 확정                                                                                                                            |
 | 방 목록        | `pages/rooms/RoomsPage.tsx`                                                   | 여행 일러스트·이름·최근 메시지·시간·읽지 않은 개수                                                                                                                                                |
 | 인증 모달      | `components/features/auth/LoginModal.tsx`, `EmailFlowModal.tsx`, 공용 `Modal` | 380/400px의 간결한 폭·닫기·중앙 제목·포커스·본문 내부 스크롤                                                                                                                                      |
 | 브랜드·공용 UI | `pages/brand/BrandPage.tsx`                                                   | 실제 로고·팔레트·아이콘·공용 컨트롤과 상태 예시                                                                                                                                                   |
-| 목업 탐색      | `pages/mockups/MockupPage.tsx`, `routing/mockups.ts`                          | `/brand?preview=welcome\|onboarding\|home\|trips\|matching\|matching-searching\|matching-found\|matching-empty\|matching-delayed\|rooms\|notifications`의 예시 데이터 탐색                        |
+| 목업 탐색      | `pages/mockups/MockupPage.tsx`, `routing/mockups.ts`                          | `/brand?preview=welcome\|onboarding\|profile-setup\|home\|trips\|recruitments\|chat-list\|rooms\|notifications`의 예시 데이터 탐색                                                                |
 
-여행·동행·방의 목록·일정·인원·메시지는 #60의 정적 예시입니다. 인증 모달은 #72에 통합한 로그인·회원가입·비밀번호 재설정의 실제 API를 연결합니다.
+동행은 `/recruitments`에서 실제 API를 호출하고 `/brand?preview=recruitments`에서 같은 화면에 예시 데이터를 사용합니다. 인증 모달은 #72에 통합한 로그인·회원가입·비밀번호 재설정의 실제 API를 연결합니다.
 회원 알림함은 실제 REST 조회·읽음·삭제 API에 연결하며 목업의 알림은 예시 데이터로 분리합니다.
-화면은 실제 주소로 이동하고 언어·테마 선택은 브라우저에 저장합니다. 여행·채팅 업무 API 연결은 별도 범위입니다.
+화면은 실제 주소로 이동하고 언어·테마 선택은 브라우저에 저장합니다. 동행 채팅은 공용 채팅방과 메시지 API를 사용합니다.
 앱 바깥에 둥근 카드 프레임을 두지 않습니다. 히어로·콘텐츠 카드에는 22px 곡률을 적용하고,
 404에는 같은 면 분할 계열의 황혼 일러스트를 배경 카드로 사용합니다.
 
