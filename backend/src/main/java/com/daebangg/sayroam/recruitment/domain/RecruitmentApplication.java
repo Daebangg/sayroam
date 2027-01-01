@@ -45,6 +45,12 @@ public class RecruitmentApplication extends BaseTimeEntity {
     @JoinColumn(name = "room_id", nullable = false, updatable = false)
     private RecruitmentChat chat;
 
+    @Column(name = "message_id", updatable = false)
+    private @Nullable Long messageId;
+
+    @Column(name = "outcome_message_id")
+    private @Nullable Long outcomeMessageId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Status status;
@@ -72,6 +78,20 @@ public class RecruitmentApplication extends BaseTimeEntity {
         }
         post.ensureRecruiting(today);
         return new RecruitmentApplication(chat);
+    }
+
+    public void attachMessage(long messageId) {
+        if (this.messageId != null || status != Status.PENDING) {
+            throw new IllegalStateException("신청 메시지는 최초 신청 시 한 번만 연결할 수 있습니다.");
+        }
+        this.messageId = messageId;
+    }
+
+    public void attachOutcomeMessage(long messageId) {
+        if (outcomeMessageId != null || (status != Status.WITHDRAWN && status != Status.ACCEPTED && status != Status.REJECTED)) {
+            throw new IllegalStateException("신청을 처리한 뒤 결과 메시지를 한 번만 연결할 수 있습니다.");
+        }
+        outcomeMessageId = messageId;
     }
 
     public void withdraw(long userId, Recruitment post, LocalDate today) {

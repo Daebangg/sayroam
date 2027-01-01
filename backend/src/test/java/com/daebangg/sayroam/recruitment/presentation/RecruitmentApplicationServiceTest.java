@@ -1,6 +1,8 @@
 package com.daebangg.sayroam.recruitment.presentation;
 
 import com.daebangg.sayroam.auth.domain.AuthenticatedAccount;
+import com.daebangg.sayroam.chat.application.dto.ChatMessageResult;
+import com.daebangg.sayroam.chat.application.service.ChatMessageService;
 import com.daebangg.sayroam.destination.infrastructure.persistence.DestinationJpaRepository;
 import com.daebangg.sayroam.global.exception.BusinessException;
 import com.daebangg.sayroam.notification.application.dto.NotificationListQuery;
@@ -30,7 +32,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Propagation;
@@ -40,6 +41,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -57,7 +59,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
-@TestPropertySource(properties = "app.recruitment.enabled=true")
 @Transactional
 class RecruitmentApplicationServiceTest extends DatabaseIntegrationTest {
     private static final String APPLICATIONS = "/api/recruitments/{recruitmentId}/applications";
@@ -70,6 +71,7 @@ class RecruitmentApplicationServiceTest extends DatabaseIntegrationTest {
     @Autowired RecruitmentChatService recruitmentChatService;
     @Autowired RecruitmentApplicationService applicationService;
     @Autowired RoomService roomService;
+    @Autowired ChatMessageService chatMessageService;
     @Autowired NotificationService notificationService;
     @Autowired EntityManager entityManager;
     @Autowired JdbcTemplate jdbc;
@@ -116,14 +118,71 @@ class RecruitmentApplicationServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 참여_신청은_해당_대화에만_신청자의_메시지로_한_번_남는다() throws Exception {
+        long otherRoom = recruitmentChatService.open(other, postId).roomId();
+        var applied = applicationService.apply(guest, postId);
+        mvc.perform(post(APPLICATIONS, postId).with(as(guest))).andExpect(status().isConflict());
+        flush();
+
+        var messages = chatMessageService.findAfter(roomId, host, 0L, 10);
+        assertThat(messages).singleElement().satisfies(message -> {
+            assertThat(message.senderId()).isEqualTo(guest);
+            assertThat(message.messageId()).isEqualTo(applied.messageId());
+            assertThat(message.content()).isEqualTo("동행 참여 신청");
+        });
+        assertThat(recruitmentChatService.find(host, roomId).application().messageId()).isEqualTo(applied.messageId());
+        assertThat(chatMessageService.findAfter(roomId, guest, 0L, 10)).isEqualTo(messages);
+        assertThat(chatMessageService.findAfter(otherRoom, host, 0L, 10)).isEmpty();
+    }
+
+    @Test
+    void 수락은_신청과_일반_대화_다음에_방장_메시지로_한_번만_남는다() throws Exception {
+        var request = applicationService.apply(guest, postId);
+        var reply = chatMessageService.send(roomId, host, UUID.randomUUID().toString(), "좋아요!");
+        var accepted = applicationService.respond(host, request.applicationId(), Decision.ACCEPTED);
+        assertThat(accepted.messageId()).isEqualTo(request.messageId());
+        mvc.perform(patch(APPLICATION, request.applicationId()).with(as(host)).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACCEPTED\"}")).andExpect(status().isConflict());
+        flush();
+
+        var messages = chatMessageService.findAfter(roomId, guest, 0L, 10);
+        assertThat(messages).extracting(ChatMessageResult::content)
+                .containsExactly("동행 참여 신청", "좋아요!", "신청자님이 동행에 참여했어요.");
+        assertThat(messages.getLast().senderId()).isEqualTo(host);
+        assertThat(accepted.outcomeMessageId()).isEqualTo(messages.getLast().messageId());
+        assertThat(messages.getLast().messageId()).isGreaterThan(reply.messageId());
+        assertThat(chatMessageService.findAfter(roomId, host, 0L, 10)).isEqualTo(messages);
+    }
+
+    @Test
+    void 채팅방을_나간_뒤에도_신청을_철회하되_퇴장한_방에는_메시지를_남기지_않는다() {
+        var request = applicationService.apply(guest, postId);
+        roomService.leave(roomId, guest);
+        flush();
+        assertThat(applicationService.withdraw(guest, request.applicationId()).status()).isEqualTo(Status.WITHDRAWN);
+        assertThat(chatMessageService.findAfter(roomId, host, 0L, 10)).hasSize(1);
+    }
+
+    @Test
     void 철회_후_재신청은_새_이력으로_남고_거절은_멤버로_추가하지_않는다() throws Exception {
         long first = applicationService.apply(guest, postId).applicationId();
         mvc.perform(delete(APPLICATION, first).with(as(guest)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("WITHDRAWN"));
         long second = applicationService.apply(guest, postId).applicationId();
         assertThat(second).isNotEqualTo(first);
+        assertThat(applicationService.find(host, first).messageId())
+                .isNotEqualTo(applicationService.find(host, second).messageId());
         assertThat(applicationService.respond(host, second, Decision.REJECTED).status()).isEqualTo(Status.REJECTED);
         assertAlert(guest, second, NotificationType.RECRUITMENT_REJECTED);
+        flush();
+        var messages = chatMessageService.findAfter(roomId, guest, 0L, 10);
+        assertThat(messages).extracting(ChatMessageResult::content)
+                .containsExactly("동행 참여 신청", "참여 신청을 취소했어요.", "동행 참여 신청", "참여 신청이 거절됐어요.");
+        assertThat(messages).extracting(ChatMessageResult::senderId).containsExactly(guest, guest, guest, host);
+        assertThat(applicationService.find(host, first).outcomeMessageId()).isEqualTo(messages.get(1).messageId());
+        assertThat(recruitmentChatService.find(guest, roomId).application().outcomeMessageId())
+                .isEqualTo(messages.getLast().messageId());
+        assertThat(chatMessageService.findAfter(roomId, host, 0L, 10)).isEqualTo(messages);
         mvc.perform(get("/api/recruitment-applications/me").with(as(guest)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("REJECTED"))
                 .andExpect(jsonPath("$[1].status").value("WITHDRAWN"));
@@ -153,12 +212,18 @@ class RecruitmentApplicationServiceTest extends DatabaseIntegrationTest {
     @Test
     void 신청_API는_모집글_ID만_경로로_받는다() throws Exception {
         String path = "$.paths['/api/recruitments/{recruitmentId}/applications']";
-        mvc.perform(get("/v3/api-docs"))
+        var response = mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath(path + ".post.operationId").value("applyForRecruitment"))
                 .andExpect(jsonPath(path + ".post.parameters[0].name").value("recruitmentId"))
                 .andExpect(jsonPath(path + ".post.requestBody").doesNotExist())
-                .andExpect(jsonPath("$.paths['/api/recruitment-chats/{roomId}/applications']").doesNotExist());
+                .andExpect(jsonPath("$.paths['/api/recruitment-chats/{roomId}/applications']").doesNotExist())
+                .andExpect(jsonPath("$.components.schemas.RecruitmentApplicationResponse.properties.messageId").exists())
+                .andExpect(jsonPath("$.components.schemas.RecruitmentApplicationResponse.properties.outcomeMessageId").exists())
+                .andReturn().getResponse();
+        var output = java.nio.file.Path.of("build/openapi/recruitment.json");
+        java.nio.file.Files.createDirectories(output.getParent());
+        java.nio.file.Files.write(output, response.getContentAsByteArray());
     }
 
     @Test
@@ -280,6 +345,7 @@ class RecruitmentApplicationServiceTest extends DatabaseIntegrationTest {
             jdbc.update("delete from recruitment_chat where recruitment_id = ?", postId);
             jdbc.update("delete from recruitment_member where recruitment_id = ?", postId);
             jdbc.update("delete from recruitment where id = ?", postId);
+            jdbc.update("delete from chat_message where room_id in (?, ?)", roomId, otherRoom);
             jdbc.update("delete from room_member where room_id in (?, ?)", roomId, otherRoom);
             jdbc.update("delete from room where id in (?, ?)", roomId, otherRoom);
             jdbc.update("delete from users where id in (?, ?, ?)", host, guest, other);

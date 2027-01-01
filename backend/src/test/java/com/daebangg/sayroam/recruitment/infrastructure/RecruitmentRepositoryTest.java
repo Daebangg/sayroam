@@ -27,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -38,7 +37,6 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@TestPropertySource(properties = "app.recruitment.enabled=true")
 @Transactional
 class RecruitmentRepositoryTest extends DatabaseIntegrationTest {
     private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Seoul"));
@@ -120,6 +118,18 @@ class RecruitmentRepositoryTest extends DatabaseIntegrationTest {
                 .recruitments()).isEmpty();
         assertThat(recruitmentQueryRepository.findDetail(null, first, END.plusDays(1)).orElseThrow()
                 .recruitment().status()).isEqualTo(RecruitmentSummaryResult.Status.EXPIRED);
+    }
+
+    @Test
+    void 목록은_이모지를_자르지_않고_본문을_미리보기로_줄이고_상세는_원문을_유지한다() {
+        String prefix = "가".repeat(119) + "🛫";
+        String description = prefix + " 다음 일정";
+        var detail = service.create(host, new SaveRecruitmentCommand(destination, START, END, 2,
+                null, null, null, "제주 여행", description, STYLE));
+
+        assertThat(detail.description()).isEqualTo(description);
+        assertThat(service.findAll(ALL).recruitments()).singleElement()
+                .extracting(RecruitmentSummaryResult::descriptionPreview).isEqualTo(prefix + "…");
     }
 
     @Test

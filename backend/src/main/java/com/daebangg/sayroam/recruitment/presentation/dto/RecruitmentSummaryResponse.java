@@ -8,11 +8,12 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.util.Map;
 
-@Schema(requiredProperties = {"recruitmentId", "title", "destinationId", "destinationName", "startDate", "endDate",
+@Schema(requiredProperties = {"recruitmentId", "title", "descriptionPreview", "destinationId", "destinationName", "startDate", "endDate",
         "memberCount", "capacity", "preferredMinAge", "preferredMaxAge", "preferredGender", "travelStyle", "host", "status"})
 public record RecruitmentSummaryResponse(
         long recruitmentId,
         String title,
+        @Schema(description = "본문 앞 120자까지의 미리보기") String descriptionPreview,
         long destinationId,
         String destinationName,
         LocalDate startDate,
@@ -28,9 +29,9 @@ public record RecruitmentSummaryResponse(
         RecruitmentSummaryResult.Status status
 ) {
     public static RecruitmentSummaryResponse from(RecruitmentSummaryResult result) {
-        return new RecruitmentSummaryResponse(result.recruitmentId(), result.title(), result.destinationId(),
-                result.destinationName(), result.startDate(), result.endDate(), result.memberCount(), result.capacity(),
-                result.preferredMinAge(), result.preferredMaxAge(), result.preferredGender(), result.travelStyle(),
+        return new RecruitmentSummaryResponse(result.recruitmentId(), result.title(), result.descriptionPreview(),
+                result.destinationId(), result.destinationName(), result.startDate(), result.endDate(),
+                result.memberCount(), result.capacity(), result.preferredMinAge(), result.preferredMaxAge(), result.preferredGender(), result.travelStyle(),
                 RecruitmentProfileResponse.from(result.host()), result.status());
     }
 }

@@ -1,6 +1,6 @@
 # 모집 채팅과 참여 신청 (`recruitment`)
 
-`app.recruitment.enabled=true`일 때 모집글·1:1 채팅·참여 신청 API를 등록합니다.
+모집글·1:1 채팅·참여 신청 API와 모집 이벤트 처리는 기본으로 활성화됩니다. 환경별로 비활성화하려면 `APP_RECRUITMENT_ENABLED=false`를 지정합니다.
 
 ## 라우터
 
