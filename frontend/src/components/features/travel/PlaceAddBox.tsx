@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon, Spinner, TextField } from "@/components/ui";
 import type { FoundPlace, PickedLocation } from "@/hooks/trip.types";
+import { placeCategoryIcon } from "./placeCategoryIcon";
 
 export type PlaceSearchState = {
     places: FoundPlace[];
@@ -28,10 +29,18 @@ function isInMap(target: EventTarget | null): boolean {
     return target instanceof Element && target.closest(".trip-map") !== null;
 }
 
-// 사진과 핀 아이콘이 같은 크기의 자리를 차지해, 사진을 불러오거나 실패해도 줄이 움직이지 않는다.
-function PlaceThumbnail({ url }: { url: string | null }) {
+// 사진과 카테고리 아이콘이 같은 크기의 자리를 차지해, 사진을 불러오거나 실패해도 줄이 움직이지 않는다.
+function PlaceThumbnail({
+    url,
+    category,
+}: {
+    url: string | null;
+    category: FoundPlace["category"];
+}) {
     const [failed, setFailed] = useState(false);
-    if (!url || failed) return <Icon name="pin" className="place-add-box__thumbnail" />;
+    if (!url || failed) {
+        return <Icon name={placeCategoryIcon(category)} className="place-add-box__thumbnail" />;
+    }
     return (
         <img
             className="place-add-box__thumbnail"
@@ -134,7 +143,10 @@ export function PlaceAddBox({
                                 disabled={adding}
                                 onClick={() => onAddPlace(place)}
                             >
-                                <PlaceThumbnail url={place.thumbnailUrl} />
+                                <PlaceThumbnail
+                                    url={place.thumbnailUrl}
+                                    category={place.category}
+                                />
                                 <span>
                                     <strong>{place.name}</strong>
                                     <span>

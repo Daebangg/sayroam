@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Button, Icon, TextField, Tooltip, Spinner } from "@/components/ui";
+import { Avatar, Button, Icon, TextField, Spinner } from "@/components/ui";
 import type {
     ChatConnection,
     ChatMessage,
@@ -108,17 +108,15 @@ export function TripChatPanel({
                     )}
                 </div>
                 {headerActions}
-                <Tooltip content={t("tripDetail.chatClose")} shortcut={["Escape"]} touchHint>
-                    <Button
-                        variant="ghost"
-                        className="icon-button"
-                        aria-label={t("tripDetail.chatClose")}
-                        aria-keyshortcuts="Escape"
-                        onClick={onClose}
-                    >
-                        <Icon name="close" variant="outline" />
-                    </Button>
-                </Tooltip>
+                <Button
+                    variant="ghost"
+                    className="icon-button"
+                    aria-label={t("tripDetail.chatClose")}
+                    aria-keyshortcuts="Escape"
+                    onClick={onClose}
+                >
+                    <Icon name="close" variant="outline" />
+                </Button>
             </header>
             {alone ? (
                 <div className="trip-chat__state">

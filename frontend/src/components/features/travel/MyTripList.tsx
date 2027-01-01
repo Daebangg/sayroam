@@ -3,14 +3,9 @@ import { ButtonLink, Card, Icon, TravelArtwork } from "@/components/ui";
 import { formatDateRange } from "@/i18n/locale";
 import type { MyTrip } from "@/hooks/trip.types";
 import { tripDetailPath } from "@/routing/paths";
+import { tripScene } from "./tripScene";
 
 type MyTripListProps = { trips: MyTrip[] };
-
-const scenes = ["mountain", "coast", "city", "island"] as const;
-
-function sceneOf(trip: MyTrip): (typeof scenes)[number] {
-    return scenes[trip.tripId % scenes.length] ?? "mountain";
-}
 
 function TripMeta({ trip }: { trip: MyTrip }) {
     const { i18n } = useTranslation();
@@ -42,7 +37,7 @@ export function MyTripList({ trips }: MyTripListProps) {
                                 tabIndex={-1}
                                 aria-hidden="true"
                             >
-                                <TravelArtwork scene={sceneOf(trip)} />
+                                <TravelArtwork scene={tripScene(trip.tripId)} />
                             </ButtonLink>
                             <div className="destination-card__body">
                                 <h2>
@@ -64,7 +59,7 @@ export function MyTripList({ trips }: MyTripListProps) {
                             to={tripDetailPath(trip.tripId)}
                             className="travel-row__main"
                         >
-                            <TravelArtwork scene={sceneOf(trip)} />
+                            <TravelArtwork scene={tripScene(trip.tripId)} />
                             <span className="travel-row__body">
                                 <strong>{trip.title ?? t("trips.untitled")}</strong>
                                 <TripMeta trip={trip} />

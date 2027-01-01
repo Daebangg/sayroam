@@ -1,6 +1,7 @@
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Icon, NotificationBadge, Tooltip } from "@/components/ui";
-import { formatDayDate, formatMonthDayParts } from "@/i18n/locale";
+import { formatDayDate } from "@/i18n/locale";
 import type { TripSection } from "./tripDays";
 
 type TripDayDockProps = {
@@ -34,29 +35,31 @@ export function TripDayDock({
     return (
         <nav className="trip-day-dock" aria-label={t("tripDetail.dockLabel")}>
             {sections.map((section) => {
-                const parts =
-                    section.date === null
-                        ? {
-                              month: t("tripDetail.dockUnscheduledTop"),
-                              day: t("tripDetail.dockUnscheduledBottom"),
-                          }
-                        : formatMonthDayParts(language, section.date);
+                const dayTitle =
+                    section.date === null ? null : t("tripDetail.dayTitle", { day: section.day });
                 const label =
                     section.date === null
                         ? t("tripDetail.unscheduled")
-                        : `${t("tripDetail.dayTitle", { day: section.day })} · ${formatDayDate(language, section.date)}`;
+                        : `${dayTitle} · ${formatDayDate(language, section.date)}`;
                 return (
-                    <Button
-                        key={section.key}
-                        variant="plain"
-                        className="trip-day-dock__item trip-day-dock__day"
-                        aria-label={label}
-                        aria-current={section.key === activeKey ? "location" : undefined}
-                        onClick={() => onSelect(section.key)}
-                    >
-                        <span aria-hidden="true">{parts.month}</span>
-                        <span aria-hidden="true">{parts.day}</span>
-                    </Button>
+                    <Fragment key={section.key}>
+                        {!dayTitle && (
+                            <span className="trip-day-dock__divider" aria-hidden="true" />
+                        )}
+                        <Button
+                            variant="plain"
+                            className="trip-day-dock__item trip-day-dock__day"
+                            aria-label={label}
+                            aria-current={section.key === activeKey ? "location" : undefined}
+                            onClick={() => onSelect(section.key)}
+                        >
+                            {dayTitle ? (
+                                <span aria-hidden="true">{dayTitle}</span>
+                            ) : (
+                                <Icon name="bookmark" />
+                            )}
+                        </Button>
+                    </Fragment>
                 );
             })}
             <span className="trip-day-dock__divider" aria-hidden="true" />
