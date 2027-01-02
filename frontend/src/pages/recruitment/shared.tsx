@@ -1,8 +1,7 @@
 import { DelayedLoading } from "@/components/layout/DelayedLoading";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import type { ReactNode } from "react";
-import { Button, Icon, Spinner, Tooltip } from "@/components/ui";
+import { Button, Spinner, Tooltip } from "@/components/ui";
 import type { usePost } from "@/hooks/api/recruitment/useRecruitment";
 import type { Profile } from "@/hooks/recruitment.types";
 
@@ -36,25 +35,10 @@ export function QueryState({ error, retry }: Pick<ReturnType<typeof usePost>, "e
     return (
         <div className="recruit-state">
             <p role="alert">{t(`recruit.${error}`)}</p>
-            <Button variant="outline" onClick={retry}>
+            <Button variant="brand" onClick={retry}>
                 {t("recruit.retry")}
             </Button>
         </div>
-    );
-}
-
-export function PreviousPage({ fallback, className }: { fallback: string; className: string }) {
-    const { t } = useTranslation();
-    const navigate = useNavigate();
-    function goBack() {
-        if (window.history.state?.idx > 0) void navigate(-1);
-        else void navigate(fallback, { replace: true });
-    }
-    return (
-        <Button variant="plain" className={`settings-back ${className}`} onClick={goBack}>
-            <Icon name="arrow" variant="outline" />
-            {t("matchingEntry.back")}
-        </Button>
     );
 }
 

@@ -1,3 +1,4 @@
+import { StatusContent } from "@/pages/status/StatusPage";
 import { NotificationInbox } from "@/components/features/notifications/NotificationInbox";
 import { NotificationInboxPreview } from "@/components/features/notifications/NotificationInboxPreview";
 import { TravelStyleChoices } from "@/components/features/matching/TravelStyleChoices";
@@ -16,7 +17,7 @@ import {
     type AvatarPreset,
     Button,
     ButtonLink,
-    PageState,
+    httpStates,
     type PageStateKind,
     Card,
     Checkbox,
@@ -92,6 +93,8 @@ const icons = [
     "matching",
     "rooms",
     "search",
+    "cloud-off",
+    "refresh",
     "bell",
     "conversation",
     "compass",
@@ -204,41 +207,27 @@ export function BrandPage() {
                     role="group"
                     aria-label={t("brand.pageStates")}
                 >
-                    {(["notFound", "error", "serverError", "loading"] as const).map((kind) => (
-                        <Button
-                            key={kind}
-                            variant="outline"
-                            aria-pressed={pageState === kind}
-                            onClick={() => setPageState(kind)}
-                        >
-                            {t(`pageState.${kind}.label`)}
-                        </Button>
-                    ))}
+                    {([...httpStates.map(({ kind }) => kind), "error", "loading"] as const).map(
+                        (kind) => (
+                            <Button
+                                key={kind}
+                                variant="outline"
+                                aria-pressed={pageState === kind}
+                                onClick={() => setPageState(kind)}
+                            >
+                                {t(`pageState.${kind}.label`)}
+                            </Button>
+                        ),
+                    )}
                     <ButtonLink to="/page-that-does-not-exist" variant="outline">
                         {t("brand.open404")}
                     </ButtonLink>
                 </div>
                 <Card className="page-state-preview">
-                    <PageState
+                    <StatusContent
                         kind={pageState}
                         headingAs="h3"
-                        title={t(`pageState.${pageState}.title`)}
-                        description={t(`pageState.${pageState}.description`)}
-                        actions={
-                            pageState !== "loading" ? (
-                                <>
-                                    <ButtonLink to="/">{t("pageState.home")}</ButtonLink>
-                                    {pageState === "error" && (
-                                        <Button
-                                            variant="cancel"
-                                            onClick={() => setPageState("loading")}
-                                        >
-                                            {t("pageState.retry")}
-                                        </Button>
-                                    )}
-                                </>
-                            ) : undefined
-                        }
+                        onRetry={() => setPageState("loading")}
                     />
                 </Card>
             </section>

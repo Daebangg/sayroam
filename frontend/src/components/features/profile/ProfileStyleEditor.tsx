@@ -71,14 +71,12 @@ export function ProfileStyleEditor({
             </div>
             <Tooltip
                 className="profile-onboarding__nav profile-onboarding__nav--previous"
-                content={t(step === 0 ? "profileSetup.backToProfile" : "matchingFlow.previous")}
+                content={t(step === 0 ? "navigation.previousPage" : "matchingFlow.previous")}
             >
                 <Button
                     variant="plain"
                     className="matching-step-arrow"
-                    aria-label={t(
-                        step === 0 ? "profileSetup.backToProfile" : "matchingFlow.previous",
-                    )}
+                    aria-label={t(step === 0 ? "navigation.previousPage" : "matchingFlow.previous")}
                     disabled={busy}
                     onClick={() => (step === 0 ? onClose() : setStep(step - 1))}
                 >

@@ -103,12 +103,7 @@ export function AppShell({
     const { t, i18n } = useTranslation();
     const { pathname } = useLocation();
     const inSettings = /^\/settings(?:\/|$)/i.test(pathname);
-    const activeMockupScreen =
-        mockupScreen === "recruitments"
-            ? "matching"
-            : mockupScreen === "notifications"
-              ? "home"
-              : mockupScreen;
+    const activeMockupScreen = mockupScreen === "recruitments" ? "matching" : mockupScreen;
 
     useEffect(() => {
         const content = pageContent.current;
@@ -158,9 +153,7 @@ export function AppShell({
             <a className="skip-link" href="#main-content">
                 {t("navigation.skip")}
             </a>
-            <div
-                className={`app-shell ${isHome ? "app-shell--home" : ""} ${mockupScreen === "welcome" || mockupScreen === "onboarding" ? "app-shell--intro" : ""}`}
-            >
+            <div className={`app-shell ${isHome ? "app-shell--home" : ""}`}>
                 {(setupActive || (!isHome && mockupScreen !== "home")) && (
                     <RoamDiscoveryLandscape />
                 )}

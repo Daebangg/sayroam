@@ -7,11 +7,55 @@ import { Brand, Button, ButtonLink, PageState, Spinner, type PageStateKind } fro
 
 type StatusPageProps = {
     kind: Exclude<PageStateKind, "loading">;
+    homePath?: string;
     reloadHome?: boolean;
     onRetry?: () => void;
 };
 
-export function StatusPage({ kind, reloadHome = false, onRetry }: StatusPageProps) {
+export function StatusContent({
+    kind,
+    homePath = "/",
+    reloadHome = false,
+    onRetry,
+    headingAs,
+}: Omit<StatusPageProps, "kind"> & { kind: PageStateKind; headingAs: "h1" | "h3" }) {
+    const { t } = useTranslation();
+    return (
+        <PageState
+            kind={kind}
+            headingAs={headingAs}
+            title={t(`pageState.${kind}.title`)}
+            description={
+                kind === "badRequest" || kind === "forbidden"
+                    ? null
+                    : t(`pageState.${kind}.description`)
+            }
+            actions={
+                kind !== "loading" && (
+                    <>
+                        <ButtonLink
+                            to={homePath}
+                            reloadDocument={reloadHome}
+                            variant={kind === "error" ? "cancel" : "plain"}
+                        >
+                            {t("pageState.home")}
+                        </ButtonLink>
+                        {(kind === "error" || kind === "serverError") && (
+                            <Button
+                                variant={kind === "error" ? "brand" : "plain"}
+                                onClick={onRetry ?? (() => window.location.reload())}
+                            >
+                                {t("pageState.retry")}
+                            </Button>
+                        )}
+                    </>
+                )
+            }
+        />
+    );
+}
+
+export function StatusPage({ kind, ...actions }: StatusPageProps) {
     const { t } = useTranslation();
     useEffect(() => {
         const heading = document.querySelector<HTMLElement>("main h1");
@@ -22,27 +66,16 @@ export function StatusPage({ kind, reloadHome = false, onRetry }: StatusPageProp
         document.title = `${t(`pageState.${kind}.title`)} · ${t("app.name")}`;
     }, [kind, t]);
     return (
-        <main id="main-content" tabIndex={-1} className="status-page status-page--illustrated">
-            <PageState
-                kind={kind}
-                title={t(`pageState.${kind}.title`)}
-                description={t(`pageState.${kind}.description`)}
-                actions={
-                    <>
-                        <ButtonLink to="/" reloadDocument={reloadHome}>
-                            {t("pageState.home")}
-                        </ButtonLink>
-                        {(kind === "error" || kind === "serverError") && (
-                            <Button
-                                variant="cancel"
-                                onClick={onRetry ?? (() => window.location.reload())}
-                            >
-                                {t("pageState.retry")}
-                            </Button>
-                        )}
-                    </>
-                }
-            />
+        <main
+            id="main-content"
+            tabIndex={-1}
+            className={
+                kind === "error"
+                    ? "status-page status-page--illustrated"
+                    : "status-page status-page--coast"
+            }
+        >
+            <StatusContent kind={kind} headingAs="h1" {...actions} />
         </main>
     );
 }
@@ -52,19 +85,11 @@ export function NotFoundPage() {
 }
 export function RouteErrorPage() {
     const error: unknown = useRouteError();
-    return (
-        <StatusPage
-            kind={
-                isRouteErrorResponse(error)
-                    ? error.status === 404
-                        ? "notFound"
-                        : error.status >= 500
-                          ? "serverError"
-                          : "error"
-                    : "error"
-            }
-        />
-    );
+    if (!isRouteErrorResponse(error)) return <StatusPage kind="error" />;
+    if (error.status === 400) return <StatusPage kind="badRequest" />;
+    if (error.status === 403) return <StatusPage kind="forbidden" />;
+    if (error.status === 404) return <NotFoundPage />;
+    return <StatusPage kind={error.status >= 500 ? "serverError" : "error"} />;
 }
 export function RootErrorPage() {
     return (

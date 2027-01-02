@@ -1,3 +1,4 @@
+import { PreviousPage } from "@/components/layout/PreviousPage";
 import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useTravelStyle } from "@/hooks/api/profile/useTravelStyle";
@@ -39,10 +40,7 @@ export function SettingsPage() {
                     <p className="settings-sidebar__title">
                         <SectionWordmark variant="settings" />
                     </p>
-                    <ButtonLink to={pagePaths.plaza} variant="plain" className="settings-back">
-                        <Icon name="arrow" variant="outline" />
-                        {t("settings.backToApp")}
-                    </ButtonLink>
+                    <PreviousPage fallback={pagePaths.plaza} />
                     <nav className="settings-navigation" aria-label={t("settings.navigation")}>
                         {sections
                             .filter(
@@ -156,10 +154,7 @@ export function ProfileSettingsPage() {
         <main id="main-content" tabIndex={-1} className="settings-page settings-page--profile">
             <div className="profile-page-layout">
                 <header className="profile-page-header">
-                    <ButtonLink to={pagePaths.plaza} variant="plain" className="settings-back">
-                        <Icon name="arrow" variant="outline" />
-                        {t("settings.backToApp")}
-                    </ButtonLink>
+                    <PreviousPage fallback={pagePaths.plaza} />
                     <SectionWordmark variant={editingStyle ? "travel-style" : "profile"} />
                 </header>
                 <div className="settings-content">

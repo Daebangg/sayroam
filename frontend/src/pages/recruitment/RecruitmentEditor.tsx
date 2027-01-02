@@ -266,7 +266,7 @@ function DraftForm({
                     onClick={returnToParent}
                 >
                     <Icon name="arrow" className="matching-back-arrow" variant="outline" />
-                    {t("matchingEntry.back")}
+                    {t("navigation.previousPage")}
                 </Button>
             </div>
             <section

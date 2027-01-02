@@ -21,7 +21,6 @@ type PreviewChat = {
     current: PreviewChatRoom | undefined;
     open: (roomId: number) => void;
     showList: () => void;
-    openList: () => void;
     send: (content: string) => void;
 };
 
@@ -138,10 +137,6 @@ export function usePreviewChat(setOpen: (open: boolean) => void): PreviewChat {
         current,
         open,
         showList: () => select(undefined),
-        openList() {
-            select(undefined);
-            setOpen(true);
-        },
         send(content) {
             if (current) appendMessage(current.roomId, content);
         },
