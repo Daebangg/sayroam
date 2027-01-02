@@ -22,6 +22,8 @@ function profile(value: unknown): value is Profile {
         record(value) &&
         integer(value.userId) &&
         typeof value.nickname === "string" &&
+        (value.ageDecade === null || (integer(value.ageDecade, 0) && value.ageDecade % 10 === 0)) &&
+        (value.gender === null || value.gender === "MALE" || value.gender === "FEMALE") &&
         (value.profileImageUrl === null || typeof value.profileImageUrl === "string")
     );
 }

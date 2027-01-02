@@ -2032,6 +2032,13 @@ export interface components {
             roomId: number | null;
         };
         RecruitmentProfileResponse: {
+            /**
+             * Format: int32
+             * @description 만 나이 기준 연령대의 시작값 (예: 20대는 20). 생년월일 미등록 시 null
+             */
+            ageDecade: number | null;
+            /** @description 성별. 미등록 시 null */
+            gender: components["schemas"]["Gender"] | null;
             nickname: string;
             profileImageUrl: string | null;
             /** Format: int64 */
@@ -3019,7 +3026,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
-        /** @description 400: USER_NICKNAME_REQUIRED, USER_NICKNAME_TOO_LONG, USER_NICKNAME_INVALID, USER_PROFILE_IMAGE_URL_TOO_LONG, USER_PROFILE_IMAGE_URL_INVALID, USER_PROFILE_IMAGE_INVALID, USER_BIRTH_YEAR_INVALID, USER_BIRTH_DATE_INVALID 또는 Spring 요청 오류. 허용 필드는 nickname·profileImageUrl·gender·birthYear·birthDate이며 보호 필드와 잘못된 JSON 타입은 거절 */
+        /** @description 400: USER_NICKNAME_REQUIRED, USER_NICKNAME_TOO_LONG, USER_NICKNAME_INVALID, USER_PROFILE_IMAGE_URL_TOO_LONG, USER_PROFILE_IMAGE_URL_INVALID, USER_PROFILE_IMAGE_INVALID, USER_BIRTH_YEAR_INVALID, USER_BIRTH_DATE_INVALID 또는 Spring 요청 오류. 허용 필드는 nickname·profileImageUrl·gender·birthYear·birthDate·profileSetupSeen이며 보호 필드와 잘못된 JSON 타입은 거절 */
         UserProfileBadRequest: {
             headers: {
                 [name: string]: unknown;

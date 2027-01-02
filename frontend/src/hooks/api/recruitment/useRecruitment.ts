@@ -212,10 +212,20 @@ export function usePost(id: number) {
         30000,
     );
 }
-export function usePeople(id: number, host: boolean) {
+export function usePeople(id: number, role: Detail["participation"], hostId: number) {
+    const host = role === "HOST";
     return useRead(
-        host ? "members" + id : "",
+        host ? "members" + id : role === "MEMBER" ? "profiles" + id : "",
         async (signal) => {
+            if (!host) {
+                const profiles = await api.call("listRecruitmentMemberProfiles", {
+                    params: postPath(id),
+                    signal,
+                });
+                return profiles
+                    .filter((profile) => profile.userId !== hostId)
+                    .map((member) => ({ member, roomId: null }));
+            }
             const { members } = await api.call("listRecruitmentMembers", {
                 params: postPath(id),
                 signal,
@@ -345,7 +355,7 @@ export function useRecruitmentActions() {
         const application = store.application(id);
         const room = previewChat?.rooms.find((item) => item.roomId === application.roomId);
         store.decide(
-            application.recruitmentId,
+            store.chat(application.roomId),
             status,
             (room?.messages.at(-1)?.messageId ?? application.messageId ?? 0) + 1,
         );
@@ -450,7 +460,7 @@ export function useRecruitmentActions() {
                     const chat = store.open(id, "apply");
                     const room = previewChat?.rooms.find((item) => item.roomId === chat.roomId);
                     const application = store.apply(
-                        id,
+                        chat,
                         (room?.messages.at(-1)?.messageId ?? 0) + 1,
                     );
                     if (room) previewChat?.addApplicationMessage(application);

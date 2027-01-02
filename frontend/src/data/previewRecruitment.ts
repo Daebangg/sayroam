@@ -1,3 +1,9 @@
+import {
+    applicationIssue,
+    registeredFacts,
+    profileFacts,
+    type PreviewIdentity,
+} from "./previewEligibility";
 import { createPreviewInbox } from "./previewInbox";
 import type {
     Application,
@@ -15,22 +21,27 @@ import {
     formatCalendarDate,
 } from "@/components/ui/inputs/calendar";
 
-type PreviewHost = Profile & { age: number; gender: NonNullable<Post["preferredGender"]> };
-const me: PreviewHost = {
+const exampleViewer: Profile = {
     userId: 1,
     nickname: "여행자",
     profileImageUrl: "/brand/avatars/coast.svg",
-    age: 28,
-    gender: "MALE",
+    ageDecade: null,
+    gender: null,
 };
-const friend: PreviewHost = {
+const friend: Profile = {
     userId: 2,
     nickname: "노을",
     profileImageUrl: "/brand/avatars/dusk.svg",
-    age: 27,
+    ageDecade: 20,
     gender: "FEMALE",
 };
-const guest: Profile = { userId: 3, nickname: "바다", profileImageUrl: null };
+const exampleGuest: Profile = {
+    userId: 3,
+    nickname: "바다",
+    profileImageUrl: "/brand/avatars/sea.svg",
+    ageDecade: null,
+    gender: null,
+};
 const places = [
     "제주",
     "부산",
@@ -94,24 +105,24 @@ const examples = [
     ["안목해변에서 여유로운 오후", "바닷가에서 책을 읽고 막국수 먹으러 가요."],
     ["경주 보문호 둘레길 걸어요", "호숫가를 산책하고 천천히 점심을 먹어요."],
 ] as const;
-const hosts: PreviewHost[] = [
+const hosts: Profile[] = [
     friend,
-    me,
+    exampleViewer,
     ...(
         [
-            ["모래", "explorer", 27, "FEMALE"],
-            ["산들", "dog", 38, "MALE"],
-            ["해솔", "poet", 34, "FEMALE"],
-            ["별하", "night", 29, "FEMALE"],
-            ["여울", "sea", 31, "MALE"],
-            ["소담", "cat", 26, "FEMALE"],
-            ["하늘", "flight", 33, "MALE"],
+            ["모래", "explorer", 20, "FEMALE"],
+            ["산들", "dog", 30, "MALE"],
+            ["해솔", "poet", 30, "FEMALE"],
+            ["별하", "night", 20, "FEMALE"],
+            ["여울", "sea", 30, "MALE"],
+            ["소담", "cat", 20, "FEMALE"],
+            ["하늘", "flight", 30, "MALE"],
             ["나루", "traveler", 30, "MALE"],
-            ["초록", "rabbit", 25, "FEMALE"],
-            ["단비", "sunrise", 32, "FEMALE"],
+            ["초록", "rabbit", 20, "FEMALE"],
+            ["단비", "sunrise", 30, "FEMALE"],
         ] as const
-    ).map(([nickname, avatar, age, gender], index) => ({
-        age,
+    ).map(([nickname, avatar, ageDecade, gender], index) => ({
+        ageDecade,
         gender,
         userId: index + 4,
         nickname,
@@ -123,7 +134,8 @@ const conditions: Record<
     number,
     Partial<Pick<Post, "preferredGender" | "preferredMinAge" | "preferredMaxAge">>
 > = {
-    1: { preferredGender: "MALE", preferredMinAge: 25, preferredMaxAge: 32 },
+    1: { preferredGender: "FEMALE", preferredMinAge: 25, preferredMaxAge: 30 },
+    2: { preferredMinAge: 25, preferredMaxAge: 30 },
     4: { preferredMinAge: 35 },
     5: { preferredGender: "FEMALE" },
     6: { preferredGender: "FEMALE", preferredMinAge: 25, preferredMaxAge: 34 },
@@ -131,20 +143,39 @@ const conditions: Record<
     8: { preferredMaxAge: 30 },
 };
 
-function chatAccess(post: Post): Detail["chatAccess"] {
-    if (post.host.userId === me.userId) return "OWN_POST";
-    if (post.status !== "OPEN") return "UNAVAILABLE";
-    if (
-        (post.preferredMinAge !== null && me.age < post.preferredMinAge) ||
-        (post.preferredMaxAge !== null && me.age > post.preferredMaxAge)
-    )
-        return "AGE_MISMATCH";
-    if (post.preferredGender && post.preferredGender !== me.gender) return "GENDER_MISMATCH";
-    return "CAN_OPEN";
-}
-
 type Entry = { detail: Detail; chat: Conversation; members: Profile[]; thumbnail?: string | null };
-export function createRecruitmentPreview() {
+export function createRecruitmentPreview(example: string | null = null) {
+    const today = formatCalendarDate(calendarToday());
+    let identity: PreviewIdentity = {
+        birthDate: `${Number(today.slice(0, 4)) - 27}-01-01`,
+        gender: "FEMALE",
+    };
+    const me = { ...exampleViewer };
+    const guestFacts = registeredFacts(identity, today);
+    const guest = { ...exampleGuest, ...profileFacts(guestFacts) };
+    const secondFacts = { age: 30, gender: "MALE" } as const;
+    const secondGuest: Profile = {
+        userId: 14,
+        nickname: "봄이",
+        profileImageUrl: "/brand/avatars/sunrise.svg",
+        ...profileFacts(secondFacts),
+    };
+    function issue(post: Post, applicant: Profile = me) {
+        const facts =
+            applicant.userId === me.userId
+                ? registeredFacts(identity, today)
+                : applicant.userId === secondGuest.userId
+                  ? secondFacts
+                  : guestFacts;
+        return applicationIssue(post, facts);
+    }
+    function chatAccess(post: Post): Detail["chatAccess"] {
+        if (post.host.userId === me.userId) return "OWN_POST";
+        if (post.status !== "OPEN") return "UNAVAILABLE";
+        const reason = issue(post);
+        if (reason === "missingGender" || reason === "wrongGender") return "GENDER_MISMATCH";
+        return reason ? "AGE_MISMATCH" : "CAN_OPEN";
+    }
     let nextId = 1;
     let nextApplicationId = 1;
     const inbox = createPreviewInbox(me);
@@ -165,12 +196,12 @@ export function createRecruitmentPreview() {
     }
     function add(body: Draft, host: Profile) {
         const id = nextId++;
-        const viewerIsHost = host === me;
+        const viewerIsHost = host.userId === me.userId;
         const { description, ...fields } = body;
         const recruitment: Post = {
             ...fields,
             descriptionPreview: excerpt(description),
-            host,
+            host: viewerIsHost ? me : host,
             recruitmentId: id,
             destinationName: places.find((item) => item.id === body.destinationId)?.name ?? "",
             memberCount: 1,
@@ -213,9 +244,15 @@ export function createRecruitmentPreview() {
         if (!chat.viewerIsHost) detail.participation = chat.participation;
         if (detail.roomId === null) detail.chatAccess = chatAccess(post);
     }
-    function apply(id: number, messageId = 1, initial = false) {
+    function apply(chat: Conversation, messageId = 1, initial = false) {
+        const id = chat.recruitment.recruitmentId;
         const item = get(id);
-        const { chat } = item;
+        if (
+            chat.recruitment.status !== "OPEN" ||
+            chat.participation !== "NONE" ||
+            issue(chat.recruitment, chat.guest)
+        )
+            throw new Error("Unavailable preview application");
         if (chat.application) previousApplications.push(chat.application);
         chat.application = {
             applicationId: nextApplicationId++,
@@ -243,14 +280,19 @@ export function createRecruitmentPreview() {
         return application;
     }
     function decide(
-        id: number,
+        chat: Conversation,
         status: Application["status"],
         outcomeMessageId: number | null = null,
         time: "justNow" | "halfHour" | "fiveMinutes" = "justNow",
     ) {
+        const id = chat.recruitment.recruitmentId;
         const item = get(id);
-        const { chat } = item;
-        if (!chat.application) return;
+        if (chat.application?.status !== "PENDING") return;
+        if (
+            status === "ACCEPTED" &&
+            (chat.recruitment.status !== "OPEN" || issue(chat.recruitment, chat.guest))
+        )
+            throw new Error("Unavailable preview acceptance");
         chat.application.status = status;
         chat.application.outcomeMessageId = outcomeMessageId;
         chat.participation = status === "ACCEPTED" ? "MEMBER" : "NONE";
@@ -265,6 +307,12 @@ export function createRecruitmentPreview() {
                 target: { key: "application", id: chat.application.applicationId },
             });
         sync(item);
+    }
+    function closePending(id: number, reason: "CONDITIONS_CHANGED" | "CLOSED") {
+        for (const room of rooms.values()) {
+            if (room.recruitment.recruitmentId === id && room.application?.status === "PENDING")
+                decide(room, reason);
+        }
     }
     const date = (offset: number) => formatCalendarDate(addCalendarDays(calendarToday(), offset));
     examples.forEach(([title, description], index) => {
@@ -309,10 +357,48 @@ export function createRecruitmentPreview() {
     ] as const) {
         get(id).detail.roomId = get(id).chat.roomId;
         get(id).detail.chatAccess = "EXISTING_ROOM";
-        apply(id, 1, true);
-        decide(id, status, 2, status === "ACCEPTED" ? "fiveMinutes" : "halfHour");
+        apply(get(id).chat, 1, true);
+        decide(get(id).chat, status, 2, status === "ACCEPTED" ? "fiveMinutes" : "halfHour");
     }
-    apply(2);
+    const firstRoom = get(2).chat;
+    const secondRoom: Conversation = { ...firstRoom, roomId: 49999, guest: secondGuest };
+    rooms.set(secondRoom.roomId, secondRoom);
+    apply(firstRoom);
+    apply(secondRoom);
+    // 변경 전에는 조건에 맞았던 채팅과 신청 이력을 먼저 만든다.
+    if (example === "existing") {
+        const item = get(1);
+        item.detail.roomId = item.chat.roomId;
+        item.detail.chatAccess = "EXISTING_ROOM";
+        opened.add(item.chat.roomId);
+    }
+    if (example === "changed") {
+        get(2).detail.recruitment.preferredMinAge = 29;
+        closePending(2, "CONDITIONS_CHANGED");
+    }
+    if (example === "reevaluate") {
+        guestFacts.age = 35;
+        Object.assign(guest, profileFacts(guestFacts));
+    }
+    function updateIdentity(value: PreviewIdentity) {
+        identity = value;
+        Object.assign(me, profileFacts(registeredFacts(identity, today)));
+        for (const item of entries.values()) sync(item);
+    }
+    updateIdentity({
+        birthDate:
+            example === "missing-age" || example === "missing-both"
+                ? ""
+                : example === "existing" || example === "wrong-age"
+                  ? `${Number(today.slice(0, 4)) - 35}-01-01`
+                  : identity.birthDate,
+        gender:
+            example === "missing-gender" || example === "missing-both"
+                ? null
+                : example === "wrong-gender"
+                  ? "MALE"
+                  : identity.gender,
+    });
     function chat(roomId: number) {
         const room = rooms.get(roomId);
         if (!room || left.has(roomId)) throw new Error("missing preview chat");
@@ -323,9 +409,13 @@ export function createRecruitmentPreview() {
     }
     return {
         inbox,
+        get identity() {
+            return identity;
+        },
+        issue,
+        updateIdentity,
         places,
         style,
-        profile: (userId: number) => hosts.find((host) => host.userId === userId),
         chat,
         apply,
         decide,
@@ -392,12 +482,14 @@ export function createRecruitmentPreview() {
             const item = get(id);
             const post = item.detail.recruitment;
             if (
-                item.chat.application?.status === "PENDING" &&
-                (post.destinationId !== body.destinationId ||
-                    post.startDate !== body.startDate ||
-                    post.endDate !== body.endDate)
+                post.preferredMinAge !== (body.preferredMinAge ?? null) ||
+                post.preferredMaxAge !== (body.preferredMaxAge ?? null) ||
+                post.preferredGender !== (body.preferredGender ?? null) ||
+                post.destinationId !== body.destinationId ||
+                post.startDate !== body.startDate ||
+                post.endDate !== body.endDate
             )
-                decide(id, "CONDITIONS_CHANGED");
+                closePending(id, "CONDITIONS_CHANGED");
             const { description, ...fields } = body;
             Object.assign(post, fields, {
                 destinationName: places.find((p) => p.id === body.destinationId)?.name,
@@ -413,7 +505,7 @@ export function createRecruitmentPreview() {
         },
         confirm(id: number) {
             const item = get(id);
-            if (item.chat.application?.status === "PENDING") decide(id, "CLOSED");
+            closePending(id, "CLOSED");
             item.detail.tripId = id;
             sync(item);
             return { tripId: id };
@@ -433,6 +525,8 @@ export function createRecruitmentPreview() {
             if (chatAccess !== "CAN_OPEN" && chatAccess !== "EXISTING_ROOM")
                 throw new Error(chatAccess);
             // 게시글에서 바로 신청하면 방 생성 알림은 생략하고 신청 알림만 보낸다.
+            if (intent === "apply" && issue(item.detail.recruitment))
+                throw new Error("Conditions changed");
             if (!opened.has(item.chat.roomId) && intent === "chat") notifyChat(item.chat);
             opened.add(item.chat.roomId);
             item.detail.roomId = item.chat.roomId;

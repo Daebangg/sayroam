@@ -29,7 +29,12 @@ export const PreviewChatContext = createContext<PreviewChat | null>(null);
 
 export function usePreviewChat(setOpen: (open: boolean) => void): PreviewChat {
     // 화면을 이동해도 모집과 채팅방이 같은 시점의 확정 상태를 유지한다.
-    const [recruitment] = useState(createRecruitmentPreview);
+    const [recruitment] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return createRecruitmentPreview(
+            params.get("preview") === "recruitments" ? params.get("example") : null,
+        );
+    });
     const { t } = useTranslation();
     const [rooms, setRooms] = useState<PreviewChatRoom[]>(() =>
         roomPreviews.map((trip, index) => ({

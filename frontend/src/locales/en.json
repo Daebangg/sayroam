@@ -724,6 +724,8 @@
         "appearance": "Appearance",
         "account": "Account",
         "profile": "Profile",
+        "genderHint": "Your gender appears on your travel companion profile.",
+        "birthdayHint": "Only your age group appears on your travel companion profile.",
         "basicInformation": "Personal information",
         "nickname": "Nickname",
         "email": "Email",
@@ -1036,6 +1038,19 @@
         "loadMore": "Load more"
     },
     "recruit": {
+        "underTen": "Under 10",
+        "ageDecade": "{{decade}}s",
+        "eligibility": {
+            "missingBoth": "Add your date of birth and gender to apply.",
+            "missingAge": "Add your date of birth to apply.",
+            "missingGender": "Add your gender to apply.",
+            "wrongGender": "You don’t meet this post’s gender requirement.",
+            "wrongAge": "You don’t meet this post’s age requirement.",
+            "changed": "This request was cancelled because the requirements changed. Anyone who meets the new requirements can apply again.",
+            "unavailable": "This request no longer meets the requirements and cannot be accepted.",
+            "complete": "Add missing details",
+            "existing": "You can still use your existing chat."
+        },
         "progress": "Post creation steps",
         "askReview": "Review your post",
         "askCapacity": "How many people will travel together?",

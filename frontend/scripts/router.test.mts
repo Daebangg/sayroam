@@ -254,7 +254,13 @@ test("동행 공개 상세는 로그인한 경우에만 토큰을 쓰고 목록�
         preferredMaxAge: null,
         status: "OPEN",
         travelStyle: { planning: 2, "daily-pace": 3, "time-together": 4, spending: 1 },
-        host: { userId: 1, nickname: "여행자", profileImageUrl: null },
+        host: {
+            userId: 1,
+            nickname: "여행자",
+            profileImageUrl: null,
+            ageDecade: 20,
+            gender: "FEMALE",
+        },
     };
     let malformed = false;
     t.mock.method(globalThis, "fetch", async (path: string, options?: RequestInit) => {
@@ -289,6 +295,9 @@ test("동행 공개 상세는 로그인한 경우에만 토큰을 쓰고 목록�
         ["/api/recruitments/42", "Bearer router-token"],
         ["/api/recruitments", null],
     ]);
+    recruitment.host.ageDecade = 27;
+    await assert.rejects(api.call("getRecruitment", { params }), invalidResponse);
+    recruitment.host.ageDecade = 20;
     malformed = true;
     await assert.rejects(api.call("listRecruitments", {}), invalidResponse);
 });

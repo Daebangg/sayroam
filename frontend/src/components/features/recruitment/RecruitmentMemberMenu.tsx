@@ -1,29 +1,23 @@
-import { useId, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Avatar, Modal, ModalCloseButton } from "@/components/ui";
 import { RecruitmentMenu } from "./RecruitmentMenu";
-import type { Profile } from "@/hooks/recruitment.types";
 import { ConfirmActionDialog } from "./ConfirmAction";
 
 type RecruitmentMemberMenuProps = {
-    person: Profile;
-    profileDetails: ReactNode;
+    nickname: string;
     busy: boolean;
     onChat: (() => void) | null;
     onRemove: (() => void) | null;
 };
 
 export function RecruitmentMemberMenu({
-    person,
-    profileDetails,
+    nickname,
     busy,
     onChat,
     onRemove,
 }: RecruitmentMemberMenuProps) {
     const { t } = useTranslation();
-    const profileId = useId();
-    const [dialog, setDialog] = useState<"profile" | "remove" | null>(null);
-    const dismiss = () => setDialog(null);
+    const [removing, setRemoving] = useState(false);
     return (
         <>
             <RecruitmentMenu
@@ -34,11 +28,6 @@ export function RecruitmentMemberMenu({
                         hint: onChat ? "" : t("recruit.noMemberChat"),
                         onSelect: () => onChat?.(),
                     },
-                    {
-                        icon: "profile",
-                        label: t("settings.viewProfile"),
-                        onSelect: () => setDialog("profile"),
-                    },
                     ...(onRemove
                         ? [
                               {
@@ -46,32 +35,19 @@ export function RecruitmentMemberMenu({
                                   label: t("recruit.remove"),
                                   danger: true,
                                   disabled: busy,
-                                  onSelect: () => setDialog("remove"),
+                                  onSelect: () => setRemoving(true),
                               },
                           ]
                         : []),
                 ]}
             />
-            {dialog === "profile" && (
-                <Modal
-                    open
-                    labelledBy={profileId}
-                    className="recruit-member-profile"
-                    onClose={dismiss}
-                >
-                    <ModalCloseButton onClose={dismiss} />
-                    <Avatar src={person.profileImageUrl} size="large" />
-                    <h2 id={profileId}>{person.nickname}</h2>
-                    {profileDetails}
-                </Modal>
-            )}
-            {dialog === "remove" && onRemove && (
+            {removing && onRemove && (
                 <ConfirmActionDialog
                     action="remove"
-                    subject={person.nickname}
+                    subject={nickname}
                     disabled={busy}
                     onConfirm={onRemove}
-                    onClose={dismiss}
+                    onClose={() => setRemoving(false)}
                 />
             )}
         </>

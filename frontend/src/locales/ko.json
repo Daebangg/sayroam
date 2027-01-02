@@ -724,6 +724,8 @@
         "appearance": "화면",
         "account": "계정",
         "profile": "프로필",
+        "genderHint": "등록한 성별은 동행 프로필에 표시돼요.",
+        "birthdayHint": "동행 프로필에는 연령대만 표시돼요.",
         "basicInformation": "기본 정보",
         "nickname": "닉네임",
         "email": "이메일",
@@ -1036,6 +1038,19 @@
         "loadMore": "더 보기"
     },
     "recruit": {
+        "underTen": "10세 미만",
+        "ageDecade": "{{decade}}대",
+        "eligibility": {
+            "missingBoth": "참여하려면 생년월일과 성별을 등록해 주세요.",
+            "missingAge": "참여하려면 생년월일을 등록해 주세요.",
+            "missingGender": "참여하려면 성별을 등록해 주세요.",
+            "wrongGender": "모집글의 성별 조건에 맞지 않아요.",
+            "wrongAge": "모집글의 나이 조건에 맞지 않아요.",
+            "changed": "모집 조건이 바뀌어 신청이 취소됐어요. 새 조건에 맞으면 다시 신청할 수 있어요.",
+            "unavailable": "현재 모집 조건에 맞지 않아 수락할 수 없어요.",
+            "complete": "필수 정보 등록하기",
+            "existing": "기존 대화는 계속할 수 있어요."
+        },
         "progress": "동행 모집글 작성 단계",
         "askReview": "모집 내용을 확인해 주세요.",
         "askCapacity": "몇 명이 함께 떠나시나요?",

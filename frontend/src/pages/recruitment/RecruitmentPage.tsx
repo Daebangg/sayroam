@@ -33,7 +33,7 @@ import type { PageContext } from "@/routing/context";
 import { useRecruitmentLinks } from "./useRecruitmentLinks";
 import { RecruitmentDetail } from "./RecruitmentDetail";
 import { RecruitmentEditor } from "./RecruitmentEditor";
-import { QueryState } from "./shared";
+import { ProfileDetails, QueryState } from "./shared";
 
 const tabs = ["all", "mine", "joined"] as const;
 function numberParam(value: string | null) {
@@ -434,6 +434,7 @@ function PostRow({ post, showCover }: { post: Post; showCover: boolean }) {
                             <span className="recruit-author">
                                 <Avatar size="small" src={post.host.profileImageUrl} />
                                 <span>{post.host.nickname}</span>
+                                <ProfileDetails profile={post.host} />
                             </span>
                             <span className="recruit-location">
                                 <Icon name="pin" />

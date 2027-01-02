@@ -1,3 +1,4 @@
+import { mockupUrl } from "@/routing/mockups";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useOutletContext, useSearchParams } from "react-router";
@@ -23,7 +24,7 @@ import { useRecruitmentLinks } from "./useRecruitmentLinks";
 import type { PageContext } from "@/routing/context";
 import { RecruitmentEditor } from "./RecruitmentEditor";
 import { RecruitmentCover } from "./RecruitmentCover";
-import { ActionHint, ApplicationButton, PreviousPage, QueryState } from "./shared";
+import { ActionHint, ProfileDetails, ApplicationButton, PreviousPage, QueryState } from "./shared";
 import { useAgeCondition } from "./useAgeCondition";
 import { RecruitmentStyleDetails } from "@/components/features/matching/RecruitmentStyleDetails";
 import { compareTravelStyles } from "@/data/profileStyle";
@@ -35,32 +36,18 @@ function genderIcon(gender: Post["preferredGender"]) {
     return "gender-unset";
 }
 
-function ProfileDetails({ userId }: { userId: number }) {
-    const { t } = useTranslation();
-    const profile = useRecruitmentLinks().preview?.recruitment.profile(userId);
-    if (!profile) return null;
-    return (
-        <small className="roam-match-card__profile">
-            <span>
-                <Icon name="journey-age" />
-                {t("matchingFlow.ageValue", { count: profile.age })}
-            </span>
-            <span>
-                <Icon name={genderIcon(profile.gender)} />
-                {t(`recruit.gender.${profile.gender}`)}
-            </span>
-        </small>
-    );
-}
-
 function Person({ person }: { person: Profile }) {
     return (
         <span className="recruit-row">
             <Avatar src={person.profileImageUrl} size="small" />
-            {person.nickname}
+            <span className="recruit-person">
+                {person.nickname}
+                <ProfileDetails profile={person} />
+            </span>
         </span>
     );
 }
+
 function ReceivedApplications({ id }: { id: number }) {
     const { t } = useTranslation();
     const links = useRecruitmentLinks();
@@ -119,9 +106,13 @@ function Content({ detail, list }: { detail: Detail; list: string }) {
     const member = participation === "MEMBER";
     const mutable = post.status === "OPEN" || post.status === "CLOSED";
     const allowed = chatAccess === "CAN_OPEN" || chatAccess === "EXISTING_ROOM";
+    const issue =
+        !host && !member && post.status === "OPEN" && participation !== "REMOVED"
+            ? links.preview?.recruitment.issue(post)
+            : null;
     const profile = useStyle(!!viewer || !!links.preview);
     const match = compareTravelStyles(profile.data, post.travelStyle);
-    const people = usePeople(id, host);
+    const people = usePeople(id, participation, post.host.userId);
     const actions = useRecruitmentActions();
     const blockedReason =
         participation === "REMOVED"
@@ -133,6 +124,7 @@ function Content({ detail, list }: { detail: Detail; list: string }) {
         if (participation === "PENDING") return t("recruit.alreadyApplied");
         if (chatAccess === "LOGIN_REQUIRED") return t("recruit.loginToApply");
         if (post.status !== "OPEN") return t(`recruit.status.${post.status}`);
+        if (issue) return t(`recruit.eligibility.${issue}`);
         if (!allowed)
             return t(
                 blockedReason === "unavailable"
@@ -163,17 +155,22 @@ function Content({ detail, list }: { detail: Detail; list: string }) {
                     {people.data.map(({ member: person, roomId }) => (
                         <li key={person.userId} className="recruit-head">
                             <Person person={person} />
-                            <RecruitmentMemberMenu
-                                person={person}
-                                profileDetails={<ProfileDetails userId={person.userId} />}
-                                busy={actions.busy}
-                                onChat={
-                                    roomId ? () => void navigate(links.link("chat", roomId)) : null
-                                }
-                                onRemove={
-                                    mutable ? () => void actions.remove(id, person.userId) : null
-                                }
-                            />
+                            {host && (
+                                <RecruitmentMemberMenu
+                                    nickname={person.nickname}
+                                    busy={actions.busy}
+                                    onChat={
+                                        roomId
+                                            ? () => links.open(recruitmentRoom(roomId, person))
+                                            : null
+                                    }
+                                    onRemove={
+                                        mutable
+                                            ? () => void actions.remove(id, person.userId)
+                                            : null
+                                    }
+                                />
+                            )}
                         </li>
                     ))}
                 </ul>
@@ -252,7 +249,7 @@ function Content({ detail, list }: { detail: Detail; list: string }) {
                                 <strong>{post.host.nickname}</strong>
                                 <small>{t("matchingFlow.organizer")}</small>
                             </div>
-                            <ProfileDetails userId={post.host.userId} />
+                            <ProfileDetails profile={post.host} />
                         </div>
                     </section>
                     <Card className="recruit-summary" aria-label={t("recruit.info")}>
@@ -339,7 +336,13 @@ function Content({ detail, list }: { detail: Detail; list: string }) {
                                         </Button>
                                     ) : (
                                         <ActionHint
-                                            message={allowed ? null : t(`recruit.${blockedReason}`)}
+                                            message={
+                                                allowed
+                                                    ? null
+                                                    : issue
+                                                      ? t(`recruit.eligibility.${issue}`)
+                                                      : t(`recruit.${blockedReason}`)
+                                            }
                                         >
                                             {chatButton}
                                         </ActionHint>
@@ -368,10 +371,25 @@ function Content({ detail, list }: { detail: Detail; list: string }) {
                                     )}
                                 </>
                             )}
+                            {issue && (
+                                <p role="status">
+                                    {t(`recruit.eligibility.${issue}`)}{" "}
+                                    {chatAccess === "EXISTING_ROOM" &&
+                                        t("recruit.eligibility.existing")}
+                                </p>
+                            )}
+                            {issue?.startsWith("missing") && (
+                                <ButtonLink
+                                    variant="plain"
+                                    to={mockupUrl("profile-setup") + "&returnPost=" + id}
+                                >
+                                    {t("recruit.eligibility.complete")}
+                                </ButtonLink>
+                            )}
                             {actions.error && <p role="alert">{t(`recruit.${actions.error}`)}</p>}
                         </div>
                     </Card>
-                    {host && (
+                    {(host || member) && (
                         <Card className="recruit-members" aria-label={t("recruit.members")}>
                             {memberList}
                         </Card>

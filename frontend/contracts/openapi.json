@@ -546,7 +546,7 @@
                         "schema": { "$ref": "#/components/schemas/ApiProblem" }
                     }
                 },
-                "description": "400: USER_NICKNAME_REQUIRED, USER_NICKNAME_TOO_LONG, USER_NICKNAME_INVALID, USER_PROFILE_IMAGE_URL_TOO_LONG, USER_PROFILE_IMAGE_URL_INVALID, USER_PROFILE_IMAGE_INVALID, USER_BIRTH_YEAR_INVALID, USER_BIRTH_DATE_INVALID 또는 Spring 요청 오류. 허용 필드는 nickname·profileImageUrl·gender·birthYear·birthDate이며 보호 필드와 잘못된 JSON 타입은 거절"
+                "description": "400: USER_NICKNAME_REQUIRED, USER_NICKNAME_TOO_LONG, USER_NICKNAME_INVALID, USER_PROFILE_IMAGE_URL_TOO_LONG, USER_PROFILE_IMAGE_URL_INVALID, USER_PROFILE_IMAGE_INVALID, USER_BIRTH_YEAR_INVALID, USER_BIRTH_DATE_INVALID 또는 Spring 요청 오류. 허용 필드는 nickname·profileImageUrl·gender·birthYear·birthDate·profileSetupSeen이며 보호 필드와 잘못된 JSON 타입은 거절"
             }
         },
         "schemas": {
@@ -1731,11 +1731,20 @@
             },
             "RecruitmentProfileResponse": {
                 "properties": {
+                    "ageDecade": {
+                        "description": "만 나이 기준 연령대의 시작값 (예: 20대는 20). 생년월일 미등록 시 null",
+                        "format": "int32",
+                        "type": ["integer", "null"]
+                    },
+                    "gender": {
+                        "description": "성별. 미등록 시 null",
+                        "oneOf": [{ "$ref": "#/components/schemas/Gender" }, { "type": "null" }]
+                    },
                     "nickname": { "type": "string" },
                     "profileImageUrl": { "type": ["string", "null"] },
                     "userId": { "format": "int64", "type": "integer" }
                 },
-                "required": ["nickname", "profileImageUrl", "userId"],
+                "required": ["ageDecade", "gender", "nickname", "profileImageUrl", "userId"],
                 "type": "object"
             },
             "RecruitmentSummaryResponse": {

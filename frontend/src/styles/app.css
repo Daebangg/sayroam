@@ -9015,22 +9015,6 @@ p {
     overflow-y: auto;
     overscroll-behavior-y: contain;
 }
-.roam-match-card__profile,
-.roam-match-card__profile > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-}
-.roam-match-card__profile {
-    grid-area: profile;
-    gap: 8px;
-    color: var(--secondary-text);
-    font-size: 12px;
-}
-.roam-match-card__profile .icon {
-    width: 14px;
-    height: 14px;
-}
 @media (prefers-reduced-motion: reduce) {
     .roam-match-filters {
         animation: none;
@@ -10850,7 +10834,7 @@ div.trip-chat__notice .ui-button-plain {
     margin: -22px 0 0 var(--space-3);
     gap: var(--space-2);
 }
-.recruit-covers .recruit-author > span:last-child {
+.recruit-author > span:not(.ui-avatar) {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -11022,7 +11006,7 @@ div.trip-chat__notice .ui-button-plain {
     font-size: 16px;
     overflow-wrap: anywhere;
 }
-.recruit-host .roam-match-card__profile {
+.recruit-host .recruit-profile-details {
     margin-top: var(--space-1);
     font-size: 13px;
 }
@@ -11119,20 +11103,16 @@ div.trip-chat__notice .ui-button-plain {
     flex: 1;
     flex-wrap: nowrap;
 }
-.recruit-member-profile[open] {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-3);
-    width: min(320px, calc(100vw - 40px));
-    overflow-wrap: anywhere;
+.recruit-person {
+    display: grid;
+    gap: var(--space-1);
 }
-.recruit-member-profile .ui-avatar {
-    width: 88px;
-    height: 88px;
-}
-.recruit-member-profile .roam-match-card__profile {
-    font-size: 14px;
+.recruit-profile-details {
+    display: inline-block;
+    white-space: nowrap;
+    color: var(--secondary-text);
+    font-size: 12px;
+    font-weight: 500;
 }
 .recruit-sidebar .recruit-member-list:has(> li:nth-child(5)) {
     max-height: 240px;

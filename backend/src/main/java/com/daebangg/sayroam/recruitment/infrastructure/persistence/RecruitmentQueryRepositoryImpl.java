@@ -22,7 +22,11 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.Period;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,7 +36,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepository {
     private static final String POSTS = """
-            select r, d.name, h.nickname, h.profileImageUrl
+            select r, d.name, h.nickname, h.profileImageUrl, h.birthDate, h.gender
             from Recruitment r
             join Destination d on d.id = r.destinationId
             join User h on h.id = r.hostId and h.deletedAt is null
@@ -40,7 +44,7 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
             """;
     private static final String APPLICATIONS = """
             select a.id, r.id, c.roomId, a.messageId, a.outcomeMessageId, c.guestId, u.nickname, u.profileImageUrl,
-                   a.status, r.tripId, r.period.endDate
+                   u.birthDate, u.gender, a.status, r.tripId, r.period.endDate
             from RecruitmentApplication a join a.chat c
             join Recruitment r on r.id = c.recruitmentId and r.deleted = false
             join User u on u.id = c.guestId and u.deletedAt is null
@@ -108,7 +112,7 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
     @Override
     public Optional<RecruitmentChatResult> findChat(long userId, long roomId, LocalDate today) {
         return jdbc.query("""
-                select c.recruitment_id, c.guest_id, u.nickname, u.profile_image_url,
+                select c.recruitment_id, c.guest_id, u.nickname, u.profile_image_url, u.birth_date, u.gender,
                        a.id as application_id, a.message_id, a.outcome_message_id, a.status
                 from recruitment_chat c
                 join recruitment r on r.id = c.recruitment_id and r.deleted = false
@@ -119,8 +123,7 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
                 order by a.id desc limit 1
                 """, (rs, index) -> {
             long recruitmentId = rs.getLong("recruitment_id");
-            RecruitmentProfileResult guest = new RecruitmentProfileResult(rs.getLong("guest_id"),
-                    rs.getString("nickname"), rs.getString("profile_image_url"));
+            RecruitmentProfileResult guest = ProfileRow.read(rs, "guest_id").result(today);
             Long applicationId = rs.getObject("application_id", Long.class);
             RecruitmentApplicationResult application = applicationId == null ? null :
                     new RecruitmentApplicationResult(applicationId, recruitmentId, roomId,
@@ -165,11 +168,12 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
 
     private record ApplicationRow(long id, long recruitmentId, long roomId, @Nullable Long messageId,
                                   @Nullable Long outcomeMessageId, long guestId, String nickname,
-                                  @Nullable String profileImageUrl, RecruitmentApplication.Status status,
+                                  @Nullable String profileImageUrl, @Nullable LocalDate birthDate,
+                                  @Nullable Gender gender, RecruitmentApplication.Status status,
                                   @Nullable Long tripId, LocalDate endDate) {
         RecruitmentApplicationResult result(LocalDate today) {
             return new RecruitmentApplicationResult(id, recruitmentId, roomId, messageId, outcomeMessageId,
-                    new RecruitmentProfileResult(guestId, nickname, profileImageUrl),
+                    new ProfileRow(guestId, nickname, profileImageUrl, birthDate, gender).result(today),
                     status.effective(tripId != null, endDate.isBefore(today)));
         }
     }
@@ -224,8 +228,9 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
 
     @Override
     public List<RecruitmentMemberResult> findMembersForHost(long hostId, long recruitmentId) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
         return jdbc.query("""
-                select u.id, u.nickname, u.profile_image_url, host.room_id
+                select u.id, u.nickname, u.profile_image_url, host.room_id, u.birth_date, u.gender
                 from recruitment r
                 join recruitment_member m on m.recruitment_id = r.id and m.status = 'JOINED'
                 join users u on u.id = m.user_id and u.deleted_at is null
@@ -234,15 +239,17 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
                 left join room_member host on host.room_id = chat.id and host.user_id = r.host_id and host.status = 'JOINED'
                 where r.host_id = ? and r.id = ? and r.deleted = false
                 order by m.id
-                """, (rs, index) -> new RecruitmentMemberResult(new RecruitmentProfileResult(
-                rs.getLong("id"), rs.getString("nickname"), rs.getString("profile_image_url")),
-                rs.getObject("room_id", Long.class)), hostId, recruitmentId);
+                """, (rs, index) -> {
+            ProfileRow profile = ProfileRow.read(rs, "id");
+            return new RecruitmentMemberResult(profile.result(today), rs.getObject("room_id", Long.class));
+        }, hostId, recruitmentId);
     }
 
     @Override
     public List<RecruitmentProfileResult> findMemberProfiles(long userId, long recruitmentId) {
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
         return entityManager.createQuery("""
-                select u.id, u.nickname, u.profileImageUrl
+                select u.id, u.nickname, u.profileImageUrl, u.birthDate, u.gender
                 from Recruitment r
                 join RecruitmentMember me on me.recruitment = r and me.userId = :userId and me.status = JOINED
                 join User u on u.id = r.hostId or exists (
@@ -250,8 +257,9 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
                     where m.recruitment = r and m.userId = u.id and m.status = JOINED)
                 where r.id = :id and r.deleted = false and u.deletedAt is null
                 order by case when u.id = r.hostId then 0 else 1 end, u.id
-                """, RecruitmentProfileResult.class)
-                .setParameter("userId", userId).setParameter("id", recruitmentId).getResultList();
+                """, ProfileRow.class)
+                .setParameter("userId", userId).setParameter("id", recruitmentId).getResultList()
+                .stream().map(row -> row.result(today)).toList();
     }
 
     @Override
@@ -265,9 +273,25 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
                 .setParameter("userId", userId).setParameter("codes", TravelStyleItem.MATCHING_CODES).getResultList();
     }
 
-    private record PostRow(Recruitment post, String destinationName, String nickname, @Nullable String profileImageUrl) {
+    private record ProfileRow(long userId, String nickname, @Nullable String profileImageUrl,
+                              @Nullable LocalDate birthDate, @Nullable Gender gender) {
+        static ProfileRow read(ResultSet rs, String idColumn) throws SQLException {
+            String gender = rs.getString("gender");
+            return new ProfileRow(rs.getLong(idColumn), rs.getString("nickname"), rs.getString("profile_image_url"),
+                    rs.getObject("birth_date", LocalDate.class), gender == null ? null : Gender.valueOf(gender));
+        }
+
+        RecruitmentProfileResult result(LocalDate today) {
+            Integer ageDecade = birthDate == null ? null : Period.between(birthDate, today).getYears() / 10 * 10;
+            return new RecruitmentProfileResult(userId, nickname, profileImageUrl, ageDecade, gender);
+        }
+    }
+
+    private record PostRow(Recruitment post, String destinationName, String nickname, @Nullable String profileImageUrl,
+                           @Nullable LocalDate birthDate, @Nullable Gender gender) {
         RecruitmentSummaryResult summary(LocalDate today) {
-            RecruitmentProfileResult host = new RecruitmentProfileResult(post.getHostId(), nickname, profileImageUrl);
+            RecruitmentProfileResult host = new ProfileRow(post.getHostId(), nickname, profileImageUrl,
+                    birthDate, gender).result(today);
             return RecruitmentSummaryResult.from(post, destinationName, host, today);
         }
     }
