@@ -1,5 +1,6 @@
 package com.daebangg.sayroam.recruitment.application.service;
 
+import com.daebangg.sayroam.chat.application.service.ChatMessageService;
 import com.daebangg.sayroam.global.exception.BusinessException;
 import com.daebangg.sayroam.global.exception.CommonErrorCode;
 import com.daebangg.sayroam.notification.application.dto.CreateNotificationCommand;
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @ConditionalOnProperty(name = "app.recruitment.enabled", havingValue = "true")
@@ -42,6 +44,7 @@ public class RecruitmentApplicationService {
     private final RecruitmentQueryRepository recruitmentQueryRepository;
     private final RecruitmentService recruitmentService;
     private final RoomService roomService;
+    private final ChatMessageService chatMessageService;
     private final UserService userService;
     private final NotificationService notificationService;
 
@@ -60,8 +63,12 @@ public class RecruitmentApplicationService {
         if (viewer == null) {
             throw new BusinessException(CommonErrorCode.ACCESS_DENIED);
         }
-        RecruitmentApplication application = recruitmentApplicationRepository.save(RecruitmentApplication.apply(
-                userId, post, chat, viewer.memberStatus(), viewer.pending(), today));
+        RecruitmentApplication application = RecruitmentApplication.apply(
+                userId, post, chat, viewer.memberStatus(), viewer.pending(), today);
+        long messageId = chatMessageService.send(chat.getRoomId(), userId, UUID.randomUUID().toString(),
+                "동행 참여 신청").messageId();
+        application.attachMessage(messageId);
+        recruitmentApplicationRepository.save(application);
         notifyApplication(post.getHostId(), application.getId(), NotificationType.RECRUITMENT_APPLIED,
                 "You received a new recruitment application.");
         return findApplication(userId, application.getId(), today);
@@ -73,7 +80,8 @@ public class RecruitmentApplicationService {
         RecruitmentApplication application = getApplication(applicationId);
         LocalDate today = LocalDate.now(KOREA_ZONE);
         application.withdraw(userId, post, today);
-        return findApplication(userId, applicationId, today);
+        RecruitmentApplicationResult result = findApplication(userId, applicationId, today);
+        return sendOutcome(application, result, userId, "참여 신청을 취소했어요.");
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -90,7 +98,22 @@ public class RecruitmentApplicationService {
             notifyApplication(applicantId, applicationId, NotificationType.RECRUITMENT_REJECTED,
                     "Your recruitment application was declined.");
         }
-        return findApplication(userId, applicationId, today);
+        RecruitmentApplicationResult result = findApplication(userId, applicationId, today);
+        String message = decision == RecruitmentApplication.Decision.ACCEPTED
+                ? result.applicant().nickname() + "님이 동행에 참여했어요."
+                : "참여 신청이 거절됐어요.";
+        return sendOutcome(application, result, userId, message);
+    }
+
+    private RecruitmentApplicationResult sendOutcome(RecruitmentApplication application,
+                                                    RecruitmentApplicationResult result, long senderId, String content) {
+        // 퇴장한 사용자의 신청 처리 권한은 유지하되 퇴장한 방에 그 사람 명의로 발송하지 않는다.
+        if (!roomService.findJoinedUserIds(result.roomId()).contains(senderId)) return result;
+        long messageId = chatMessageService.send(result.roomId(), senderId, UUID.randomUUID().toString(), content)
+                .messageId();
+        application.attachOutcomeMessage(messageId);
+        return new RecruitmentApplicationResult(result.applicationId(), result.recruitmentId(), result.roomId(),
+                result.messageId(), messageId, result.applicant(), result.status());
     }
 
     public RecruitmentApplicationResult find(long userId, long applicationId) {

@@ -12,10 +12,10 @@ public final class FrontendPaths {
     private static final String RESERVED_NAMES = "api|ws|assets|brand|fonts|images|error|actuator|swagger-ui|v3|webjars|login|logout|oauth2";
     public static final String PAGE_SEGMENT = "{page:(?!(?:" + RESERVED_NAMES + ")$)[^.]+}";
     private static final Set<String> RESERVED = Set.of(RESERVED_NAMES.split("\\|"));
-    private static final Set<String> PAGES = Set.of("/", "/trips", "/matching", "/rooms", "/join", "/brand",
+    private static final Set<String> PAGES = Set.of("/", "/trips", "/recruitments", "/matching", "/rooms", "/join", "/brand",
             "/settings", "/settings/appearance", "/settings/keyboard", "/settings/account", "/settings/profile");
-    // 여행 상세는 화면이 여행 ID로 열고, 없는 여행은 화면이 조회 결과로 안내한다.
-    private static final Pattern TRIP_DETAIL = Pattern.compile("/trips/[1-9][0-9]{0,15}");
+    // 여행과 동행 모집글 상세는 화면이 ID로 열고, 존재 여부는 조회 결과로 안내한다.
+    private static final Pattern DETAIL_PAGE = Pattern.compile("/(?:trips|recruitments)/[1-9][0-9]{0,15}");
 
     private FrontendPaths() {
     }
@@ -40,6 +40,6 @@ public final class FrontendPaths {
         String lowered = path.toLowerCase(Locale.ROOT);
         String normalized = lowered.endsWith("/") && lowered.length() > 1
                 ? lowered.substring(0, lowered.length() - 1) : lowered;
-        return PAGES.contains(normalized) || TRIP_DETAIL.matcher(normalized).matches();
+        return PAGES.contains(normalized) || DETAIL_PAGE.matcher(normalized).matches();
     }
 }

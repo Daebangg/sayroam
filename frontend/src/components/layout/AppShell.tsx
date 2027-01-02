@@ -103,19 +103,18 @@ export function AppShell({
     const { t, i18n } = useTranslation();
     const { pathname, search } = useLocation();
     const matchingRoute = useMatch(pagePaths.matching);
-    const previewDiscovery = mockupScreen?.startsWith("matching-");
     const discoveryActive =
-        previewDiscovery ||
-        (matchingRoute &&
-            (member || authBusy) &&
-            !setupActive &&
-            new URLSearchParams(search).has("searchId"));
+        matchingRoute &&
+        (member || authBusy) &&
+        !setupActive &&
+        new URLSearchParams(search).has("searchId");
     const inSettings = /^\/settings(?:\/|$)/i.test(pathname);
-    const activeMockupScreen = previewDiscovery
-        ? "matching"
-        : mockupScreen === "notifications"
-          ? "home"
-          : mockupScreen;
+    const activeMockupScreen =
+        mockupScreen === "recruitments"
+            ? "matching"
+            : mockupScreen === "notifications"
+              ? "home"
+              : mockupScreen;
 
     useEffect(() => {
         const content = pageContent.current;
@@ -194,6 +193,7 @@ export function AppShell({
                                         aria-label={t(item.label)}
                                         onClick={(event) => {
                                             if (
+                                                item.to === pagePaths.recruitments ||
                                                 member ||
                                                 mockupScreen ||
                                                 event.button !== 0 ||
@@ -206,7 +206,15 @@ export function AppShell({
                                             event.preventDefault();
                                             onRequireLogin(item.to);
                                         }}
-                                        to={mockupScreen ? mockupUrl(item.icon) : item.to}
+                                        to={
+                                            mockupScreen
+                                                ? mockupUrl(
+                                                      item.icon === "matching"
+                                                          ? "recruitments"
+                                                          : item.icon,
+                                                  )
+                                                : item.to
+                                        }
                                         aria-current={
                                             mockupScreen
                                                 ? activeMockupScreen === item.icon
@@ -229,7 +237,7 @@ export function AppShell({
                         {mockupScreen ? (
                             <NotificationInboxPreview
                                 key={mockupScreen}
-                                simulateArrival={mockupScreen === "notifications"}
+                                source={previewChat.recruitment.inbox}
                             />
                         ) : (
                             notificationInbox

@@ -1,4 +1,14 @@
 import {
+    validateRecruitment,
+    validateRecruitments,
+    validateRecruitmentChat,
+    validateRecruitmentApplication,
+    validateRecruitmentApplications,
+    validateRecruitmentProfiles,
+    validateRecruitmentMembers,
+    validateRecruitmentTrip,
+} from "./recruitment/recruitmentResponse.ts";
+import {
     validateAuthorization,
     validateProviders,
     validateSocialExchange,
@@ -48,6 +58,25 @@ function recoverSession(revision: number): Promise<AccessTokenSnapshot> {
 export const api = createApiRouter(apiRoutes, {
     recover: recoverSession,
     extensions: {
+        // 공개 상세에서도 로그인한 회원의 참여 상태와 대화방을 받는다.
+        getRecruitment: { optionalAuth: true, parseResponse: validateRecruitment },
+        createRecruitment: { parseResponse: validateRecruitment },
+        updateRecruitment: { parseResponse: validateRecruitment },
+        listRecruitments: { parseResponse: validateRecruitments },
+        listRecommendedRecruitments: { parseResponse: validateRecruitments },
+        listMyRecruitments: { parseResponse: validateRecruitments },
+        listJoinedRecruitments: { parseResponse: validateRecruitments },
+        openRecruitmentChat: { parseResponse: validateRecruitmentChat },
+        getRecruitmentChat: { parseResponse: validateRecruitmentChat },
+        applyForRecruitment: { parseResponse: validateRecruitmentApplication },
+        withdrawRecruitmentApplication: { parseResponse: validateRecruitmentApplication },
+        respondToRecruitmentApplication: { parseResponse: validateRecruitmentApplication },
+        getRecruitmentApplication: { parseResponse: validateRecruitmentApplication },
+        listMyRecruitmentApplications: { parseResponse: validateRecruitmentApplications },
+        listReceivedRecruitmentApplications: { parseResponse: validateRecruitmentApplications },
+        listRecruitmentMemberProfiles: { parseResponse: validateRecruitmentProfiles },
+        listRecruitmentMembers: { parseResponse: validateRecruitmentMembers },
+        confirmRecruitment: { parseResponse: validateRecruitmentTrip },
         listMyNotifications: { parseResponse: validateNotificationList },
         getMyNotificationSummary: { parseResponse: validateNotificationSummary },
         listMyTrips: { parseResponse: validateTripList },

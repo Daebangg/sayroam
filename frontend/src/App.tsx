@@ -281,7 +281,11 @@ export default function App() {
     }
 
     const normalizedPath = location.pathname.replace(/\/+$/, "").toLowerCase() || "/";
-    const knownPage = Object.values(pagePaths).some((path) => path === normalizedPath);
+    const recruitmentPage =
+        normalizedPath === pagePaths.recruitments ||
+        /^\/recruitments\/[1-9]\d{0,15}$/.test(normalizedPath);
+    const knownPage =
+        recruitmentPage || Object.values(pagePaths).some((path) => path === normalizedPath);
     const showAuthFailure =
         !mockupScreen &&
         (knownPage || isMemberPath(location.pathname)) &&
@@ -336,7 +340,9 @@ export default function App() {
                     onRetry={retryProfile}
                     reloadHome
                 />
-            ) : (recovering && authBusy) || protectedGuest ? (
+            ) : (recovering && authBusy) ||
+              protectedGuest ||
+              (recruitmentPage && auth.status === "checking") ? (
                 <main id="main-content" tabIndex={-1} aria-busy="true" />
             ) : (
                 <ProfileSetupBoundary
@@ -347,6 +353,8 @@ export default function App() {
                     <Outlet
                         context={{
                             onOpenAuth: openAuth,
+                            onSuccess: (text: string) =>
+                                setToast({ id: ++toastSequence.current, text }),
                             tripPlanDraft: auth.user ? tripPlanDraft : undefined,
                             onPlanLogin: (draft: TripPlanDraft) => {
                                 setTripPlanDraft(draft);

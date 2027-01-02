@@ -1,3 +1,4 @@
+import { RecruitmentChatPanel } from "../recruitment/RecruitmentChatPanel";
 import { useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Avatar, Button, Icon, ModalCloseButton, Tooltip } from "@/components/ui";
@@ -7,7 +8,6 @@ import { LiveChatContext, type ChatTarget } from "@/hooks/chatContext";
 import { useRoomList } from "@/hooks/api/chat/useRoomList";
 import { useTripChat } from "@/hooks/api/chat/useTripChat";
 import { useChatUnread } from "@/hooks/api/chat/useChatUnread";
-import { TripChatPanel } from "@/components/features/travel/TripChatPanel";
 import type { ChatSidebarProps } from "@/components/features/chat/ChatSidebar";
 export function ChatSidebarPanel({ id, open, setOpen, toggle, trigger }: ChatSidebarProps) {
     const { t } = useTranslation();
@@ -92,9 +92,10 @@ export function ChatSidebarPanel({ id, open, setOpen, toggle, trigger }: ChatSid
                     close={close}
                 />
             ) : chat && room ? (
-                <TripChatPanel
+                <RecruitmentChatPanel
                     key={room.roomId}
-                    title={room.trip ? t(room.trip.title) : room.mate.nickname}
+                    title={room.trip ? t(room.trip.title) : room.peer.nickname}
+                    recruitmentRoomId={room.peer && open ? room.roomId : null}
                     myUserId={1}
                     status="ready"
                     connection="connected"
@@ -102,8 +103,8 @@ export function ChatSidebarPanel({ id, open, setOpen, toggle, trigger }: ChatSid
                         { userId: 1, nickname: "", profileImageUrl: null, status: "JOINED" },
                         {
                             userId: 2,
-                            nickname: room.mate?.nickname ?? "하늘",
-                            profileImageUrl: room.mate?.profileImageUrl ?? null,
+                            nickname: room.peer?.nickname ?? "하늘",
+                            profileImageUrl: room.peer?.profileImageUrl ?? null,
                             status: "JOINED",
                         },
                     ]}
@@ -122,7 +123,6 @@ export function ChatSidebarPanel({ id, open, setOpen, toggle, trigger }: ChatSid
                               ]
                             : room.messages
                     }
-                    readOnlyNotice={room.closed ? t("mockup.cancelledChat") : undefined}
                     outgoing={[]}
                     syncFailed={false}
                     onSend={chat.send}
@@ -135,7 +135,7 @@ export function ChatSidebarPanel({ id, open, setOpen, toggle, trigger }: ChatSid
                     headerStart={
                         <>
                             {back}
-                            {room.mate && <Avatar src={room.mate.profileImageUrl} />}
+                            {room.peer && <Avatar src={room.peer.profileImageUrl} />}
                         </>
                     }
                 />
@@ -187,7 +187,7 @@ function LiveRoom({
         ? chat.members.find((member) => member.userId !== myUserId && member.status === "JOINED")
         : undefined;
     return (
-        <TripChatPanel
+        <RecruitmentChatPanel
             title={
                 companion
                     ? (mate?.nickname ?? target.companionNickname ?? t("navigation.matching"))
@@ -202,6 +202,9 @@ function LiveRoom({
                         />
                     )}
                 </>
+            }
+            recruitmentRoomId={
+                open && companion && !closed && chat.status === "ready" ? target.roomId : null
             }
             myUserId={myUserId}
             status={chat.status}

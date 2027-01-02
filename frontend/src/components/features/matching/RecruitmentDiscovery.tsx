@@ -1,5 +1,6 @@
+import { DiscoveryFilters } from "./DiscoveryFilters";
 import { useEffect, useId, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { PageLeaveDialog } from "@/components/layout/PageLeaveDialog";
 import {
     Button,
@@ -359,58 +360,41 @@ export function RecruitmentDiscovery({
                         </p>
                     </div>
                     {phase === "found" && !historyOnly && (
-                        <div className="roam-match-filters">
-                            <div
-                                className="ui-filter-chips roam-status-filters"
-                                role="group"
-                                aria-label={t("companionRequests.statusLabel")}
+                        <DiscoveryFilters
+                            label={t("companionRequests.statusLabel")}
+                            value={statusFilter}
+                            options={statusButtons.map(({ value, count }) => ({
+                                value,
+                                icon: groupIcons[value],
+                                label: t("roamMatePreview.found.filterCount", {
+                                    label: t(`companionRequests.resultFilters.${value}`),
+                                    count,
+                                }),
+                            }))}
+                            onChange={(value) => {
+                                setStatusFilter(value);
+                                resetList();
+                            }}
+                        >
+                            <CompanionFilters
+                                showStyle
+                                value={filters}
+                                onChange={(patch) => {
+                                    setFilters({ ...filters, ...patch });
+                                    resetList();
+                                }}
+                            />
+                            <Button
+                                variant="plain"
+                                className="matching-text-action"
+                                onClick={() => {
+                                    setFilters(defaultFilters);
+                                    resetList();
+                                }}
                             >
-                                {statusButtons.map(({ value, count }) => (
-                                    <Button
-                                        key={value}
-                                        variant="plain"
-                                        className="ui-filter-chip roam-status-chip"
-                                        data-request-status={value === "SENT" ? "PENDING" : value}
-                                        data-request-action={
-                                            value === "RECEIVED" ? "respond" : undefined
-                                        }
-                                        aria-pressed={statusFilter === value}
-                                        onClick={() => {
-                                            if (value !== statusFilter) {
-                                                setStatusFilter(value);
-                                                resetList();
-                                            }
-                                        }}
-                                    >
-                                        <Icon name={groupIcons[value]} />
-                                        {t("roamMatePreview.found.filterCount", {
-                                            label: t(`companionRequests.resultFilters.${value}`),
-                                            count,
-                                        })}
-                                    </Button>
-                                ))}
-                            </div>
-                            <div className="matching-recruitments__filters roam-candidate-filters">
-                                <CompanionFilters
-                                    showStyle
-                                    value={filters}
-                                    onChange={(patch) => {
-                                        setFilters({ ...filters, ...patch });
-                                        resetList();
-                                    }}
-                                />
-                                <Button
-                                    variant="plain"
-                                    className="matching-text-action"
-                                    onClick={() => {
-                                        setFilters(defaultFilters);
-                                        resetList();
-                                    }}
-                                >
-                                    {t("matchingFlow.resetFilters")}
-                                </Button>
-                            </div>
-                        </div>
+                                {t("matchingFlow.resetFilters")}
+                            </Button>
+                        </DiscoveryFilters>
                     )}
                 </div>
                 {(phase === "empty" || phase === "delayed") && (
@@ -566,7 +550,7 @@ export function RecruitmentDiscovery({
                         currentLocation.search !== nextLocation.search
                     }
                     title={t("roamMatePreview.searching.leaveTitle")}
-                    description={t("roamMatePreview.searching.leaveHint")}
+                    description={<Trans i18nKey="roamMatePreview.searching.leaveHint" />}
                     stayLabel={t("roamMatePreview.searching.stay")}
                     leaveLabel={t("profileSetup.leave")}
                 />

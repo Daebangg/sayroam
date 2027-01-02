@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Button, Modal } from "@/components/ui";
 
 export type RecruitmentAction = "edit" | "close" | "resume" | "cancelMatch" | "delete";
@@ -43,19 +43,21 @@ export function RecruitmentActionDialog({
         close: "matchingFlow.close",
         resume: "matchingFlow.resume",
     } as const;
-    const description =
+    const warning =
         action === "delete"
-            ? t("matchingFlow.deleteHint", { title })
-            : action === "cancelMatch"
-              ? t("matchingFlow.cancelMatchHint", { name: mateName })
-              : hasMatches && action !== "resume"
-                ? t(
-                      action === "edit"
-                          ? "matchingFlow.editMatchedWarning"
-                          : "matchingFlow.endMatchedWarning",
-                      { title },
-                  )
-                : title;
+            ? "matchingFlow.deleteHint"
+            : action === "edit" && hasMatches
+              ? "matchingFlow.editMatchedWarning"
+              : action === "close" && hasMatches
+                ? "matchingFlow.endMatchedWarning"
+                : null;
+    const description = warning ? (
+        <Trans i18nKey={warning} components={{ postTitle: <strong>{title}</strong> }} />
+    ) : action === "cancelMatch" ? (
+        t("matchingFlow.cancelMatchHint", { name: mateName })
+    ) : (
+        title
+    );
     return (
         <Modal
             open

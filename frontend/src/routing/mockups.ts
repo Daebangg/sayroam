@@ -4,14 +4,8 @@ export const mockupScreens = [
     "profile-setup",
     "home",
     "trips",
-    "matching",
-    "matching-searching",
-    "matching-found",
-    "matching-empty",
-    "matching-delayed",
+    "recruitments",
     "chat-list",
-    "companion-chat",
-    "cancelled-chat",
     "rooms",
     "notifications",
 ] as const;
@@ -25,8 +19,4 @@ export function getMockupScreen(pathname: string, search: string): MockupScreen 
 
 export function mockupUrl(screen: MockupScreen): string {
     return `/brand?preview=${screen}`;
-}
-
-export function mockupRequestUrl(requestId: number, searchId: number) {
-    return `${mockupUrl("matching-found")}&requestId=${requestId}&searchId=${searchId}`;
 }

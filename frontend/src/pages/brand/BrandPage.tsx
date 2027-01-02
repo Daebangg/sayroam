@@ -420,6 +420,7 @@ export function BrandPage() {
                         <div className="discovery-wordmark-showcase">
                             <DiscoveryWordmark state="searching" />
                             <DiscoveryWordmark state="found" />
+                            <DiscoveryWordmark state="together" />
                         </div>
                         <h4>{t("brand.livingCoast")}</h4>
                         <div className="living-coast-showcase">

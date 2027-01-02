@@ -1,7 +1,7 @@
 import { useLocation } from "react-router";
 import { getMockupScreen, mockupUrl } from "@/routing/mockups";
 
-const paths = { home: "/", trips: "/trips", matching: "/matching", rooms: "/rooms" } as const;
+const paths = { home: "/", trips: "/trips", matching: "/recruitments", rooms: "/rooms" } as const;
 
 export function usePreviewNavigation(): {
     isPreview: boolean;
@@ -9,5 +9,9 @@ export function usePreviewNavigation(): {
 } {
     const { pathname, search } = useLocation();
     const isPreview = getMockupScreen(pathname, search) !== null;
-    return { isPreview, pathFor: (screen) => (isPreview ? mockupUrl(screen) : paths[screen]) };
+    return {
+        isPreview,
+        pathFor: (screen) =>
+            isPreview ? mockupUrl(screen === "matching" ? "recruitments" : screen) : paths[screen],
+    };
 }

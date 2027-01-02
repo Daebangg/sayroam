@@ -407,7 +407,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 당사자의 롬 메이트 요청 상세 */
+        /** 당사자의 동행 요청 상세 */
         get: operations["getCompanionRequest"];
         put?: never;
         post?: never;
@@ -518,7 +518,7 @@ export interface paths {
         };
         /**
          * 본인 모집의 후보 탐색 상태 조회
-         * @description 현재 모집 조건 버전의 최초 탐색 상태를 조회하며 작업을 새로 실행하지 않습니다. SUCCEEDED는 탐색 완료로 후보가 없을 수도 있습니다. 현재 후보와 공개 프로필은 후보 조회 API로 확인합니다. 종료·만료·기존 자유 입력 지역은 SKIPPED, 현재 버전의 작업이 없으면 NOT_REQUESTED입니다.
+         * @description 현재 모집 조건 버전과 상태를 조회합니다. 후보를 바로 조회할 수 있으면 NOT_REQUESTED, 종료·확정·만료·기존 자유 입력 지역이면 SKIPPED입니다.
          */
         get: operations["getCompanionMatchingStatus"];
         put?: never;
@@ -542,7 +542,7 @@ export interface paths {
          */
         get: operations["listCompanionRequests"];
         put?: never;
-        /** 두 모집 사이의 롬 메이트 요청 생성 또는 기존 요청 확인 */
+        /** 두 모집 사이의 동행 요청 생성 또는 기존 요청 확인 */
         post: operations["sendCompanionRequest"];
         delete?: never;
         options?: never;
@@ -678,6 +678,338 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/recruitment-applications/{applicationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 참여 신청 상세 조회
+         * @description 신청자와 방장만 조회할 수 있습니다.
+         */
+        get: operations["getRecruitmentApplication"];
+        put?: never;
+        post?: never;
+        /**
+         * 참여 신청 철회
+         * @description 신청자 본인이 방장의 응답 전까지 신청을 철회합니다.
+         */
+        delete: operations["withdrawRecruitmentApplication"];
+        options?: never;
+        head?: never;
+        /**
+         * 참여 신청 수락·거절
+         * @description 방장의 결정을 신청자에게 알립니다. 수락하면 모집 멤버로 추가하고 정원이 차면 모집을 마감합니다.
+         */
+        patch: operations["respondToRecruitmentApplication"];
+        trace?: never;
+    };
+    "/api/recruitment-applications/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내가 보낸 참여 신청 조회 */
+        get: operations["listMyRecruitmentApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitment-chats/{roomId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 채팅방의 모집 정보 조회
+         * @description 대화 당사자에게 모집글과 문의자의 참여 신청 상태를 제공합니다.
+         */
+        get: operations["getRecruitmentChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitment-chats/{roomId}/guest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 모집 채팅방에서 상대 내보내기
+         * @description 방장이 1:1 대화에서 상대를 내보냅니다. 모집 멤버 자격은 바꾸지 않습니다.
+         */
+        delete: operations["removeRecruitmentChatGuest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 전체 모집글 조회
+         * @description 내 모집글 없이도 필터로 모집글을 조회합니다. 나이와 성별 조건은 열람을 제한하지 않습니다.
+         */
+        get: operations["listRecruitments"];
+        put?: never;
+        /**
+         * 동행 모집글 작성
+         * @description 프로필의 여행 스타일을 기본으로 사용하며 이 모집글에만 적용할 스타일을 지정할 수 있습니다.
+         */
+        post: operations["createRecruitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/{recruitmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 모집글 상세 조회
+         * @description 방장 프로필과 모집 조건, 조회자의 참여 상태와 채팅 가능 여부를 제공합니다.
+         */
+        get: operations["getRecruitment"];
+        /**
+         * 동행 모집글 수정
+         * @description 여행지나 기간을 변경하면 대기 신청이 취소됩니다. 수락된 멤버가 있으면 여행지와 기간은 변경할 수 없습니다.
+         */
+        put: operations["updateRecruitment"];
+        post?: never;
+        /** 동행 모집글 삭제 */
+        delete: operations["deleteRecruitment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/{recruitmentId}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 모집글별 받은 신청 조회
+         * @description 해당 모집글의 방장만 조회할 수 있습니다.
+         */
+        get: operations["listReceivedRecruitmentApplications"];
+        put?: never;
+        /**
+         * 채팅방에서 참여 신청
+         * @description 모집글 ID와 로그인한 회원으로 기존 1:1 채팅방을 찾습니다. 해당 방에 참여 중인 문의자만 신청할 수 있습니다.
+         */
+        post: operations["applyForRecruitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/{recruitmentId}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 모집글에서 1:1 대화 시작
+         * @description 같은 모집글에서 대화 중이면 기존 방을 반환합니다. 새 대화는 나이·성별 조건을 확인한 뒤 열고 방장에게 알립니다.
+         */
+        post: operations["openRecruitmentChat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/{recruitmentId}/member-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 모집 멤버 공개 프로필 조회
+         * @description 수락된 멤버에게 방장과 동행의 공개 프로필만 제공합니다.
+         */
+        get: operations["listRecruitmentMemberProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/{recruitmentId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 모집 멤버 관리 명단 조회
+         * @description 방장만 각 멤버와 연결된 채팅방 ID를 포함한 명단을 볼 수 있습니다.
+         */
+        get: operations["listRecruitmentMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/{recruitmentId}/members/{memberUserId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 모집 멤버 내보내기
+         * @description 여행 확정 전 방장이 멤버를 내보내면 해당 멤버에게 알리고 같은 글에 다시 신청할 수 없게 합니다.
+         */
+        delete: operations["removeRecruitmentMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/{recruitmentId}/members/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 모집 참여 취소
+         * @description 여행 확정 전 본인이 참여를 취소하면 방장에게 알립니다. 같은 글에 다시 신청할 수 있습니다.
+         */
+        delete: operations["leaveRecruitment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/{recruitmentId}/trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 여행 확정
+         * @description 방장 외 멤버가 한 명 이상이면 확정할 수 있습니다. 대기 신청을 마감하고 여행지·기간·멤버를 반영한 여행을 생성합니다. 확정 시점의 모집 멤버에게 생성한 여행 ID를 담은 알림을 보냅니다.
+         */
+        post: operations["confirmRecruitment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/joined": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내가 멤버로 참여한 모집글 조회 */
+        get: operations["listJoinedRecruitments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내가 작성한 모집글 조회 */
+        get: operations["listMyRecruitments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/recruitments/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 여행 스타일 기반 모집글 추천
+         * @description 내 프로필과 모집글에 저장된 여행 스타일을 비교합니다.
+         */
+        get: operations["listRecommendedRecruitments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms": {
         parameters: {
             query?: never;
@@ -687,7 +1019,7 @@ export interface paths {
         };
         /**
          * 참여 중인 채팅방 목록 조회
-         * @description 현재 참여 중인 여행·롬 메이트 방을 최근 메시지순으로 조회합니다.
+         * @description 현재 참여 중인 여행·동행 방을 최근 메시지순으로 조회합니다.
          *     종료된 방도 목록에 포함하며 roomStatus로 메시지 전송 가능 여부를 구분합니다.
          *     현재 참여 시점부터 볼 수 있는 메시지만 반영하며 읽은 위치를 변경하지 않습니다.
          *     보이는 메시지가 없는 방은 목록 뒤에 최근 참여순으로 표시합니다.
@@ -1545,6 +1877,13 @@ export interface components {
         };
         /** @enum {string} */
         CompanionSearchStatus: "ACTIVE" | "CLOSED" | "CONFIRMED";
+        ConfirmRecruitmentResponse: {
+            /**
+             * Format: int64
+             * @description 확정된 여행 ID
+             */
+            tripId: number;
+        };
         CreateTripRequest: {
             /**
              * Format: int64
@@ -1837,7 +2176,13 @@ export interface components {
             unreadCount: number;
         };
         /** @enum {string} */
-        NotificationTargetType: "COMPANION_SEARCH" | "COMPANION_REQUEST";
+        NotificationTargetType:
+            | "COMPANION_SEARCH"
+            | "COMPANION_REQUEST"
+            | "RECRUITMENT_CHAT"
+            | "RECRUITMENT_APPLICATION"
+            | "RECRUITMENT"
+            | "TRIP";
         /** @enum {string} */
         NotificationType:
             | "WELCOME"
@@ -1845,7 +2190,15 @@ export interface components {
             | "COMPANION_REQUEST"
             | "COMPANION_ACCEPTED"
             | "COMPANION_REJECTED"
-            | "COMPANION_CANCELLED";
+            | "COMPANION_CANCELLED"
+            | "RECRUITMENT_CHAT_OPENED"
+            | "RECRUITMENT_APPLIED"
+            | "RECRUITMENT_ACCEPTED"
+            | "RECRUITMENT_REJECTED"
+            | "RECRUITMENT_PLAN_CHANGED"
+            | "RECRUITMENT_MEMBER_LEFT"
+            | "RECRUITMENT_MEMBER_REMOVED"
+            | "RECRUITMENT_TRIP_CONFIRMED";
         PasswordChangeRequest: {
             /** @description PASSWORD_CHANGE 본인 확인에서 발급한 일회성 증명 */
             accountProof: string;
@@ -1940,6 +2293,141 @@ export interface components {
              */
             lastReadMessageId: number;
         };
+        RecruitmentApplicationResponse: {
+            applicant: components["schemas"]["RecruitmentProfileResponse"];
+            /** Format: int64 */
+            applicationId: number;
+            /**
+             * Format: int64
+             * @description 참여 신청 메시지 ID. 메시지 연결 전 신청은 null
+             */
+            messageId: number | null;
+            /**
+             * Format: int64
+             * @description 수락·거절·신청 취소 결과 메시지 ID. 연결된 메시지가 없으면 null
+             */
+            outcomeMessageId: number | null;
+            /** Format: int64 */
+            recruitmentId: number;
+            /** Format: int64 */
+            roomId: number;
+            /**
+             * @description CONDITIONS_CHANGED는 여행지·기간 변경으로 취소된 신청, CLOSED는 여행 확정으로 마감된 신청입니다.
+             * @enum {string}
+             */
+            status:
+                | "PENDING"
+                | "WITHDRAWN"
+                | "ACCEPTED"
+                | "REJECTED"
+                | "CONDITIONS_CHANGED"
+                | "CLOSED"
+                | "EXPIRED";
+        };
+        RecruitmentChatResponse: {
+            /** @description 참여 신청 전에는 null */
+            application: components["schemas"]["RecruitmentApplicationResponse"] | null;
+            guest: components["schemas"]["RecruitmentProfileResponse"];
+            /**
+             * @description 문의자의 모집 참여 상태
+             * @enum {string}
+             */
+            participation: "NONE" | "HOST" | "PENDING" | "MEMBER" | "REMOVED";
+            recruitment: components["schemas"]["RecruitmentSummaryResponse"];
+            /** Format: int64 */
+            roomId: number;
+            viewerIsHost: boolean;
+        };
+        RecruitmentDetailResponse: {
+            /**
+             * @description 채팅 가능 여부와 제한 사유
+             * @enum {string}
+             */
+            chatAccess:
+                | "CAN_OPEN"
+                | "EXISTING_ROOM"
+                | "LOGIN_REQUIRED"
+                | "OWN_POST"
+                | "AGE_MISMATCH"
+                | "GENDER_MISMATCH"
+                | "UNAVAILABLE";
+            description: string;
+            /**
+             * @description 조회자의 참여 상태
+             * @enum {string}
+             */
+            participation: "NONE" | "HOST" | "PENDING" | "MEMBER" | "REMOVED";
+            recruitment: components["schemas"]["RecruitmentSummaryResponse"];
+            /**
+             * Format: int64
+             * @description 조회자가 참여 중인 대화방 ID
+             */
+            roomId: number | null;
+            /**
+             * Format: int64
+             * @description 조회자가 접근할 수 있는 확정 여행 ID
+             */
+            tripId: number | null;
+        };
+        RecruitmentListResponse: {
+            hasNext: boolean;
+            recruitments: components["schemas"]["RecruitmentSummaryResponse"][];
+        };
+        RecruitmentMemberListResponse: {
+            members: components["schemas"]["RecruitmentMemberResponse"][];
+        };
+        RecruitmentMemberResponse: {
+            member: components["schemas"]["RecruitmentProfileResponse"];
+            /**
+             * Format: int64
+             * @description 방장이 접근할 수 있는 1:1 채팅방 ID
+             */
+            roomId: number | null;
+        };
+        RecruitmentProfileResponse: {
+            nickname: string;
+            profileImageUrl: string | null;
+            /** Format: int64 */
+            userId: number;
+        };
+        RecruitmentSummaryResponse: {
+            /**
+             * Format: int32
+             * @description 방장 포함 정원
+             */
+            capacity: number;
+            /** @description 본문 앞 120자까지의 미리보기 */
+            descriptionPreview: string;
+            /** Format: int64 */
+            destinationId: number;
+            destinationName: string;
+            /** Format: date */
+            endDate: string;
+            host: components["schemas"]["RecruitmentProfileResponse"];
+            /**
+             * Format: int32
+             * @description 방장 포함 현재 인원
+             */
+            memberCount: number;
+            preferredGender: components["schemas"]["Gender"] | null;
+            /** Format: int32 */
+            preferredMaxAge: number | null;
+            /** Format: int32 */
+            preferredMinAge: number | null;
+            /** Format: int64 */
+            recruitmentId: number;
+            /** Format: date */
+            startDate: string;
+            /**
+             * @description 미확정 모집은 여행 종료일 다음 날부터 EXPIRED로 표시합니다.
+             * @enum {string}
+             */
+            status: "OPEN" | "CLOSED" | "CONFIRMED" | "EXPIRED";
+            title: string;
+            travelStyle: {
+                [key: string]: number;
+            };
+        };
         /** @description 모집에만 저장하는 4문항 점수. 각 점수는 1~5의 정수입니다. */
         RecruitmentTravelStyleRequest: {
             /** Format: int32 */
@@ -1967,6 +2455,13 @@ export interface components {
         };
         RespondCompanionRequest: {
             /** @enum {string} */
+            status: "ACCEPTED" | "REJECTED";
+        };
+        RespondRecruitmentApplicationRequest: {
+            /**
+             * @description 방장의 수락 또는 거절
+             * @enum {string}
+             */
             status: "ACCEPTED" | "REJECTED";
         };
         RoomListResponse: {
@@ -2056,6 +2551,30 @@ export interface components {
             title?: string | null;
             /** @description 모집에만 저장할 4문항 점수(1~5). 신규 등록에서 생략하면 프로필을 복사하고 수정에서 생략하면 모집 저장값을 유지합니다. */
             travelStyle?: components["schemas"]["RecruitmentTravelStyleRequest"] | null;
+        };
+        SaveRecruitmentRequest: {
+            /**
+             * Format: int32
+             * @description 방장을 포함한 총인원
+             */
+            capacity: number;
+            description: string;
+            /** Format: int64 */
+            destinationId: number;
+            /** Format: date */
+            endDate: string;
+            preferredGender?: components["schemas"]["Gender"] | null;
+            /** Format: int32 */
+            preferredMaxAge?: number | null;
+            /** Format: int32 */
+            preferredMinAge?: number | null;
+            /** Format: date */
+            startDate: string;
+            title: string;
+            /** @description 문항 코드별 점수. 생략하면 작성 시 프로필을 복사하고 수정 시 모집글의 값을 유지합니다. */
+            travelStyle?: {
+                [key: string]: number;
+            } | null;
         };
         SendCompanionRequest: {
             /** Format: int64 */
@@ -4239,6 +4758,800 @@ export interface operations {
             503: components["responses"]["AuthenticationUnavailable"];
         };
     };
+    getRecruitmentApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 참여 신청 ID */
+                applicationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 신청 상세 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description 참여 신청 없음 또는 조회 권한 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+        };
+    };
+    withdrawRecruitmentApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 참여 신청 ID */
+                applicationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 철회한 신청 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description 참여 신청 없음 또는 조회 권한 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+            /** @description 대기 중인 신청이 아님 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+        };
+    };
+    respondToRecruitmentApplication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 참여 신청 ID */
+                applicationId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RespondRecruitmentApplicationRequest"];
+            };
+        };
+        responses: {
+            /** @description 처리된 신청 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description 참여 신청 없음 또는 조회 권한 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+            /** @description 이미 처리된 신청 또는 모집 상태나 정원에 따른 제한 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+        };
+    };
+    listMyRecruitmentApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 보낸 신청 목록 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getRecruitmentChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집 채팅방 ID */
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 모집글과 신청 정보 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentChatResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description 모집 채팅방 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentChatResponse"];
+                };
+            };
+        };
+    };
+    removeRecruitmentChatGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집 채팅방 ID */
+                roomId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 채팅방에서 내보내기 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description 모집 채팅방 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listRecruitments: {
+        parameters: {
+            query?: {
+                destinationId?: number | null;
+                endDate?: string | null;
+                keyword?: string | null;
+                /** @description 0부터 시작하는 페이지 */
+                page?: number | null;
+                /** @description 페이지당 모집글 수 */
+                size?: number | null;
+                startDate?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 모집글 목록 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    createRecruitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRecruitmentRequest"];
+            };
+        };
+        responses: {
+            /** @description 작성된 모집글 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getRecruitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 모집글 상세 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentDetailResponse"];
+                };
+            };
+            /** @description 모집글 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentDetailResponse"];
+                };
+            };
+        };
+    };
+    updateRecruitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRecruitmentRequest"];
+            };
+        };
+        responses: {
+            /** @description 수정된 모집글 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentDetailResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description 모집글 없음 또는 관리 권한 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentDetailResponse"];
+                };
+            };
+            /** @description 멤버가 있거나 확정되어 변경할 수 없는 조건 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentDetailResponse"];
+                };
+            };
+        };
+    };
+    deleteRecruitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 삭제 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description 모집글 없음 또는 관리 권한 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 삭제할 수 없는 모집 상태 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listReceivedRecruitmentApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 받은 신청 목록 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description 모집글 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"][];
+                };
+            };
+        };
+    };
+    applyForRecruitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 신청 완료 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description 해당 모집글의 채팅방에 참여 중인 문의자가 아니거나 모집에서 내보낸 회원 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+            /** @description 모집글 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+            /** @description 중복 신청 또는 신청할 수 없는 상태 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentApplicationResponse"];
+                };
+            };
+        };
+    };
+    openRecruitmentChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 신규 또는 기존 대화방 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentChatResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description 나이·성별 조건 불일치 또는 대화 권한 없음 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentChatResponse"];
+                };
+            };
+            /** @description 모집글 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentChatResponse"];
+                };
+            };
+            /** @description 대화를 시작할 수 없는 모집 상태 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentChatResponse"];
+                };
+            };
+        };
+    };
+    listRecruitmentMemberProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 공개 프로필 목록 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentProfileResponse"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description 모집글 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentProfileResponse"][];
+                };
+            };
+        };
+    };
+    listRecruitmentMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 관리용 멤버 명단 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentMemberListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description 모집글 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentMemberListResponse"];
+                };
+            };
+        };
+    };
+    removeRecruitmentMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 내보낼 멤버의 회원 ID */
+                memberUserId: number;
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 멤버 내보내기 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description 모집글 또는 멤버 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 여행 확정 후에는 멤버 변경 불가 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    leaveRecruitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 참여 취소 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description 모집글 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 확정 후에는 여행에서 나가야 함 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirmRecruitment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 모집글 ID */
+                recruitmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 생성된 여행 ID */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmRecruitmentResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description 모집글 없음 또는 관리 권한 없음 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmRecruitmentResponse"];
+                };
+            };
+            /** @description 멤버가 없거나 확정할 수 없는 모집 상태 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmRecruitmentResponse"];
+                };
+            };
+        };
+    };
+    listJoinedRecruitments: {
+        parameters: {
+            query?: {
+                destinationId?: number | null;
+                endDate?: string | null;
+                keyword?: string | null;
+                /** @description 0부터 시작하는 페이지 */
+                page?: number | null;
+                /** @description 페이지당 모집글 수 */
+                size?: number | null;
+                startDate?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 참여한 모집글 목록 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listMyRecruitments: {
+        parameters: {
+            query?: {
+                destinationId?: number | null;
+                endDate?: string | null;
+                keyword?: string | null;
+                /** @description 0부터 시작하는 페이지 */
+                page?: number | null;
+                /** @description 페이지당 모집글 수 */
+                size?: number | null;
+                startDate?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 내 모집글 목록 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listRecommendedRecruitments: {
+        parameters: {
+            query?: {
+                destinationId?: number | null;
+                endDate?: string | null;
+                keyword?: string | null;
+                /** @description 0부터 시작하는 페이지 */
+                page?: number | null;
+                /** @description 페이지당 모집글 수 */
+                size?: number | null;
+                startDate?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 추천 모집글 목록 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecruitmentListResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     listMyRooms: {
         parameters: {
             query?: never;
@@ -5007,6 +6320,13 @@ export const apiRoutes = {
         csrf: false,
         responses: { "204": false },
     },
+    applyForRecruitment: {
+        method: "post",
+        path: "/api/recruitments/{recruitmentId}/applications",
+        auth: "required",
+        csrf: false,
+        responses: { "201": true },
+    },
     cancelCompanionMatch: {
         method: "post",
         path: "/api/companion-requests/{requestId}/cancel",
@@ -5056,9 +6376,23 @@ export const apiRoutes = {
         csrf: true,
         responses: { "200": true },
     },
+    confirmRecruitment: {
+        method: "post",
+        path: "/api/recruitments/{recruitmentId}/trip",
+        auth: "required",
+        csrf: false,
+        responses: { "201": true },
+    },
     createCompanionSearch: {
         method: "post",
         path: "/api/companion-searches",
+        auth: "required",
+        csrf: false,
+        responses: { "201": true },
+    },
+    createRecruitment: {
+        method: "post",
+        path: "/api/recruitments",
         auth: "required",
         csrf: false,
         responses: { "201": true },
@@ -5094,6 +6428,13 @@ export const apiRoutes = {
     deleteNotification: {
         method: "delete",
         path: "/api/notifications/{notificationId}",
+        auth: "required",
+        csrf: false,
+        responses: { "204": false },
+    },
+    deleteRecruitment: {
+        method: "delete",
+        path: "/api/recruitments/{recruitmentId}",
         auth: "required",
         csrf: false,
         responses: { "204": false },
@@ -5161,6 +6502,27 @@ export const apiRoutes = {
         csrf: false,
         responses: { "200": true },
     },
+    getRecruitment: {
+        method: "get",
+        path: "/api/recruitments/{recruitmentId}",
+        auth: "none",
+        csrf: false,
+        responses: { "200": true },
+    },
+    getRecruitmentApplication: {
+        method: "get",
+        path: "/api/recruitment-applications/{applicationId}",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    getRecruitmentChat: {
+        method: "get",
+        path: "/api/recruitment-chats/{roomId}",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
     getTrip: {
         method: "get",
         path: "/api/trips/{tripId}",
@@ -5196,6 +6558,13 @@ export const apiRoutes = {
         csrf: false,
         responses: { "204": false },
     },
+    leaveRecruitment: {
+        method: "delete",
+        path: "/api/recruitments/{recruitmentId}/members/me",
+        auth: "required",
+        csrf: false,
+        responses: { "204": false },
+    },
     listCompanionCandidates: {
         method: "get",
         path: "/api/companion-searches/{searchId}/candidates",
@@ -5217,6 +6586,13 @@ export const apiRoutes = {
         csrf: false,
         responses: { "200": true },
     },
+    listJoinedRecruitments: {
+        method: "get",
+        path: "/api/recruitments/joined",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
     listMyCompanionSearches: {
         method: "get",
         path: "/api/companion-searches/me",
@@ -5227,6 +6603,20 @@ export const apiRoutes = {
     listMyNotifications: {
         method: "get",
         path: "/api/notifications",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    listMyRecruitmentApplications: {
+        method: "get",
+        path: "/api/recruitment-applications/me",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    listMyRecruitments: {
+        method: "get",
+        path: "/api/recruitments/me",
         auth: "required",
         csrf: false,
         responses: { "200": true },
@@ -5242,6 +6632,41 @@ export const apiRoutes = {
         method: "get",
         path: "/api/trips",
         auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    listReceivedRecruitmentApplications: {
+        method: "get",
+        path: "/api/recruitments/{recruitmentId}/applications",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    listRecommendedRecruitments: {
+        method: "get",
+        path: "/api/recruitments/recommendations",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    listRecruitmentMemberProfiles: {
+        method: "get",
+        path: "/api/recruitments/{recruitmentId}/member-profiles",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    listRecruitmentMembers: {
+        method: "get",
+        path: "/api/recruitments/{recruitmentId}/members",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    listRecruitments: {
+        method: "get",
+        path: "/api/recruitments",
+        auth: "none",
         csrf: false,
         responses: { "200": true },
     },
@@ -5294,6 +6719,13 @@ export const apiRoutes = {
         csrf: false,
         responses: { "204": false },
     },
+    openRecruitmentChat: {
+        method: "post",
+        path: "/api/recruitments/{recruitmentId}/chat",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
     previewCompanionCandidates: {
         method: "get",
         path: "/api/companion-candidates",
@@ -5314,6 +6746,20 @@ export const apiRoutes = {
         auth: "none",
         csrf: true,
         responses: { "200": true },
+    },
+    removeRecruitmentChatGuest: {
+        method: "delete",
+        path: "/api/recruitment-chats/{roomId}/guest",
+        auth: "required",
+        csrf: false,
+        responses: { "204": false },
+    },
+    removeRecruitmentMember: {
+        method: "delete",
+        path: "/api/recruitments/{recruitmentId}/members/{memberUserId}",
+        auth: "required",
+        csrf: false,
+        responses: { "204": false },
     },
     request: {
         method: "post",
@@ -5346,6 +6792,13 @@ export const apiRoutes = {
     respondToCompanionRequest: {
         method: "patch",
         path: "/api/companion-requests/{requestId}",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    respondToRecruitmentApplication: {
+        method: "patch",
+        path: "/api/recruitment-applications/{applicationId}",
         auth: "required",
         csrf: false,
         responses: { "200": true },
@@ -5413,6 +6866,13 @@ export const apiRoutes = {
         csrf: false,
         responses: { "200": true },
     },
+    updateRecruitment: {
+        method: "put",
+        path: "/api/recruitments/{recruitmentId}",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
     updateTrip: {
         method: "patch",
         path: "/api/trips/{tripId}",
@@ -5423,6 +6883,13 @@ export const apiRoutes = {
     uploadProfileImage: {
         method: "post",
         path: "/api/users/me/profile-image",
+        auth: "required",
+        csrf: false,
+        responses: { "200": true },
+    },
+    withdrawRecruitmentApplication: {
+        method: "delete",
+        path: "/api/recruitment-applications/{applicationId}",
         auth: "required",
         csrf: false,
         responses: { "200": true },

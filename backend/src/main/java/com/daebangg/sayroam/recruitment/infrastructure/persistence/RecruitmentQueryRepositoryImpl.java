@@ -39,7 +39,7 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
             where r.deleted = false
             """;
     private static final String APPLICATIONS = """
-            select a.id, r.id, c.roomId, c.guestId, u.nickname, u.profileImageUrl,
+            select a.id, r.id, c.roomId, a.messageId, a.outcomeMessageId, c.guestId, u.nickname, u.profileImageUrl,
                    a.status, r.tripId, r.period.endDate
             from RecruitmentApplication a join a.chat c
             join Recruitment r on r.id = c.recruitmentId and r.deleted = false
@@ -109,7 +109,7 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
     public Optional<RecruitmentChatResult> findChat(long userId, long roomId, LocalDate today) {
         return jdbc.query("""
                 select c.recruitment_id, c.guest_id, u.nickname, u.profile_image_url,
-                       a.id as application_id, a.status
+                       a.id as application_id, a.message_id, a.outcome_message_id, a.status
                 from recruitment_chat c
                 join recruitment r on r.id = c.recruitment_id and r.deleted = false
                 join room chat on chat.id = c.room_id and chat.room_type = 'COMPANION'
@@ -123,8 +123,9 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
                     rs.getString("nickname"), rs.getString("profile_image_url"));
             Long applicationId = rs.getObject("application_id", Long.class);
             RecruitmentApplicationResult application = applicationId == null ? null :
-                    new RecruitmentApplicationResult(applicationId, recruitmentId, roomId, guest,
-                            RecruitmentApplication.Status.valueOf(rs.getString("status")));
+                    new RecruitmentApplicationResult(applicationId, recruitmentId, roomId,
+                            rs.getObject("message_id", Long.class), rs.getObject("outcome_message_id", Long.class),
+                            guest, RecruitmentApplication.Status.valueOf(rs.getString("status")));
             return new ChatRow(recruitmentId, guest, application);
         }, roomId, userId, userId).stream().findFirst().flatMap(row ->
                 findDetail(row.guest().userId(), row.recruitmentId(), today)
@@ -162,11 +163,12 @@ public class RecruitmentQueryRepositoryImpl implements RecruitmentQueryRepositor
         return entityManager.createQuery(APPLICATIONS + scope, ApplicationRow.class).setParameter("userId", userId);
     }
 
-    private record ApplicationRow(long id, long recruitmentId, long roomId, long guestId, String nickname,
+    private record ApplicationRow(long id, long recruitmentId, long roomId, @Nullable Long messageId,
+                                  @Nullable Long outcomeMessageId, long guestId, String nickname,
                                   @Nullable String profileImageUrl, RecruitmentApplication.Status status,
                                   @Nullable Long tripId, LocalDate endDate) {
         RecruitmentApplicationResult result(LocalDate today) {
-            return new RecruitmentApplicationResult(id, recruitmentId, roomId,
+            return new RecruitmentApplicationResult(id, recruitmentId, roomId, messageId, outcomeMessageId,
                     new RecruitmentProfileResult(guestId, nickname, profileImageUrl),
                     status.effective(tripId != null, endDate.isBefore(today)));
         }

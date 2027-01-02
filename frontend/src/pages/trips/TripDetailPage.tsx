@@ -1,3 +1,4 @@
+import { DelayedLoading } from "@/components/layout/DelayedLoading";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useOutletContext, useParams } from "react-router";
@@ -86,11 +87,13 @@ function TripDetail({ tripId, myUserId }: { tripId: number; myUserId: number }) 
                         actions={<Button onClick={detail.reload}>{t("tripDetail.retry")}</Button>}
                     />
                 ) : (
-                    <PageState
-                        kind="loading"
-                        title={t("tripDetail.loading")}
-                        description={t("tripDetail.loading")}
-                    />
+                    <DelayedLoading>
+                        <PageState
+                            kind="loading"
+                            title={t("tripDetail.loading")}
+                            description={t("tripDetail.loading")}
+                        />
+                    </DelayedLoading>
                 )}
             </main>
         );

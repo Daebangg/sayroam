@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { Badge, Button, Card, Icon } from "@/components/ui";
-import { RecruitmentStatusBadge } from "@/components/features/matching/RecruitmentStatusBadge";
 import { DetailsSidebar } from "@/components/layout/DetailsSidebar";
 import { formatDateRange } from "@/i18n/locale";
 
@@ -13,28 +12,10 @@ const trips = [
 ] as const;
 
 type Trip = (typeof trips)[number];
-type Item = { trip: Trip; status?: "MATCHED" | "ACTIVE" | "CLOSED" };
-const sections = [
-    { title: "trips", icon: "trips", items: trips.map((trip) => ({ trip })) },
-    {
-        title: "matches",
-        icon: "matching",
-        items: [
-            { trip: trips[1], status: "MATCHED" },
-            { trip: trips[0], status: "ACTIVE" },
-            { trip: trips[2], status: "CLOSED" },
-        ],
-    },
-] as const satisfies readonly {
-    title: string;
-    icon: "trips" | "matching";
-    items: readonly Item[];
-}[];
-
 export function HomeDashboard() {
     const { t, i18n } = useTranslation();
     const reduced = useReducedMotion();
-    const [selected, setSelected] = useState<Item | null>(null);
+    const [selected, setSelected] = useState<Trip | null>(null);
     const [closing, setClosing] = useState(false);
     const dashboard = useRef<HTMLDivElement>(null);
     const [scrollable, setScrollable] = useState(false);
@@ -49,14 +30,11 @@ export function HomeDashboard() {
         observer.observe(node);
         return () => observer.disconnect();
     }, []);
-    const title = (item: Item) =>
-        t(`home.dashboard.${item.status ? "matchTitles" : "tripTitles"}.${item.trip.place}`);
+    const title = (trip: Trip) => t(`home.dashboard.tripTitles.${trip.place}`);
     const period = (trip: Trip) =>
         formatDateRange(i18n.resolvedLanguage ?? "ko", trip.start, trip.end);
-    function badge({ trip, status }: Item) {
-        return status ? (
-            <RecruitmentStatusBadge status={status} />
-        ) : (
+    function badge(trip: Trip) {
+        return (
             <Badge
                 className="recruitment-status-badge"
                 label={t(`home.dashboard.${trip.role}`)}
@@ -64,7 +42,7 @@ export function HomeDashboard() {
             />
         );
     }
-    function select(item: Item) {
+    function select(item: Trip) {
         setClosing(selected === item && !closing);
         setSelected(item);
     }
@@ -75,74 +53,68 @@ export function HomeDashboard() {
             className="home-dashboard"
             id="home-dashboard"
             role="region"
-            aria-labelledby="home-trips home-matches"
+            aria-labelledby="home-trips"
             tabIndex={0}
             data-scrollable={scrollable || undefined}
         >
             <div
                 className={`panel-list-layout panel-list-layout--animated${selected && !closing ? " panel-list-layout--open" : ""}`}
             >
-                {sections.map((section) => (
-                    <section key={section.title} aria-labelledby={`home-${section.title}`}>
-                        <h2 id={`home-${section.title}`} className="home-dashboard__heading">
-                            <Icon name={section.icon} />
-                            <span className="home-dashboard__wordmark">
-                                {t(`home.dashboard.${section.title}`)}
-                            </span>
-                        </h2>
-                        <ul className="home-dashboard__cards">
-                            {section.items.map((item: Item, index) => (
-                                <motion.li
-                                    key={item.trip.place}
-                                    initial={reduced ? false : { opacity: 0, y: 16 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    viewport={{ once: true }}
-                                    transition={{
-                                        duration: reduced ? 0 : 0.32,
-                                        delay: reduced ? 0 : index * 0.065,
-                                    }}
+                <section aria-labelledby="home-trips">
+                    <h2 id="home-trips" className="home-dashboard__heading">
+                        <Icon name="trips" />
+                        <span className="home-dashboard__wordmark">
+                            {t("home.dashboard.trips")}
+                        </span>
+                    </h2>
+                    <ul className="home-dashboard__cards">
+                        {trips.map((item, index) => (
+                            <motion.li
+                                key={item.place}
+                                initial={reduced ? false : { opacity: 0, y: 16 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true }}
+                                transition={{
+                                    duration: reduced ? 0 : 0.32,
+                                    delay: reduced ? 0 : index * 0.065,
+                                }}
+                            >
+                                <Card
+                                    className={`matching-registration home-dashboard__card${selected === item && !closing ? " is-selected" : ""}`}
                                 >
-                                    <Card
-                                        className={`matching-registration home-dashboard__card${item.status === "MATCHED" ? " home-dashboard__card--matched" : ""}${selected === item && !closing ? " is-selected" : ""}`}
-                                    >
-                                        {badge(item)}
-                                        <h3>
-                                            <Button
-                                                variant="plain"
-                                                className="matching-registration__open"
-                                                aria-expanded={selected === item && !closing}
-                                                aria-controls={
-                                                    selected === item
-                                                        ? "home-details-panel"
-                                                        : undefined
-                                                }
-                                                onClick={() => select(item)}
-                                            >
-                                                {title(item)}
-                                            </Button>
-                                        </h3>
-                                        <p>
-                                            <Icon name="journey-place" />
-                                            {t(`home.dashboard.places.${item.trip.place}`)}
-                                        </p>
-                                        <p>
-                                            <Icon name="journey-dates" />
-                                            {period(item.trip)}
-                                        </p>
-                                        {!item.status && (
-                                            <p>
-                                                <Icon name="journey-people" />
-                                                {t("home.dashboard.people", {
-                                                    count: item.trip.members,
-                                                })}
-                                            </p>
-                                        )}
-                                    </Card>
-                                </motion.li>
-                            ))}
-                        </ul>
-                    </section>
-                ))}
+                                    {badge(item)}
+                                    <h3>
+                                        <Button
+                                            variant="plain"
+                                            className="matching-registration__open"
+                                            aria-expanded={selected === item && !closing}
+                                            aria-controls={
+                                                selected === item ? "home-details-panel" : undefined
+                                            }
+                                            onClick={() => select(item)}
+                                        >
+                                            {title(item)}
+                                        </Button>
+                                    </h3>
+                                    <p>
+                                        <Icon name="journey-place" />
+                                        {t(`home.dashboard.places.${item.place}`)}
+                                    </p>
+                                    <p>
+                                        <Icon name="journey-dates" />
+                                        {period(item)}
+                                    </p>
+                                    <p>
+                                        <Icon name="journey-people" />
+                                        {t("home.dashboard.people", {
+                                            count: item.members,
+                                        })}
+                                    </p>
+                                </Card>
+                            </motion.li>
+                        ))}
+                    </ul>
+                </section>
             </div>
             {selected && (
                 <DetailsSidebar
@@ -159,11 +131,7 @@ export function HomeDashboard() {
                                 {title(selected)}
                             </h2>
                             <div className="matching-details-introduction">
-                                <p>
-                                    {t(
-                                        `home.dashboard.${selected.status ? "matchNotes" : "tripNotes"}.${selected.trip.place}`,
-                                    )}
-                                </p>
+                                <p>{t(`home.dashboard.tripNotes.${selected.place}`)}</p>
                             </div>
                         </header>
                         <dl className="matching-details-panel__meta">
@@ -172,28 +140,26 @@ export function HomeDashboard() {
                                     <Icon name="pin" />
                                     {t("matchingFlow.destination")}
                                 </dt>
-                                <dd>{t(`home.dashboard.places.${selected.trip.place}`)}</dd>
+                                <dd>{t(`home.dashboard.places.${selected.place}`)}</dd>
                             </div>
                             <div>
                                 <dt>
                                     <Icon name="calendar" />
                                     {t("matchingFlow.period")}
                                 </dt>
-                                <dd>{period(selected.trip)}</dd>
+                                <dd>{period(selected)}</dd>
                             </div>
-                            {!selected.status && (
-                                <div>
-                                    <dt>
-                                        <Icon name="journey-people" />
-                                        {t("mockup.travelers")}
-                                    </dt>
-                                    <dd>
-                                        {t("home.dashboard.people", {
-                                            count: selected.trip.members,
-                                        })}
-                                    </dd>
-                                </div>
-                            )}
+                            <div>
+                                <dt>
+                                    <Icon name="journey-people" />
+                                    {t("mockup.travelers")}
+                                </dt>
+                                <dd>
+                                    {t("home.dashboard.people", {
+                                        count: selected.members,
+                                    })}
+                                </dd>
+                            </div>
                         </dl>
                     </div>
                     <footer className="matching-details-panel__footer">

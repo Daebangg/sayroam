@@ -1,11 +1,11 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { useBlocker, type BlockerFunction } from "react-router";
 import { Button, Modal } from "@/components/ui";
 
 type PageLeaveDialogProps = {
     shouldBlock: BlockerFunction;
     title: string;
-    description: string;
+    description: ReactNode;
     stayLabel: string;
     leaveLabel: string;
     leaveDisabled?: boolean;

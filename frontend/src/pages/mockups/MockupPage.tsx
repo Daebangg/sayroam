@@ -1,53 +1,27 @@
-import { useContext, useEffect, useEffectEvent, useRef } from "react";
-import { useNavigate, useLocation } from "react-router";
+import { RecruitmentPage } from "@/pages/recruitment/RecruitmentPage";
+import { useContext, useEffect, useEffectEvent } from "react";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Brand, ButtonLink, DropdownMenu, Icon } from "@/components/ui";
 import { ProfileSetupPage } from "@/pages/onboarding/ProfileSetupPage";
 import { HomePage } from "@/pages/home/HomePage";
 import { TripsPage } from "@/pages/trips/TripsPage";
-import { cancelledCompanionRoom, confirmedSearchId } from "@/data/previewCompanion";
 import { PreviewChatContext } from "@/hooks/usePreviewChat";
-import { MatchingPreview } from "./MatchingPreview";
 import { RoomsPage } from "@/pages/rooms/RoomsPage";
-import { RoamMatePreview } from "./RoamMatePreview";
+import { NotificationInboxPreview } from "@/components/features/notifications/NotificationInboxPreview";
 import { mockupScreens, mockupUrl, type MockupScreen } from "@/routing/mockups";
 
 export function MockupPage({ screen }: { screen: MockupScreen }) {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const location = useLocation();
     const chat = useContext(PreviewChatContext);
     const openExample = useEffectEvent(() => {
-        if (screen === "companion-chat") chat?.open(confirmedSearchId);
-        if (screen === "cancelled-chat") chat?.open(cancelledCompanionRoom.roomId);
         if (screen === "chat-list") chat?.openList();
     });
     useEffect(() => {
         openExample();
     }, [screen]);
 
-    const preparingEntry = useRef<string | undefined>(undefined);
-    const discovery =
-        screen === "matching-searching" ||
-        screen === "matching-found" ||
-        screen === "matching-empty" ||
-        screen === "matching-delayed";
-    const needsParent = discovery && !location.state?.fromMatchingMain;
-
-    // 직접 열거나 알림에서 들어온 목업도 브라우저 뒤로가기의 목적지가 롬 메이트 메인이 되게 한다.
-    useEffect(() => {
-        if (!needsParent || preparingEntry.current === location.key) return;
-        preparingEntry.current = location.key;
-        async function enterFromMain() {
-            await navigate(mockupUrl("matching"), { replace: true });
-            await navigate(
-                { pathname: location.pathname, search: location.search, hash: location.hash },
-                { state: { fromMatchingMain: true } },
-            );
-        }
-        void enterFromMain();
-    }, [needsParent, location, navigate]);
-    if (needsParent) return null;
     const intro = screen === "welcome" || screen === "onboarding";
     return (
         <>
@@ -61,13 +35,7 @@ export function MockupPage({ screen }: { screen: MockupScreen }) {
                     }))}
                     onChange={(value) => {
                         const next = mockupScreens.find((item) => item === value);
-                        if (next)
-                            void navigate(mockupUrl(next), {
-                                state:
-                                    screen === "matching" && !location.state?.matchingView
-                                        ? { fromMatchingMain: true }
-                                        : undefined,
-                            });
+                        if (next) void navigate(mockupUrl(next));
                     }}
                 />
             </aside>
@@ -119,13 +87,20 @@ export function MockupPage({ screen }: { screen: MockupScreen }) {
                     homePath={mockupUrl("home")}
                 />
             ) : screen === "notifications" ? (
-                <RoamMatePreview key={screen} screen={screen} />
+                <main id="main-content" tabIndex={-1} className="roam-preview">
+                    <header className="roam-preview__heading">
+                        <h1>{t("common.notifications")}</h1>
+                    </header>
+                    <section className="roam-preview__inbox" aria-label={t("common.notifications")}>
+                        <NotificationInboxPreview inline source={chat?.recruitment.inbox} />
+                    </section>
+                </main>
             ) : screen === "home" ? (
                 <HomePage />
             ) : screen === "trips" ? (
                 <TripsPage />
-            ) : screen === "matching" || discovery ? (
-                <MatchingPreview screen={screen} />
+            ) : screen === "recruitments" ? (
+                <RecruitmentPage />
             ) : (
                 <RoomsPage />
             )}

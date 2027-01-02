@@ -47,6 +47,7 @@ type CallArguments<K extends OperationId> = K extends RequiredOperation
     : [options?: NoInfer<ApiCallOptions<K>>];
 
 type EndpointExtension<K extends OperationId> = {
+    optionalAuth?: boolean;
     cookieAction?: RequestOptions["cookieAction"];
     parseResponse?: (value: unknown, status: number) => ApiResponse<K> | Promise<ApiResponse<K>>;
     wrap?: (
@@ -105,7 +106,7 @@ export function createApiRouter(
                 return extension?.wrap ? extension.wrap(next, { operationId }) : next();
             },
             {
-                auth: route.auth,
+                auth: route.auth === "none" && extension?.optionalAuth ? "optional" : route.auth,
                 csrf: route.csrf,
                 responses: route.responses,
                 ...(input?.signal === undefined ? {} : { signal: input.signal }),

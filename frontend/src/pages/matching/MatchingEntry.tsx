@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { RecruitmentDetailsPanel } from "@/components/features/matching/RecruitmentDetailsPanel";
 import { RoamMatchCard } from "@/components/features/matching/RoamMatchCard";
@@ -21,7 +21,6 @@ import {
     TextField,
     Tooltip,
 } from "@/components/ui";
-import { PreviewChatContext } from "@/hooks/usePreviewChat";
 import { ACTIVE_RECRUITMENT_LIMIT } from "@/hooks/api/matching/useCompanionMatching";
 import type { MatchCounts } from "@/hooks/recruitmentResults";
 import { useChatRoomList } from "@/hooks/useChatRoomList";
@@ -71,7 +70,6 @@ export function MatchingEntry({
 }: MatchingEntryProps) {
     const { t, i18n } = useTranslation();
     const { items, failed, retry, open } = useChatRoomList(canManage);
-    const preview = useContext(PreviewChatContext);
     const [query, setQuery] = useState("");
     const [sort, setSort] = useState("name");
     const [selectedId, setSelectedId] = useState<number>();
@@ -105,13 +103,6 @@ export function MatchingEntry({
                 ...sharedDates(post, request.candidate),
             },
             destination: destinationFor(post),
-        });
-    }
-    for (const room of preview?.rooms ?? []) {
-        if (!room.mate || room.closed) continue;
-        trips.set(room.roomId, {
-            candidate: room.mate,
-            destination: room.destination ?? destinationFor(byPost.get(room.searchId)),
         });
     }
     const mates = items?.filter(

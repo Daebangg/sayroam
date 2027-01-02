@@ -7,7 +7,7 @@
         "plaza": "Plaza",
         "trips": "Trips",
         "chat": "Chat",
-        "matching": "Roam Mate",
+        "matching": "Travel companions",
         "rooms": "Rooms",
         "goHome": "Go to homepage",
         "home": "Go home",
@@ -42,7 +42,6 @@
         "start": "Start your journey",
         "dashboard": {
             "trips": "My trips",
-            "matches": "My recruitments",
             "owner": "Created by me",
             "member": "Joined",
             "people": "{{count}} travelers",
@@ -56,20 +55,10 @@
                 "jeju": "A winter walk in eastern Jeju",
                 "seoul": "Seoul after dark"
             },
-            "matchTitles": {
-                "busan": "A walk through Gamcheon",
-                "jeju": "Company for the Jeju Olle Trail",
-                "seoul": "An evening at Gwangjang Market"
-            },
             "tripNotes": {
                 "busan": "Walk through Gamcheon on Saturday and visit Songdo Beach on Sunday morning.",
                 "jeju": "Explore eastern Jeju on foot, with a stop to rest in Sehwa.",
                 "seoul": "Have dinner at Gwangjang Market, then walk along Cheonggyecheon Stream."
-            },
-            "matchNotes": {
-                "busan": "Meet at the entrance to Gamcheon Culture Village and walk up to the lookout.",
-                "jeju": "Walk the stretch of the Jeju Olle Trail that passes Sehwa Beach together.",
-                "seoul": "Meet for an evening exploring the food stalls at Gwangjang Market."
             }
         }
     },
@@ -310,14 +299,10 @@
     },
     "matching": {
         "heading": "Find your people",
-        "swiss": "Let’s explore a Swiss winter",
-        "italy": "Four days in Italy, anyone?",
         "people": "{{current}} / {{total}}"
     },
     "rooms": {
-        "emptyHint": "Join a trip or confirm a Roam Mate to start chatting here.",
-        "noTrips": "No trip chats yet.",
-        "noCompanions": "No Roam Mate chats yet.",
+        "emptyHint": "Join a trip or start a chat from a travel post to see your conversations here.",
         "clearSearch": "Clear search",
         "alone": "No other members are available to chat.",
         "loading": "Loading chats",
@@ -511,14 +496,15 @@
         }
     },
     "mockup": {
+        "inboxRecipient": "Notification recipient",
+        "myInbox": "My inbox",
+        "recipientInbox": "{{name}}’s inbox",
         "chat": {
             "back": "Back to chat list",
             "search": "Search names or trips",
             "filter": "Chat filters",
             "all": "All",
             "unread": "Unread",
-            "trip": "Trips",
-            "companion": "Roam Mates",
             "empty": "No matching chats.",
             "caughtUp": "No unread chats."
         },
@@ -537,16 +523,10 @@
             "profile-setup": "Initial profile setup",
             "home": "Home",
             "trips": "Trips",
-            "matching": "Find companions",
             "rooms": "My rooms",
             "notifications": "Notification inbox",
-            "matching-searching": "Roam Mate · Discovery flow",
             "chat-list": "Chat · Conversations",
-            "cancelled-chat": "Cancelled Roam Mate · 1:1 chat",
-            "companion-chat": "Confirmed Roam Mate · 1:1 chat",
-            "matching-found": "Roam Mate · Potential Roam Mates",
-            "matching-delayed": "Roam Mate · Delayed search",
-            "matching-empty": "Roam Mate · No candidates"
+            "recruitments": "Travel companions"
         },
         "destination": "Destination",
         "destinationPlaceholder": "Where shall we go?",
@@ -560,7 +540,7 @@
             },
             "company": {
                 "title": "Find companions",
-                "description": "Meet your next Roam Mates"
+                "description": "Find people to travel with"
             },
             "destinations": {
                 "title": "Popular places",
@@ -572,11 +552,9 @@
             }
         },
         "popularTrips": "Popular trips right now",
-        "recruiting": "Find your next Roam Mates",
         "myRooms": "My travel rooms",
         "popular": "Popular",
         "viewTrips": "View all trips",
-        "viewMatching": "View travel companions",
         "viewRooms": "View all rooms",
         "showTrip": "Show {{title}}",
         "unsave": "Remove {{title}} bookmark",
@@ -596,13 +574,10 @@
         },
         "searchResults": "{{count}} sample trips for “{{query}}”",
         "noResults": "No sample trips match your search",
-        "createTripDescription": "Choose where and when to go, then invite your Roam Mates. The trip planning flow is currently a design preview.",
+        "createTripDescription": "Choose where and when to go, then invite your travel companions. The trip planning flow is currently a design preview.",
         "together": "Better stories, together",
-        "myCompanions": "My posts",
-        "matchingEmptyTitle": "Find someone to share your next journey",
-        "matchingEmptyDescription": "Meet people who dream of the same places and make new memories together.",
         "stayConnected": "Keep the travel stories going",
-        "roomPreviewDescription": "A place to share plans and stories with your Roam Mates. These messages are sample content; live chat is not connected.",
+        "roomPreviewDescription": "A place to share plans and stories with your travel companions. These messages are sample content; live chat is not connected.",
         "createRoomDescription": "Preview the new room flow for your travel group. Live room creation will be connected separately.",
         "notificationsEmpty": "No new notifications yet. Your next travel updates will appear here.",
         "continue": "Get started",
@@ -657,7 +632,7 @@
             "journey-pace": "Travel pace",
             "journey-together": "Time together",
             "journey-budget": "Travel budget",
-            "journey-register": "Find a Roam Mate",
+            "journey-register": "Create a travel post",
             "journey-list": "My posts",
             "style-plan-essential": "A plan is a must",
             "style-plan-usual": "I like to plan",
@@ -948,7 +923,7 @@
         "noRegistrations": "No open posts",
         "deletePost": "Delete",
         "deleteConfirmation": "Delete this recruitment post?",
-        "deleteHint": "You will no longer be able to edit or reopen “{{title}}”. Requests and chats will be kept.",
+        "deleteHint": "You will no longer be able to edit or reopen <postTitle/>. Requests and chats will be kept.",
         "deletedNotice": "Post deleted.",
         "deleteFailed": "Could not delete the post. Check its status and try again.",
         "renewDates": "The travel dates have passed. Update the dates and save before reopening this post.",
@@ -1014,14 +989,13 @@
         "defaultTitle": "{{destination}} companions · {{start}} ~ {{end}}",
         "genderSummary": "Preferred gender",
         "ageSummary": "Preferred age",
-        "completed": "Completed",
+        "completed": "Trip completed",
         "detailsOpen": "Looking for someone to travel with.",
         "detailsClosed": "This trip is no longer accepting companions.",
         "pagination": "Recruitment pages",
         "editMatchedConfirmation": "Edit this recruitment with candidates?",
-        "editMatchedWarning": "Changing the criteria for “{{title}}” may change its candidates.",
-        "endMatchedWarning": "Closing “{{title}}” stops the candidate search and removes the post from your list.",
-        "completed": "Trip completed",
+        "editMatchedWarning": "Changing the criteria for <postTitle/> may change its candidates.",
+        "endMatchedWarning": "Closing <postTitle/> stops the candidate search and removes the post from your list.",
         "cancellationUnavailable": "The match has changed or the trip has ended. You can no longer cancel it.",
         "cancelFailed": "Could not confirm the cancellation. Please try again.",
         "cancelMatch": "Cancel match",
@@ -1209,11 +1183,6 @@
             "yesterday": "Yesterday",
             "justNow": "Just now"
         },
-        "samples": {
-            "match": {
-                "context": "A slow walk along the coast of Jeju"
-            }
-        },
         "messages": {
             "welcome": {
                 "title": "Welcome to SayRoam!",
@@ -1238,6 +1207,38 @@
             "rejected": {
                 "title": "Roam Mate request declined",
                 "content": "You can review this request in the Sent tab."
+            },
+            "chatOpened": {
+                "title": "New conversation",
+                "content": "Someone started a chat about your post."
+            },
+            "application": {
+                "title": "New application",
+                "content": "Open the chat to review the application."
+            },
+            "joined": {
+                "title": "You’re in",
+                "content": "You can now see your fellow travelers."
+            },
+            "declined": {
+                "title": "Application update",
+                "content": "The host declined your application."
+            },
+            "planChanged": {
+                "title": "Travel plans changed",
+                "content": "Your application was cancelled because the dates or destination changed."
+            },
+            "memberLeft": {
+                "title": "Member left",
+                "content": "A spot has opened up in your group."
+            },
+            "removed": {
+                "title": "Membership ended",
+                "content": "The host removed you from the group."
+            },
+            "tripConfirmed": {
+                "title": "Trip confirmed",
+                "content": "Your trip is ready. Start planning together."
             }
         },
         "loadError": "Could not load notifications.",
@@ -1255,7 +1256,7 @@
             "title": "Finding Roam Mates…",
             "description": "Finding Roam Mates to share your journey.",
             "leaveTitle": "View your matches later?",
-            "leaveHint": "If you leave now, you’ll miss the results on this screen. You can find them later under My posts in Roam Mate.",
+            "leaveHint": "If you leave now, you’ll miss the results on this screen. You can find them later under <strong>My posts</strong> in Roam Mate.",
             "stay": "Stay for results"
         },
         "found": {
@@ -1335,5 +1336,181 @@
             "EXPIRED": "This request has expired and can no longer receive a response"
         },
         "historyUnavailable": "Request status is unavailable. Check the current status to continue."
+    },
+    "recruit": {
+        "progress": "Post creation steps",
+        "askReview": "Review your post",
+        "askCapacity": "How many people will travel together?",
+        "askGender": "Who would you like to travel with?",
+        "askTogether": "How much time would you like to spend together?",
+        "descriptionHint": "Describe your plans and what you’d like your travel companions to know.",
+        "thumbnail": "Thumbnail (optional)",
+        "defaultPhotoHint": "If you don’t choose a photo, the default destination image will be used.",
+        "selectPhoto": "Choose photo",
+        "replacePhoto": "Change photo",
+        "removePhoto": "Remove photo",
+        "audienceSummary": "{{gender}} · {{age}}",
+        "write": "Write",
+        "info": "Trip details",
+        "schedule": "Dates",
+        "participants": "Travelers",
+        "retryStyle": "Retry loading my travel style",
+        "setupStyle": "Set my travel style in my profile",
+        "conditions": "Travel preferences",
+        "audience": "Who can join",
+        "viewPhoto": "View full image",
+        "hostInfo": "Organizer",
+        "days_one": "{{count}} day",
+        "days_other": "{{count}} days",
+        "detail": "Post details",
+        "review": "Review post",
+        "applyFromPost": "Request to join",
+        "alreadyApplied": "You already requested to join. You can withdraw your request in the chat.",
+        "loginToApply": "Sign in to request to join.",
+        "cannotApply": "This post is not accepting requests right now.",
+        "processing": "Processing your request.",
+        "requestSent": "You sent a request to join.",
+        "requestReceived": {
+            "vowel": "{{name}} sent a request to join.",
+            "consonant": "{{name}} sent a request to join.",
+            "user": "{{name}} sent a request to join."
+        },
+        "requestAccepted": {
+            "vowel": "{{name}} joined the group.",
+            "consonant": "{{name}} joined the group.",
+            "user": "{{name}} joined the group."
+        },
+        "declinedRequest": "You declined the request.",
+        "acceptedMessage": "Request accepted",
+        "rejectedMessage": "Request declined",
+        "withdrawalMessage": "Request withdrawn",
+        "withdrawalReceived": {
+            "vowel": "{{name}} withdrew their request to join.",
+            "consonant": "{{name}} withdrew their request to join.",
+            "user": "{{name}} withdrew their request to join."
+        },
+        "requestWithdrawn": "I withdrew my request to join.",
+        "requestRejected": "Your request to join was declined.",
+        "applicationSchedule": "{{destination}} · {{dates}}",
+        "applicationMessage": "Trip join request",
+        "receivedApplications": "Incoming requests",
+        "reviewApplication": "View request",
+        "accept": "Accept",
+        "reject": "Decline",
+        "title": "Travel companions",
+        "subtitle": "Find people who share your dates and travel style.",
+        "tabs": {
+            "all": "All",
+            "mine": "My posts",
+            "joined": "Joined"
+        },
+        "create": "New post",
+        "edit": "Edit post",
+        "postCreated": "Your post has been published.",
+        "postUpdated": "Your post has been updated.",
+        "postDeleted": "Your post has been deleted.",
+        "back": "← All posts",
+        "loginHint": "Sign in to see your posts and applications.",
+        "login": "Sign in",
+        "loginChat": "Sign in to chat",
+        "application": "Application",
+        "chat": "Chat",
+        "keyword": "Search",
+        "placeholder": "Title or description",
+        "destination": "Destination",
+        "noPlace": "No matching destinations.",
+        "guestPlaces": "Choose a destination from these posts or sign in for all destinations.",
+        "start": "Start date",
+        "end": "End date",
+        "search": "Search",
+        "reset": "Reset",
+        "choosePlace": "Select a destination from the list.",
+        "badDates": "Choose an end date on or after the start date.",
+        "retryCatalog": "Reload destinations",
+        "empty": "No matching posts.",
+        "prev": "Previous",
+        "next": "Next",
+        "count": "{{count}} / {{total}} travelers",
+        "loading": "Loading",
+        "retry": "Try again",
+        "retryChat": "Reload post details",
+        "host": "Host",
+        "period": "Travel dates",
+        "capacity": "Group size including host",
+        "people": "Preferences",
+        "ageRange": "Ages {{min}}–{{max}}",
+        "minAge": "Age {{age}}+",
+        "maxAge": "Up to {{age}}",
+        "style": "Travel style",
+        "manage": "Manage post",
+        "member": "Group member",
+        "contact": "Message the host",
+        "trip": "Open trip",
+        "requireMember": "You can confirm the trip once a member joins.",
+        "deleteAction": "Delete",
+        "viewOnly": "View (read-only)",
+        "editAction": "Edit",
+        "deleteLocked": "You can’t delete this post while members are participating.",
+        "noMemberChat": "There is no available chat with this member.",
+        "members": "Members",
+        "noMembers": "No members yet.",
+        "subject": "Title",
+        "description": "Details",
+        "min": "Minimum age",
+        "max": "Maximum age",
+        "optional": "No limit",
+        "badAge": "Maximum age must be at least the minimum age.",
+        "genderLabel": "Gender preference",
+        "gender": {
+            "all": "Any gender",
+            "MALE": "Men",
+            "FEMALE": "Women"
+        },
+        "styleHint": "Changing your style for this post keeps your profile unchanged.",
+        "save": "Save changes",
+        "publish": "Publish",
+        "acceptApplication": "Accept request",
+        "rejectApplication": "Decline request",
+        "withdraw": "Withdraw",
+        "apply": "Apply to join",
+        "remove": "Remove",
+        "leave": "Leave group",
+        "delete": "Delete post",
+        "confirm": "Confirm trip",
+        "leaveRoom": "Leave chat",
+        "changePlan": "Change travel plans",
+        "warning": {
+            "remove": "<subject/> will no longer be able to apply to this post.",
+            "leave": "Leave <subject/>? You can apply again later.",
+            "delete": "Deleting <subject/> also closes pending applications.",
+            "confirm": "Recruitment will close and the trip will be confirmed.",
+            "leaveRoom": "Leave the chat for <subject/>? Group membership stays unchanged.",
+            "changePlan": "Changing the dates or destination of <subject/> cancels pending applications."
+        },
+        "conditionMismatch": "You don’t meet the requirements for this trip.",
+        "REMOVED": "You were removed from this group and cannot reapply.",
+        "unavailable": "You cannot start a new chat for this post.",
+        "locked": "Dates and destination are locked while members have joined.",
+        "missingMember": "One or more members are unavailable. Check the group.",
+        "missingPlace": "This destination is unavailable.",
+        "full": "Check the group capacity.",
+        "needStyle": "Select all four travel preferences.",
+        "missing": "Recruitment information unavailable.",
+        "failed": "Could not load the information.",
+        "conflict": "The status has changed. Review the latest details.",
+        "denied": "You don’t have access to this action.",
+        "invalid": "Check the information you entered.",
+        "uncertain": "We could not confirm the result. Check the list before retrying.",
+        "status": {
+            "OPEN": "Open",
+            "CLOSED": "Closed",
+            "CONFIRMED": "Confirmed",
+            "EXPIRED": "Expired",
+            "PENDING": "Application pending",
+            "ACCEPTED": "Accepted",
+            "REJECTED": "Declined",
+            "WITHDRAWN": "Withdrawn",
+            "CONDITIONS_CHANGED": "Travel plans changed. Review the post and apply again."
+        }
     }
 }

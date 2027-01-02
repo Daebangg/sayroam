@@ -2,7 +2,7 @@ import { pagePaths } from "@/routing/paths";
 
 export const primaryNavigation = [
     { to: pagePaths.trips, icon: "trips", label: "navigation.trips" },
-    { to: pagePaths.matching, icon: "matching", label: "navigation.matching" },
+    { to: pagePaths.recruitments, icon: "matching", label: "navigation.matching" },
     { icon: "conversation", label: "navigation.chat" },
 ] as const;
 
@@ -92,9 +92,3 @@ export const roomPreviews = [
     },
 ] as const;
 export type PreviewRoom = (typeof roomPreviews)[number];
-
-export const previewMatching = {
-    searchId: 1,
-    received: { requestId: 502, nickname: "감귤" },
-    rejected: { requestId: 504, nickname: "솔" },
-} as const;

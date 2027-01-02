@@ -19,8 +19,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -51,7 +49,7 @@ class RecruitmentControllerTest extends DatabaseIntegrationTest {
     private static final RecruitmentProfileResult MEMBER = new RecruitmentProfileResult(8L, "동행", null);
     private static final Map<String, Integer> STYLE = Map.of("planning", 3, "daily-pace", 2,
             "time-together", 4, "spending", 1);
-    private static final RecruitmentSummaryResult SUMMARY = new RecruitmentSummaryResult(42L, "제주 여행",
+    private static final RecruitmentSummaryResult SUMMARY = new RecruitmentSummaryResult(42L, "제주 여행", "같이 가요",
             3L, "제주", START, END, 2, 4, 20, 30, Gender.FEMALE, STYLE, HOST, RecruitmentSummaryResult.Status.OPEN);
     private static final RecruitmentDetailResult DETAIL = new RecruitmentDetailResult(SUMMARY, "같이 가요",
             RecruitmentDetailResult.Participation.HOST, RecruitmentDetailResult.ChatAccess.OWN_POST, null, null);
@@ -67,11 +65,6 @@ class RecruitmentControllerTest extends DatabaseIntegrationTest {
     @MockitoBean
     RecruitmentService recruitmentService;
 
-    @DynamicPropertySource
-    static void enableRecruitment(DynamicPropertyRegistry registry) {
-        registry.add("app.recruitment.enabled", () -> true);
-    }
-
     @Test
     void 공개_목록은_필터와_기본_페이지를_전달한다() throws Exception {
         FindRecruitmentsQuery query = new FindRecruitmentsQuery(3L, START, END, "제주", 0, 20);
@@ -81,6 +74,7 @@ class RecruitmentControllerTest extends DatabaseIntegrationTest {
                         .param("endDate", END.toString()).param("keyword", "제주"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.recruitments[0].recruitmentId").value(42))
+                .andExpect(jsonPath("$.recruitments[0].descriptionPreview").value("같이 가요"))
                 .andExpect(jsonPath("$.recruitments[0].host.nickname").value("방장"))
                 .andExpect(jsonPath("$.hasNext").value(true));
     }

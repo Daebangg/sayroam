@@ -1,4 +1,10 @@
 import {
+    MatchingCalendar,
+    MatchingGender,
+    MatchingProgress,
+    MatchingStepNav,
+} from "@/components/features/matching/MatchingFormSteps";
+import {
     profileStyleCodes as styleCodes,
     profileStyleQuestions as styleQuestions,
 } from "@/data/profileStyle";
@@ -23,16 +29,13 @@ import {
     Button,
     PageState,
     Card,
-    DateRangeCalendar,
     Autocomplete,
-    IconChoiceGroup,
     Checkbox,
     RangeSelector,
     Icon,
     Spinner,
     TextField,
     TextArea,
-    Tooltip,
     Toast,
 } from "@/components/ui";
 import {
@@ -48,7 +51,7 @@ import {
 import { RecruitmentCard } from "@/components/features/matching/RecruitmentCard";
 import { RecruitmentDetailsPanel } from "@/components/features/matching/RecruitmentDetailsPanel";
 import { TravelStyleChoices } from "@/components/features/matching/TravelStyleChoices";
-import type { Candidate, CompanionRequest, MatchingRegistration } from "@/hooks/matching.types";
+import type { CompanionRequest, MatchingRegistration } from "@/hooks/matching.types";
 import type { PageContext } from "@/routing/context";
 
 type MatchingDraft = {
@@ -75,17 +78,8 @@ type MatchingData = Omit<
     ReturnType<typeof useCompanionMatching>,
     "cancelMatch" | "preview" | "clearCandidates" | "candidates" | "activeCount" | "today"
 >;
-export type RecruitmentPreview = {
-    data: MatchingData;
-    openChat: (id: number) => void;
-    cancelMatch: (id: number, requestId: number) => Promise<boolean>;
-    confirmedMates: ReadonlyMap<number, Candidate>;
-    matchCounts: ReadonlyMap<number, MatchCounts>;
-    openResults: (id: number) => void;
-    startDiscovery: (id: number, origin: "create" | "edit" | "resume") => void;
-};
 
-export function MatchingPage({ preview }: { preview?: RecruitmentPreview }) {
+export function MatchingPage() {
     const { member } = useOutletContext<PageContext>();
     const { t } = useTranslation();
     const location = useLocation();
@@ -125,7 +119,6 @@ export function MatchingPage({ preview }: { preview?: RecruitmentPreview }) {
         <>
             <MatchingSession
                 key={`${member?.userId ?? "guest"}-${location.state?.cancelledRequestId ? location.key : ""}`}
-                preview={preview}
                 onAlreadyConfirmed={() => setConfirmedNotice(true)}
             />
             {confirmedNotice && (
@@ -139,29 +132,21 @@ export function MatchingPage({ preview }: { preview?: RecruitmentPreview }) {
     );
 }
 
-function MatchingSession({
-    preview,
-    onAlreadyConfirmed,
-}: {
-    preview: RecruitmentPreview | undefined;
-    onAlreadyConfirmed: () => void;
-}) {
+function MatchingSession({ onAlreadyConfirmed }: { onAlreadyConfirmed: () => void }) {
     const { t, i18n } = useTranslation();
     const { member, onOpenAuth } = useOutletContext<PageContext>();
     const [draft, setDraft] = useState<MatchingDraft>(emptyDraft);
     const location = useLocation();
-    const live = useCompanionMatching(preview ? undefined : member?.userId, onAlreadyConfirmed);
-    const matching = preview?.data ?? live;
+    const matching = useCompanionMatching(member?.userId, onAlreadyConfirmed);
     const navigate = useNavigate();
     const params = new URLSearchParams(location.search);
-    const resultsParam = preview ? null : params.get("searchId");
-    const requestParam = preview ? null : params.get("requestId");
-    const history = !preview && params.get("view") === "requests";
+    const resultsParam = params.get("searchId");
+    const requestParam = params.get("requestId");
+    const history = params.get("view") === "requests";
     const chat = useContext(LiveChatContext);
     const available = useMatchedRecruitments(
-        live.searches,
-        preview ||
-            !member ||
+        matching.searches,
+        !member ||
             resultsParam !== null ||
             requestParam !== null ||
             location.state?.matchingView === "find"
@@ -169,7 +154,7 @@ function MatchingSession({
             : location.state?.matchingView === "mine"
               ? "mine"
               : "entry",
-        live.reload,
+        matching.reload,
     );
     const openResults = (id: number, from: "create" | "edit" | "resume" | "list") =>
         void navigate(recruitmentResultsUrl(id), {
@@ -185,9 +170,9 @@ function MatchingSession({
         return <CompanionRequestRedirect key={location.key} id={Number(value)} />;
     }
     if (resultsParam !== null && member) {
-        if (live.catalogLoading) return <RecruitmentResultsLoading />;
-        const post = live.searches.find((item) => String(item.id) === resultsParam);
-        if (live.catalogFailed) {
+        if (matching.catalogLoading) return <RecruitmentResultsLoading />;
+        const post = matching.searches.find((item) => String(item.id) === resultsParam);
+        if (matching.catalogFailed) {
             return (
                 <PageState
                     kind="error"
@@ -195,7 +180,7 @@ function MatchingSession({
                     description={t("matchingFlow.resultsRetryHint")}
                     actions={
                         <>
-                            <Button onClick={live.reload}>{t("inbox.retry")}</Button>
+                            <Button onClick={matching.reload}>{t("inbox.retry")}</Button>
                             <Button
                                 variant="soft"
                                 onClick={() =>
@@ -220,14 +205,14 @@ function MatchingSession({
                 post={post}
                 from={location.state?.resultsFrom}
                 destination={
-                    live.destinations.find((d) => d.id === post.destinationId)?.name ??
+                    matching.destinations.find((d) => d.id === post.destinationId)?.name ??
                     post.legacyRegion ??
                     ""
                 }
-                reloadPost={live.reload}
-                close={live.close}
-                busy={live.busy}
-                failed={live.failed}
+                reloadPost={matching.reload}
+                close={matching.close}
+                busy={matching.busy}
+                failed={matching.failed}
             />
         );
     }
@@ -250,28 +235,24 @@ function MatchingSession({
     return (
         <MatchingWorkspace
             key={location.state?.matchingView === "mine" ? "mine" : (registration?.id ?? "new")}
-            canManage={preview !== undefined || member?.userId !== undefined}
+            canManage={member?.userId !== undefined}
             matching={matching}
-            today={live.today}
+            today={matching.today}
             initialSearchId={initialSearchId}
             onAlreadyConfirmed={onAlreadyConfirmed}
-            matchCounts={preview?.matchCounts ?? available.matchCounts}
-            countsReady={!!preview || available.ready}
-            openChat={
-                preview?.openChat ??
-                ((id) => {
-                    const request = available.accepted.get(id);
-                    const target = request && companionTarget(request);
-                    if (target) chat?.open(target);
-                })
-            }
+            matchCounts={available.matchCounts}
+            countsReady={available.ready}
+            openChat={(id) => {
+                const request = available.accepted.get(id);
+                const target = request && companionTarget(request);
+                if (target) chat?.open(target);
+            }}
             accepted={available.accepted}
-            confirmedMates={preview?.confirmedMates}
-            cancelMatch={preview?.cancelMatch ?? ((_, requestId) => live.cancelMatch(requestId))}
+            cancelMatch={matching.cancelMatch}
             historyIds={available.historyIds}
-            openResults={preview?.openResults ?? ((id) => openResults(id, "list"))}
-            startDiscovery={preview?.startDiscovery ?? openResults}
-            resultsCheckFailed={!preview && available.failed}
+            openResults={(id) => openResults(id, "list")}
+            startDiscovery={openResults}
+            resultsCheckFailed={available.failed}
             registration={registration}
             profile={member}
             initialDraft={draft}
@@ -292,15 +273,14 @@ type MatchingWorkspaceProps = {
     canManage: boolean;
     matching: MatchingData;
     today: string;
-    matchCounts: RecruitmentPreview["matchCounts"];
+    matchCounts: ReadonlyMap<number, MatchCounts>;
     countsReady: boolean;
     accepted: ReadonlyMap<number, CompanionRequest>;
-    cancelMatch: RecruitmentPreview["cancelMatch"];
-    confirmedMates: RecruitmentPreview["confirmedMates"] | undefined;
+    cancelMatch: (requestId: number) => Promise<boolean>;
     historyIds: ReadonlySet<number>;
-    openChat: RecruitmentPreview["openChat"] | undefined;
-    openResults: RecruitmentPreview["openResults"];
-    startDiscovery: RecruitmentPreview["startDiscovery"];
+    openChat: (id: number) => void;
+    openResults: (id: number) => void;
+    startDiscovery: (id: number, origin: "create" | "edit" | "resume") => void;
     resultsCheckFailed: boolean;
     registration: MatchingRegistration | undefined;
     profile: PageContext["member"];
@@ -353,7 +333,6 @@ function MatchingWorkspace({
     matchCounts,
     countsReady,
     historyIds,
-    confirmedMates,
     cancelMatch,
     accepted,
     openChat,
@@ -383,17 +362,6 @@ function MatchingWorkspace({
     const section: unknown = location.state?.matchingView;
     const view = section === "mine" || section === "find" ? section : "entry";
     const savedDeparture = useRef(false);
-    const questionContent = useRef<HTMLDivElement>(null);
-    const [compactCalendar, setCompactCalendar] = useState(false);
-    useEffect(() => {
-        const content = questionContent.current;
-        if (view !== "find" || step !== 1 || !content) return;
-        const observer = new ResizeObserver(([entry]) => {
-            if (entry) setCompactCalendar(entry.contentRect.width < 560);
-        });
-        observer.observe(content);
-        return () => observer.disconnect();
-    }, [step, view]);
     function setView(next: "mine" | "find", editId?: number, resumeAfterSave = false): void {
         void navigate(
             { pathname: location.pathname, search: location.search, hash: location.hash },
@@ -467,10 +435,10 @@ function MatchingWorkspace({
         return Math.max(0, Math.floor(index / myPageSize));
     });
     function mateFor(id: number) {
-        return confirmedMates?.get(id) ?? accepted.get(id)?.candidate;
+        return accepted.get(id)?.candidate;
     }
     function matchRequestId(id: number) {
-        return confirmedMates?.get(id)?.requestId ?? accepted.get(id)?.requestId;
+        return accepted.get(id)?.requestId;
     }
     function completed(post: MatchingRegistration) {
         return (
@@ -507,7 +475,7 @@ function MatchingWorkspace({
     );
     function canChat(id: number) {
         const request = accepted.get(id);
-        return confirmedMates?.has(id) || (request && companionTarget(request));
+        return request && companionTarget(request);
     }
     const selectedMate =
         selectedRegistration?.status === "CONFIRMED" ? mateFor(selectedRegistration.id) : undefined;
@@ -657,7 +625,7 @@ function MatchingWorkspace({
                 setStatusNotice("cancellationUnavailable");
                 return;
             }
-            const ok = await cancelMatch(id, requestId);
+            const ok = await cancelMatch(requestId);
             if (!ok && matching.getFailureReason() !== "matchingFlow.cancellationUnavailable") {
                 setEndFailed(true);
                 return;
@@ -799,8 +767,10 @@ function MatchingWorkspace({
                                 </p>
                             </div>
                         )}
-                        <ol className="matching-progress" aria-label={t("matchingFlow.progress")}>
-                            {(
+                        <MatchingProgress
+                            label={t("matchingFlow.progress")}
+                            group={group}
+                            stages={(
                                 [
                                     "destination",
                                     "period",
@@ -809,41 +779,15 @@ function MatchingWorkspace({
                                     "style",
                                     "register",
                                 ] as const
-                            ).map((name, index) => (
-                                <li
-                                    key={name}
-                                    className={
-                                        index === group
-                                            ? "is-current"
-                                            : index < group
-                                              ? "is-complete"
-                                              : "is-pending"
-                                    }
-                                    aria-current={index === group ? "step" : undefined}
-                                >
-                                    <span>
-                                        <Icon name={progressIcons[index]!} />
-                                    </span>
-                                    <strong>
-                                        {t(
-                                            name === "register" && editingId !== undefined
-                                                ? "matchingFlow.editReview"
-                                                : `matchingFlow.${name}`,
-                                        )}
-                                    </strong>
-                                    <Icon
-                                        name="check"
-                                        variant="outline"
-                                        className="matching-progress__done"
-                                    />
-                                    {index < group && (
-                                        <span className="visually-hidden">
-                                            {t("matchingFlow.completed")}
-                                        </span>
-                                    )}
-                                </li>
-                            ))}
-                        </ol>
+                            ).map((name, index) => ({
+                                icon: progressIcons[index]!,
+                                label: t(
+                                    name === "register" && editingId !== undefined
+                                        ? "matchingFlow.editReview"
+                                        : `matchingFlow.${name}`,
+                                ),
+                            }))}
+                        />
                         <form
                             className={`matching-question${step === 1 ? " matching-question--dates" : step === 9 ? " matching-question--confirm" : ""}`}
                             noValidate
@@ -932,7 +876,7 @@ function MatchingWorkspace({
                                         </p>
                                     )}
                                 </header>
-                                <div ref={questionContent} className="matching-question__content">
+                                <div className="matching-question__content">
                                     {step === 0 && (
                                         <div className="matching-input-group matching-destination-input">
                                             {!canManage ? (
@@ -990,8 +934,7 @@ function MatchingWorkspace({
                                         </p>
                                     )}
                                     {step === 1 && (
-                                        <DateRangeCalendar
-                                            monthCount={compactCalendar ? 1 : 2}
+                                        <MatchingCalendar
                                             label={t("matchingFlow.period")}
                                             startDate={startDate}
                                             endDate={endDate}
@@ -1002,31 +945,7 @@ function MatchingWorkspace({
                                         />
                                     )}
                                     {step === 3 && (
-                                        <div className="matching-gender">
-                                            <IconChoiceGroup
-                                                showLabels
-                                                label={t("matchingFlow.gender")}
-                                                value={gender}
-                                                onChange={setGender}
-                                                options={[
-                                                    {
-                                                        value: "",
-                                                        label: t("matchingFlow.any"),
-                                                        icon: "gender-unset",
-                                                    },
-                                                    {
-                                                        value: "MALE",
-                                                        label: t("matchingFlow.male"),
-                                                        icon: "gender-male",
-                                                    },
-                                                    {
-                                                        value: "FEMALE",
-                                                        label: t("matchingFlow.female"),
-                                                        icon: "gender-female",
-                                                    },
-                                                ]}
-                                            />
-                                        </div>
+                                        <MatchingGender value={gender} onChange={setGender} />
                                     )}
                                     {step === 4 && (
                                         <div className="matching-age-range">
@@ -1315,54 +1234,18 @@ function MatchingWorkspace({
                                         )}
                                 </div>
                             </div>
-                            <Tooltip
-                                className="matching-step-nav matching-step-nav--previous"
-                                content={t("matchingFlow.previous")}
-                            >
-                                <Button
-                                    variant="plain"
-                                    className="matching-step-arrow"
-                                    aria-label={t("matchingFlow.previous")}
-                                    disabled={step === 0 || matching.busy}
-                                    onClick={() => goTo(step - 1)}
-                                >
-                                    <Icon
-                                        name="arrow"
-                                        variant="brand"
-                                        className="matching-back-arrow"
-                                    />
-                                </Button>
-                            </Tooltip>
-                            {step < 9 && (
-                                <Tooltip
-                                    className="matching-step-nav matching-step-nav--next"
-                                    content={t(
-                                        step === 9 ? "matchingFlow.save" : "matchingFlow.next",
-                                    )}
-                                >
-                                    <Button
-                                        type="submit"
-                                        variant="plain"
-                                        className="matching-step-arrow"
-                                        aria-label={t(
-                                            step === 9 ? "matchingFlow.save" : "matchingFlow.next",
-                                        )}
-                                        aria-busy={matching.busy || undefined}
-                                        disabled={
-                                            !canContinue ||
-                                            !canManage ||
-                                            matching.busy ||
-                                            (editingId === undefined &&
-                                                (matching.catalogLoading || matching.catalogFailed))
-                                        }
-                                    >
-                                        <Icon
-                                            name={step === 9 ? "check" : "arrow"}
-                                            variant="brand"
-                                        />
-                                    </Button>
-                                </Tooltip>
-                            )}
+                            <MatchingStepNav
+                                first={step === 0}
+                                last={step === 9}
+                                busy={matching.busy}
+                                canContinue={
+                                    canContinue &&
+                                    canManage &&
+                                    (editingId !== undefined ||
+                                        (!matching.catalogLoading && !matching.catalogFailed))
+                                }
+                                onPrevious={() => goTo(step - 1)}
+                            />
                         </form>
                     </section>
                 ) : (
@@ -1570,15 +1453,13 @@ function MatchingWorkspace({
                                                           ),
                                                   }),
                                               ...(selectedRegistration.status === "CONFIRMED" &&
-                                                  openChat &&
                                                   canChat(selectedRegistration.id) && {
                                                       onOpenChat: () =>
                                                           openChat(selectedRegistration.id),
                                                   }),
                                               ...((matchCounts.has(selectedRegistration.id) ||
                                                   historyIds.has(selectedRegistration.id) ||
-                                                  (selectedRegistration.status === "CONFIRMED" &&
-                                                      !confirmedMates)) && {
+                                                  selectedRegistration.status === "CONFIRMED") && {
                                                   onViewResults: () =>
                                                       openResults(selectedRegistration.id),
                                               }),

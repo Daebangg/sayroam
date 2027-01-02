@@ -1,34 +1,24 @@
+import { createRecruitmentPreview } from "@/data/previewRecruitment";
 import { createContext, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { applicationOutcome } from "@/i18n/recruitment";
+import type { Application, Profile } from "./recruitment.types";
 import { roomPreviews, type PreviewRoom } from "@/data/preview";
-import {
-    cancelledCompanionRoom,
-    otherCompanionRooms,
-    previewCompanionRoom,
-} from "@/data/previewCompanion";
-import type { Candidate, MatchingRegistration } from "./matching.types";
 import type { ChatMessage } from "./chat.types";
 
 export type PreviewChatRoom = {
     roomId: number;
     messages: ChatMessage[];
     unread: number;
-    closed?: boolean;
-} & (
-    | { searchId: number; mate: Candidate; destination?: string; trip?: never }
-    | { trip: PreviewRoom; mate?: never }
-);
+} & ({ peer: Profile; trip?: never } | { trip: PreviewRoom; peer?: never });
 
 type PreviewChat = {
-    searches: MatchingRegistration[] | undefined;
-    setSearches: (posts: MatchingRegistration[]) => void;
-    rejectedRequests: ReadonlySet<string>;
-    sentPairs: ReadonlySet<string>;
-    rejectRequest: (postId: number, requestId: number) => void;
-    sendRequest: (postId: number, candidateId: number) => void;
+    recruitment: ReturnType<typeof createRecruitmentPreview>;
+    openRecruitment: (roomId: number) => void;
+    addApplicationMessage: (application: Application) => void;
+    leaveRecruitmentChat: (roomId: number) => void;
     rooms: PreviewChatRoom[];
     current: PreviewChatRoom | undefined;
-    cancelMatch: (searchId: number) => void;
-    create: (searchId: number, candidate: Candidate) => void;
     open: (roomId: number) => void;
     showList: () => void;
     openList: () => void;
@@ -37,23 +27,18 @@ type PreviewChat = {
 
 export const PreviewChatContext = createContext<PreviewChat | null>(null);
 
-// 재모집 후에도 이전 대화를 보존하기 위해 채팅방 ID와 모집 ID를 분리한다.
 export function usePreviewChat(setOpen: (open: boolean) => void): PreviewChat {
     // 화면을 이동해도 모집과 채팅방이 같은 시점의 확정 상태를 유지한다.
-    const [searches, setSearches] = useState<MatchingRegistration[]>();
-    const [rejectedRequests, setRejectedRequests] = useState(() => new Set<string>());
-    const [sentPairs, setSentPairs] = useState(() => new Set<string>());
-    const [rooms, setRooms] = useState<PreviewChatRoom[]>(() => [
-        previewCompanionRoom,
-        cancelledCompanionRoom,
-        ...otherCompanionRooms,
-        ...roomPreviews.map((trip, index) => ({
+    const [recruitment] = useState(createRecruitmentPreview);
+    const { t } = useTranslation();
+    const [rooms, setRooms] = useState<PreviewChatRoom[]>(() =>
+        roomPreviews.map((trip, index) => ({
             roomId: -(index + 1),
             trip,
             unread: trip.unread,
             messages: [],
         })),
-    ]);
+    );
     const [selected, select] = useState<number>();
     const current = rooms.find((room) => room.roomId === selected);
     function open(roomId: number) {
@@ -66,16 +51,83 @@ export function usePreviewChat(setOpen: (open: boolean) => void): PreviewChat {
 
         setOpen(true);
     }
+    function appendMessage(roomId: number, content: string) {
+        const createdAt = new Date().toISOString();
+        setRooms((previous) => {
+            const room = previous.find((item) => item.roomId === roomId);
+            if (!room) return previous;
+            const message: ChatMessage = {
+                roomId,
+                messageId: (room.messages.at(-1)?.messageId ?? 0) + 1,
+                senderId: 1,
+                clientMessageId: null,
+                createdAt,
+                content,
+            };
+            return [
+                { ...room, messages: [...room.messages, message] },
+                ...previous.filter((item) => item !== room),
+            ];
+        });
+    }
+
     return {
-        searches,
-        setSearches,
-        rejectedRequests,
-        sentPairs,
-        rejectRequest(postId, requestId) {
-            setRejectedRequests((previous) => new Set(previous).add(`${postId}:${requestId}`));
+        recruitment,
+        addApplicationMessage(application) {
+            const { viewerIsHost } = recruitment.chat(application.roomId);
+            const content =
+                application.status === "PENDING"
+                    ? t("recruit.applicationMessage")
+                    : applicationOutcome(application, viewerIsHost, t)?.notice;
+            if (content) appendMessage(application.roomId, content);
         },
-        sendRequest(postId, candidateId) {
-            setSentPairs((previous) => new Set(previous).add(`${postId}:${candidateId}`));
+        openRecruitment(roomId) {
+            const state = recruitment.chat(roomId);
+            const peer = state.viewerIsHost ? state.guest : state.recruitment.host;
+            const messages: ChatMessage[] = [];
+            const { application, viewerIsHost } = state;
+            if (application?.messageId) {
+                const senderId = viewerIsHost ? 2 : 1;
+                const createdAt = new Date().toISOString();
+                messages.push({
+                    roomId,
+                    messageId: application.messageId,
+                    senderId,
+                    clientMessageId: null,
+                    createdAt,
+                    content: t("recruit.applicationMessage"),
+                });
+                const content = applicationOutcome(application, viewerIsHost, t)?.notice;
+                if (content && application.outcomeMessageId) {
+                    messages.push({
+                        roomId,
+                        messageId: application.outcomeMessageId,
+                        senderId:
+                            application.status === "WITHDRAWN" ? senderId : viewerIsHost ? 1 : 2,
+                        clientMessageId: null,
+                        createdAt,
+                        content,
+                    });
+                }
+            }
+            setRooms((previous) =>
+                previous.some((room) => room.roomId === roomId)
+                    ? previous
+                    : [
+                          {
+                              roomId,
+                              peer,
+                              unread: 0,
+                              messages,
+                          },
+                          ...previous,
+                      ],
+            );
+            open(roomId);
+        },
+        leaveRecruitmentChat(roomId) {
+            setRooms((previous) => previous.filter((room) => room.roomId !== roomId));
+            select(undefined);
         },
         rooms,
         current,
@@ -85,50 +137,8 @@ export function usePreviewChat(setOpen: (open: boolean) => void): PreviewChat {
             select(undefined);
             setOpen(true);
         },
-        cancelMatch(searchId) {
-            setRooms((previous) =>
-                previous.map((room) =>
-                    room.mate && room.searchId === searchId && !room.closed
-                        ? {
-                              ...room,
-                              closed: true,
-                              mate: { ...room.mate, requestStatus: "CANCELLED" as const },
-                          }
-                        : room,
-                ),
-            );
-        },
-        create(searchId, mate) {
-            const active = rooms.find(
-                (room) => room.mate && room.searchId === searchId && !room.closed,
-            );
-            if (active) return open(active.roomId);
-            const roomId = Math.max(...rooms.map((room) => room.roomId)) + 1;
-            setRooms((previous) => [
-                { roomId, searchId, mate, unread: 0, messages: [] },
-                ...previous,
-            ]);
-            open(roomId);
-        },
         send(content) {
-            if (!current) return;
-            const createdAt = new Date().toISOString();
-            setRooms((previous) => {
-                const room = previous.find((item) => item.roomId === current.roomId);
-                if (!room || room.closed) return previous;
-                const message: ChatMessage = {
-                    roomId: room.roomId,
-                    messageId: room.messages.length + 1,
-                    senderId: 1,
-                    clientMessageId: null,
-                    createdAt,
-                    content,
-                };
-                return [
-                    { ...room, messages: [...room.messages, message] },
-                    ...previous.filter((item) => item !== room),
-                ];
-            });
+            if (current) appendMessage(current.roomId, content);
         },
     };
 }
