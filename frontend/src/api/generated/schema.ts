@@ -3641,9 +3641,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
             500: components["responses"]["InternalServerError"];
-            503: components["responses"]["AuthenticationUnavailable"];
         };
     };
     listMyNotifications: {
@@ -5591,7 +5589,7 @@ export const apiRoutes = {
     listDestinations: {
         method: "get",
         path: "/api/destinations",
-        auth: "required",
+        auth: "none",
         csrf: false,
         responses: { "200": true },
     },

@@ -65,7 +65,7 @@ const lastStep = questions.length - 1;
 
 type EditorProps = { detail?: Detail; back: string };
 export function RecruitmentEditor(props: EditorProps) {
-    const catalog = useCatalog(true);
+    const catalog = useCatalog();
     const style = useStyle();
     if (!catalog.data) return <QueryState {...catalog} />;
     if (!props.detail && !style.data && !style.error) return <QueryState {...style} />;

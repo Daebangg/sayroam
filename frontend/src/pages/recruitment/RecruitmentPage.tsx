@@ -182,7 +182,7 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
     const [params, setParams] = useSearchParams();
     const { onOpenAuth } = useOutletContext<PageContext>();
     const destination = params.get("destination") ?? "";
-    const catalog = useCatalog(signed);
+    const catalog = useCatalog();
     const posts = result.posts;
     const scroll = useRef<HTMLDivElement>(null);
     const more = useRef<HTMLDivElement>(null);

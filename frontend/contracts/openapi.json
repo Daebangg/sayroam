@@ -3153,11 +3153,8 @@
                         "description": "여행지 목록. 검색 결과가 없으면 빈 배열"
                     },
                     "400": { "$ref": "#/components/responses/BadRequest" },
-                    "401": { "$ref": "#/components/responses/Unauthorized" },
-                    "500": { "$ref": "#/components/responses/InternalServerError" },
-                    "503": { "$ref": "#/components/responses/AuthenticationUnavailable" }
+                    "500": { "$ref": "#/components/responses/InternalServerError" }
                 },
-                "security": [{ "bearerAuth": [] }],
                 "summary": "국내 여행지 목록·검색",
                 "tags": ["Destination"]
             }

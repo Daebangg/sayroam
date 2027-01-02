@@ -41,7 +41,9 @@ class DestinationApiIntegrationTest extends DatabaseIntegrationTest {
 
     @Test
     void listsAllDestinationsWithTheAgreedBoundaries() throws Exception {
-        mvc.perform(get(PATH).servletPath(PATH)).andExpect(status().isUnauthorized());
+        mvc.perform(get(PATH).servletPath(PATH).param("q", "제주"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.destinations[*].name").value(containsInAnyOrder("제주")));
         list(null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.destinations.length()").value(160));
 
@@ -97,13 +99,13 @@ class DestinationApiIntegrationTest extends DatabaseIntegrationTest {
     }
 
     @Test
-    void documentsTheSearchParameterAndBearerSecurity() throws Exception {
+    void documentsThePublicSearchParameter() throws Exception {
         mvc.perform(get("/v3/api-docs").servletPath("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/destinations'].get.operationId").value("listDestinations"))
                 .andExpect(jsonPath("$.paths['/api/destinations'].get.parameters[0].name").value("q"))
                 .andExpect(jsonPath("$.paths['/api/destinations'].get.parameters[0].schema.maxLength").value(80))
-                .andExpect(jsonPath("$.paths['/api/destinations'].get.security[0].bearerAuth").isArray());
+                .andExpect(jsonPath("$.paths['/api/destinations'].get.security").doesNotExist());
     }
 
     private ResultActions list(String query) throws Exception {

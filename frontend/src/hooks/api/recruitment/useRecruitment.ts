@@ -180,9 +180,9 @@ export function usePosts(tab: Tab, filters: Filters, enabled: boolean, userId?: 
         },
     };
 }
-export function useCatalog(enabled: boolean) {
+export function useCatalog() {
     return useRead(
-        enabled ? "catalog" : "",
+        "catalog",
         async (signal) => (await api.call("listDestinations", { signal })).destinations,
         (store) => store.places,
     );
