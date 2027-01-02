@@ -1,6 +1,7 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { isRecruitmentDetail } from "@/routing/paths";
 import { Icon, Toast } from "@/components/ui";
 import { ConfirmActionDialog } from "@/components/features/recruitment/ConfirmAction";
 import {
@@ -66,13 +67,15 @@ function ApplicationCard({
 }
 
 type Props = ComponentProps<typeof TripChatPanel> & {
+    open: boolean;
     recruitmentRoomId: number | null;
 };
-export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Props) {
+export function RecruitmentChatPanel({ recruitmentRoomId: roomId, open, ...panel }: Props) {
     const { t, i18n } = useTranslation();
     const links = useRecruitmentLinks();
     const navigate = useNavigate();
-    const query = useConversation(roomId ?? 0, roomId !== null, panel.messages.at(-1)?.messageId);
+    const location = useLocation();
+    const query = useConversation(roomId ?? 0, open, panel.messages.at(-1)?.messageId);
     const chat = query.data;
     const previous = usePreviousApplications(
         chat,
@@ -82,6 +85,7 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Pr
                 message.senderId !== null &&
                 (message.senderId === panel.myUserId) !== chat?.viewerIsHost,
         ),
+        open,
     );
     const actions = useRecruitmentActions();
     const [leaving, setLeaving] = useState(false);
@@ -102,7 +106,11 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Pr
         {
             icon: "journey-list",
             label: t("recruit.detail"),
-            onSelect: () => void navigate(links.link("post", post.recruitmentId)),
+            onSelect: () => {
+                panel.onClose();
+                if (!isRecruitmentDetail(location, post.recruitmentId))
+                    void navigate(links.link("post", post.recruitmentId));
+            },
         },
     ];
     const cards = new Map<number, ReactNode>();

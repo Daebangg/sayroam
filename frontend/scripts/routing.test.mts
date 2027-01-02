@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMemberPath, legacyPageUrl } from "../src/routing/paths.ts";
+import { isMemberPath, isRecruitmentDetail, legacyPageUrl } from "../src/routing/paths.ts";
 
 test("여행·여행 상세·내 방·계정·프로필은 보호하고 대소문자·끝 슬래시를 처리", () => {
     for (const path of [
@@ -104,4 +104,19 @@ test("목업 쿼리로 실제 회원 전용 경로를 공개 화면으로 바꾸
 test("이전 동행 미리보기 링크의 요청·모집 ID를 현재 모집글에 전달하지 않는다", () => {
     const url = new URL("https://sayroam.test/?view=matching&searchId=7&requestId=8&chat=2");
     assert.equal(legacyPageUrl(url), "/recruitments");
+});
+
+test("같은 모집글 상세는 검색 조건이 있어도 채팅에서 다시 이동하지 않는다", () => {
+    const same = (path: string) => isRecruitmentDetail(new URL(path, "https://sayroam.test"), 12);
+    assert.ok(same("/recruitments/12?tab=mine&keyword=서울"));
+    assert.ok(same("/brand?preview=recruitments&post=12&view=list"));
+    for (const path of [
+        "/recruitments",
+        "/recruitments/13",
+        "/recruitments/12?edit=1",
+        "/recruitments?chat=12",
+        "/brand?preview=recruitments&post=12&edit=1",
+        "/brand?preview=home&post=12",
+    ])
+        assert.equal(same(path), false);
 });

@@ -23,6 +23,7 @@ const lists = {
     joined: "listJoinedRecruitments",
 } as const;
 const changed = new EventTarget();
+
 const problems = {
     RECRUITMENT_CHAT_AGE_MISMATCH: "conditionMismatch",
     RECRUITMENT_CHAT_GENDER_MISMATCH: "conditionMismatch",
@@ -57,9 +58,9 @@ function useRead<T>(
     key: string,
     load: (signal: AbortSignal) => Promise<T>,
     sample: (store: Preview) => NoInfer<T>,
-    refreshMs?: number,
-    lastMessageId?: number,
+    options: { refreshMs?: number; lastMessageId?: number | undefined; active?: boolean } = {},
 ): Query<T> {
+    const { refreshMs, lastMessageId, active = true } = options;
     const preview = useContext(PreviewChatContext)?.recruitment;
     const read = useEffectEvent(async (signal: AbortSignal) =>
         preview ? structuredClone(sample(preview)) : load(signal),
@@ -68,7 +69,8 @@ function useRead<T>(
     const [revision, update] = useState(0);
     const retry = () => update((n) => n + 1);
     useEffect(() => {
-        if (!key) return;
+        // 닫기 전환 중에도 같은 방의 메시지 카드는 유지하고 조회만 중단한다.
+        if (!key || !active) return;
         const refresh = () => update((n) => n + 1);
         const fail = (error: unknown) => setResult({ key, error: problem(error) });
         const stop = pollWhileVisible(
@@ -93,7 +95,7 @@ function useRead<T>(
             changed.removeEventListener("change", refresh);
             changed.removeEventListener(key, refresh);
         };
-    }, [key, revision, refreshMs, preview, lastMessageId]);
+    }, [key, revision, refreshMs, preview, lastMessageId, active]);
     const current = result?.key === key ? result : undefined;
     return { data: current?.data, error: current?.error, retry };
 }
@@ -209,7 +211,7 @@ export function usePost(id: number) {
         "post" + id,
         (signal) => api.call("getRecruitment", { params: postPath(id), signal }),
         (store) => store.detail(id),
-        30000,
+        { refreshMs: 30000 },
     );
 }
 export function usePeople(id: number, role: Detail["participation"], hostId: number) {
@@ -233,7 +235,7 @@ export function usePeople(id: number, role: Detail["participation"], hostId: num
             return members;
         },
         (store) => store.people(id),
-        15000,
+        { refreshMs: 15000 },
     );
 }
 export function useReceivedApplications(id: number) {
@@ -242,7 +244,7 @@ export function useReceivedApplications(id: number) {
         (signal) =>
             api.call("listReceivedRecruitmentApplications", { params: postPath(id), signal }),
         (store) => store.received(id),
-        8000,
+        { refreshMs: 8000 },
     );
 }
 export function useApplication(id: number) {
@@ -259,6 +261,7 @@ export function useApplication(id: number) {
 export function usePreviousApplications(
     chat: Conversation | null | undefined,
     hasEarlierMessages: boolean,
+    active: boolean,
 ) {
     const postId = chat?.recruitment.recruitmentId;
     const latest = chat?.application;
@@ -279,12 +282,13 @@ export function usePreviousApplications(
             );
         },
         (store) => store.previousApplications.filter((item) => item.roomId === chat?.roomId),
+        { active },
     );
 }
 
-export function useConversation(id: number, enabled: boolean, lastMessageId?: number) {
+export function useConversation(id: number, active: boolean, lastMessageId?: number) {
     const query = useRead(
-        enabled ? "chat" + id : "",
+        id ? "chat" + id : "",
         async (signal) => {
             try {
                 return await api.call("getRecruitmentChat", {
@@ -298,8 +302,7 @@ export function useConversation(id: number, enabled: boolean, lastMessageId?: nu
             }
         },
         (store) => store.chat(id),
-        8000,
-        lastMessageId,
+        { refreshMs: 8000, lastMessageId, active },
     );
 
     // 상대방이 채팅에서 처리한 신청도 열려 있는 모집글에 바로 반영한다.

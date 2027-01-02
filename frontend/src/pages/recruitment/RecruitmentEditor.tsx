@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useOutletContext } from "react-router";
+import { useLocation, useNavigate, useOutletContext } from "react-router";
 import type { PageContext } from "@/routing/context";
 import {
     Autocomplete,
     Button,
-    ButtonLink,
     Card,
     Checkbox,
     FilePicker,
@@ -85,6 +84,11 @@ function DraftForm({
     const styleQuestion = profileStyleQuestions.find((key) => key === question);
     const links = useRecruitmentLinks();
     const navigate = useNavigate();
+    const location = useLocation();
+    function returnToParent() {
+        if (location.state?.openedRecruitmentEditor) void navigate(-1);
+        else void navigate(back, { replace: true });
+    }
     const today = useKoreanDate();
     const post = detail?.recruitment;
     const [thumbnail, setThumbnail] = useState(() =>
@@ -254,17 +258,22 @@ function DraftForm({
                 const id = result.recruitment.recruitmentId;
                 links.preview?.recruitment.setThumbnail(id, thumbnail);
                 onSuccess(t(post ? "recruit.postUpdated" : "recruit.postCreated"));
-                void navigate(links.link("post", id), { replace: true });
+                if (post) returnToParent();
+                else void navigate(links.link("post", id), { replace: true });
             },
         );
     }
     return (
         <div className="matching-view page-enter">
             <div className="matching-section-nav">
-                <ButtonLink variant="plain" className="settings-back matching-back" to={back}>
+                <Button
+                    variant="plain"
+                    className="settings-back matching-back"
+                    onClick={returnToParent}
+                >
                     <Icon name="arrow" className="matching-back-arrow" variant="outline" />
                     {t("matchingEntry.back")}
-                </ButtonLink>
+                </Button>
             </div>
             <section
                 className="matching-content"

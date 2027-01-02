@@ -1,7 +1,7 @@
 import { mockupUrl } from "@/routing/mockups";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useOutletContext, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { Avatar, Badge, Button, ButtonLink, Card, Icon } from "@/components/ui";
 import { RecruitmentMemberMenu } from "@/components/features/recruitment/RecruitmentMemberMenu";
 import { RecruitmentMenu } from "@/components/features/recruitment/RecruitmentMenu";
@@ -98,6 +98,7 @@ function Content({ detail, list }: { detail: Detail; list: string }) {
     const links = useRecruitmentLinks();
     const navigate = useNavigate();
     const [params] = useSearchParams();
+    const location = useLocation();
     const { recruitment: post, participation, chatAccess } = detail;
     const id = post.recruitmentId;
     const ageCondition = useAgeCondition(post.preferredMinAge, post.preferredMaxAge);
@@ -198,7 +199,8 @@ function Content({ detail, list }: { detail: Detail; list: string }) {
                     onConfirm={() =>
                         void actions.deletePost(id, () => {
                             onSuccess(t("recruit.postDeleted"));
-                            void navigate(list, { replace: true });
+                            if (location.state?.fromRecruitmentList) void navigate(-1);
+                            else void navigate(list, { replace: true });
                         })
                     }
                 />
@@ -233,7 +235,10 @@ function Content({ detail, list }: { detail: Detail; list: string }) {
                                         icon: "edit",
                                         label: t("recruit.editAction"),
                                         disabled: !mutable || actions.busy,
-                                        onSelect: () => void navigate("?" + editParams.toString()),
+                                        onSelect: () =>
+                                            void navigate("?" + editParams.toString(), {
+                                                state: { openedRecruitmentEditor: true },
+                                            }),
                                     },
                                 ]}
                             />

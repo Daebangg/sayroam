@@ -6,10 +6,12 @@ import {
 import { useNotifications } from "@/hooks/api/notifications/useNotifications";
 import { localizeNotificationContent, notificationMessageKeys } from "@/i18n/notification";
 import { formatDate } from "@/i18n/locale";
-import { recruitmentUrl, tripDetailPath } from "@/routing/paths";
+import { useLocation } from "react-router";
+import { isRecruitmentDetail, recruitmentUrl, tripDetailPath } from "@/routing/paths";
 
 export function NotificationCenter({ enabled }: { enabled: boolean }) {
     const inbox = useNotifications(enabled);
+    const location = useLocation();
     const { t, i18n } = useTranslation();
     const now = new Date();
     const items: InboxItem[] = inbox.notifications.map((item) => {
@@ -32,7 +34,11 @@ export function NotificationCenter({ enabled }: { enabled: boolean }) {
                 }),
             ...(item.targetId !== null &&
                 item.targetType === "RECRUITMENT" && {
-                    action: { to: recruitmentUrl("post", item.targetId) },
+                    action: {
+                        to: isRecruitmentDetail(location, item.targetId)
+                            ? location.pathname + location.search
+                            : recruitmentUrl("post", item.targetId),
+                    },
                 }),
             ...(item.targetId !== null &&
                 item.targetType === "TRIP" && { action: { to: tripDetailPath(item.targetId) } }),

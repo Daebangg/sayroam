@@ -55,3 +55,16 @@ export function recruitmentUrl(target: "post" | "application" | "chat", id: numb
     if (target === "post") return `${pagePaths.recruitments}/${id}`;
     return `${pagePaths.recruitments}?${target}=${id}`;
 }
+
+// 목록 필터는 그대로 두고 실제 경로와 목업의 상세 화면을 같은 기준으로 비교한다.
+export function isRecruitmentDetail(
+    location: Pick<URL, "pathname" | "search">,
+    id: number,
+): boolean {
+    const path = location.pathname.replace(/\/+$/, "").toLowerCase();
+    const params = new URLSearchParams(location.search);
+    if (["edit", "create", "chat", "application"].some((key) => params.has(key))) return false;
+    if (path === recruitmentUrl("post", id)) return true;
+    const preview = path === pagePaths.brand && params.get("preview") === "recruitments";
+    return (preview || path === pagePaths.recruitments) && params.get("post") === String(id);
+}

@@ -3,9 +3,16 @@ import { DiscoveryFilters } from "@/components/features/matching/DiscoveryFilter
 import { MatchingFilterPopover } from "@/components/features/matching/MatchingFilterPopover";
 import { NotFoundPage } from "@/pages/status/StatusPage";
 import { recruitmentPicture } from "./recruitmentPicture";
-import { pagePaths } from "@/routing/paths";
+import { isRecruitmentDetail, pagePaths } from "@/routing/paths";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Navigate, useParams, useNavigate, useOutletContext, useSearchParams } from "react-router";
+import {
+    useLocation,
+    useNavigationType,
+    useParams,
+    useNavigate,
+    useOutletContext,
+    useSearchParams,
+} from "react-router";
 import { useTranslation } from "react-i18next";
 import {
     Avatar,
@@ -126,7 +133,11 @@ export function RecruitmentPage() {
                             variant="brand"
                             className="recruit-write"
                             onClick={() =>
-                                signed ? void navigate("?" + createParams.toString()) : onOpenAuth()
+                                signed
+                                    ? void navigate("?" + createParams.toString(), {
+                                          state: { openedRecruitmentEditor: true },
+                                      })
+                                    : onOpenAuth()
                             }
                         >
                             <Icon name="edit" />
@@ -148,25 +159,43 @@ export function RecruitmentPage() {
 
 function ChatLink({ id }: { id: number }) {
     const chat = useConversation(id, true);
+    if (!chat.data)
+        return (
+            <QueryState error={chat.data === null ? "missing" : chat.error} retry={chat.retry} />
+        );
+    return (
+        <PostRedirect postId={chat.data.recruitment.recruitmentId} room={chatTarget(chat.data)} />
+    );
+}
+
+function PostRedirect({ postId, room }: { postId: number; room?: ReturnType<typeof chatTarget> }) {
     const links = useRecruitmentLinks();
     const navigate = useNavigate();
+    const { state } = useLocation();
+    const navigationType = useNavigationType();
     const opened = useRef(false);
     useEffect(() => {
-        if (!chat.data || opened.current) return;
+        if (opened.current) return;
         opened.current = true;
-        links.open(chatTarget(chat.data));
-        void navigate(links.link("post", chat.data.recruitment.recruitmentId), { replace: true });
-    }, [chat.data, links, navigate]);
-    return <QueryState error={chat.data === null ? "missing" : chat.error} retry={chat.retry} />;
+        if (room) links.open(room);
+        // 같은 글에서 알림을 눌렀다면 필터와 목록 복귀 기록이 있는 기존 상세로 돌아간다.
+        if (
+            navigationType === "PUSH" &&
+            state?.inboxFrom &&
+            isRecruitmentDetail(state.inboxFrom, postId)
+        )
+            void navigate(-1);
+        else void navigate(links.link("post", postId), { replace: true });
+    }, [links, navigate, navigationType, postId, room, state]);
+    return null;
 }
 
 function ApplicationLink({ id }: { id: number }) {
-    const links = useRecruitmentLinks();
     const query = useApplication(id);
     const item = query.data;
     if (!item) return <QueryState {...query} />;
     if (item.status === "PENDING") return <ChatLink id={item.roomId} />;
-    return <Navigate replace to={links.link("post", item.recruitmentId)} />;
+    return <PostRedirect postId={item.recruitmentId} />;
 }
 
 type BoardProps = {
@@ -402,6 +431,7 @@ function PostRow({ post, showCover }: { post: Post; showCover: boolean }) {
                 <ButtonLink
                     className="matching-registration__open recruit-item"
                     variant="plain"
+                    state={{ fromRecruitmentList: true }}
                     to={target.pathname + target.search}
                 >
                     <img

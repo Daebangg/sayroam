@@ -94,7 +94,8 @@ export function ChatSidebarPanel({ id, open, setOpen, toggle, trigger }: ChatSid
                 <RecruitmentChatPanel
                     key={room.roomId}
                     title={room.trip ? t(room.trip.title) : room.peer.nickname}
-                    recruitmentRoomId={room.peer && open ? room.roomId : null}
+                    open={open}
+                    recruitmentRoomId={room.peer ? room.roomId : null}
                     myUserId={1}
                     status="ready"
                     connection="connected"
@@ -196,8 +197,9 @@ function LiveRoom({
                     )}
                 </>
             }
+            open={open}
             recruitmentRoomId={
-                open && companion && !closed && chat.status === "ready" ? target.roomId : null
+                companion && !closed && chat.status === "ready" ? target.roomId : null
             }
             myUserId={myUserId}
             status={chat.status}
