@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -56,35 +57,53 @@ public class RecruitmentChatService {
         if (viewer == null || viewer.isChatBlocked()) {
             throw new BusinessException(CommonErrorCode.ACCESS_DENIED);
         }
-        long roomId = switch (viewer.chatAccess(post, today)) {
-            case EXISTING_ROOM -> viewer.roomId();
-            case CAN_OPEN -> openOrRejoin(post, userId);
+        if (viewer.roomId() != null) return chatResult(userId, viewer.roomId(), today);
+        RecruitmentChat chat = openOrRejoin(post, viewer, today, true);
+        return chatResult(userId, chat.getRoomId(), today);
+    }
+
+    // 신청과 같은 트랜잭션에서 모집글과 회원을 잠근 뒤 호출한다.
+    @Transactional(propagation = Propagation.MANDATORY)
+    RecruitmentChat chatForApplication(Recruitment post, RecruitmentDetailResult.Viewer viewer,
+                                       LocalDate today, boolean fromPost) {
+        if (fromPost && viewer.roomId() == null) {
+            return openOrRejoin(post, viewer, today, false);
+        }
+        RecruitmentChat chat = chatRepository.findByRecruitmentIdAndGuestId(post.getId(), viewer.userId())
+                .orElseThrow(() -> new BusinessException(CommonErrorCode.ACCESS_DENIED));
+        roomService.ensureWritable(chat.getRoomId(), viewer.userId());
+        return chat;
+    }
+
+    private RecruitmentChat openOrRejoin(Recruitment post, RecruitmentDetailResult.Viewer viewer,
+                                         LocalDate today, boolean notifyChat) {
+        if (viewer.isChatBlocked()) throw new BusinessException(CommonErrorCode.ACCESS_DENIED);
+        switch (viewer.chatAccess(post, today)) {
             case AGE_MISMATCH -> throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_CHAT_AGE_MISMATCH);
             case GENDER_MISMATCH -> throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_CHAT_GENDER_MISMATCH);
-            case UNAVAILABLE -> {
+            case CAN_OPEN -> { }
+            default -> {
                 post.ensureRecruiting(today);
                 throw new BusinessException(CommonErrorCode.ACCESS_DENIED);
             }
-            case LOGIN_REQUIRED, OWN_POST -> throw new BusinessException(CommonErrorCode.ACCESS_DENIED);
-        };
-        return chatResult(userId, roomId, today);
-    }
-
-    private long openOrRejoin(Recruitment post, long guestId) {
+        }
+        long guestId = viewer.userId();
         var existing = chatRepository.findByRecruitmentIdAndGuestId(post.getId(), guestId);
         if (existing.isPresent()) {
             long roomId = existing.get().getRoomId();
             roomService.join(roomId, guestId);
             roomService.ensureWritable(roomId, guestId);
-            return roomId;
+            return existing.get();
         }
 
         long roomId = roomService.createForRecruitment(post.getHostId(), guestId);
-        chatRepository.saveAndFlush(new RecruitmentChat(roomId, post.getId(), guestId));
-        notificationService.createIfAbsent(new CreateNotificationCommand(post.getHostId(),
-                NotificationType.RECRUITMENT_CHAT_OPENED, NotificationTargetType.RECRUITMENT_CHAT, roomId,
-                "recruitment-chat:" + roomId, "Someone started a conversation about your recruitment."));
-        return roomId;
+        RecruitmentChat chat = chatRepository.saveAndFlush(new RecruitmentChat(roomId, post.getId(), guestId));
+        if (notifyChat) {
+            notificationService.createIfAbsent(new CreateNotificationCommand(post.getHostId(),
+                    NotificationType.RECRUITMENT_CHAT_OPENED, NotificationTargetType.RECRUITMENT_CHAT, roomId,
+                    "recruitment-chat:" + roomId, "Someone started a conversation about your recruitment.", post.getTitle()));
+        }
+        return chat;
     }
 
     public RecruitmentChatResult find(long userId, long roomId) {

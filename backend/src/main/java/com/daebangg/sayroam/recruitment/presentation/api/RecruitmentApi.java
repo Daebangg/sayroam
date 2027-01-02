@@ -35,7 +35,7 @@ public interface RecruitmentApi {
 
     @SecurityRequirement(name = "bearerAuth")
     @Operation(operationId = "updateRecruitment", summary = "동행 모집글 수정",
-            description = "여행지나 기간을 변경하면 대기 신청이 취소됩니다. 수락된 멤버가 있으면 여행지와 기간은 변경할 수 없습니다.")
+            description = "여행지·기간·나이·성별 조건을 변경하면 대기 신청이 취소됩니다. 수락된 멤버가 있으면 여행지와 기간은 변경할 수 없습니다.")
     @ApiResponse(responseCode = "200", description = "수정된 모집글")
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")

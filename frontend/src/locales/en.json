@@ -724,6 +724,8 @@
         "appearance": "Appearance",
         "account": "Account",
         "profile": "Profile",
+        "genderHint": "Your gender appears on your travel companion profile.",
+        "birthdayHint": "Only your age group appears on your travel companion profile.",
         "basicInformation": "Personal information",
         "nickname": "Nickname",
         "email": "Email",
@@ -1013,8 +1015,8 @@
                 "content": "The host declined your application."
             },
             "planChanged": {
-                "title": "Travel plans changed",
-                "content": "Your application was cancelled because the dates or destination changed."
+                "title": "Trip requirements changed",
+                "content": "Your application was cancelled because the trip requirements changed."
             },
             "memberLeft": {
                 "title": "Member left",
@@ -1036,6 +1038,19 @@
         "loadMore": "Load more"
     },
     "recruit": {
+        "underTen": "Under 10",
+        "ageDecade": "{{decade}}s",
+        "eligibility": {
+            "missingBoth": "Add your date of birth and gender to apply.",
+            "missingAge": "Add your date of birth to apply.",
+            "missingGender": "Add your gender to apply.",
+            "wrongGender": "You don’t meet this post’s gender requirement.",
+            "wrongAge": "You don’t meet this post’s age requirement.",
+            "changed": "This request was cancelled because the requirements changed. Anyone who meets the new requirements can apply again.",
+            "unavailable": "This request no longer meets the requirements and cannot be accepted.",
+            "complete": "Add missing details",
+            "existing": "You can still use your existing chat."
+        },
         "progress": "Post creation steps",
         "askReview": "Review your post",
         "askCapacity": "How many people will travel together?",
@@ -1125,6 +1140,9 @@
         "choosePlace": "Select a destination from the list.",
         "badDates": "Choose an end date on or after the start date.",
         "retryCatalog": "Reload destinations",
+        "boardFailed": "We couldn’t load posts and destinations.",
+        "postsFailed": "We couldn’t load posts.",
+        "retryLater": "Please try again in a moment.",
         "empty": "No matching posts.",
         "prev": "Previous",
         "next": "Next",
@@ -1176,14 +1194,14 @@
         "delete": "Delete post",
         "confirm": "Confirm trip",
         "leaveRoom": "Leave chat",
-        "changePlan": "Change travel plans",
+        "changePlan": "Change trip requirements",
         "warning": {
             "remove": "<subject/> will no longer be able to apply to this post.",
             "leave": "Leave <subject/>? You can apply again later.",
             "delete": "Deleting <subject/> also closes pending applications.",
             "confirm": "Recruitment will close and the trip will be confirmed.",
             "leaveRoom": "Leave the chat for <subject/>? Group membership stays unchanged.",
-            "changePlan": "Changing the dates or destination of <subject/> cancels pending applications."
+            "changePlan": "Changing the destination, dates, age range or gender requirements for <subject/> cancels pending applications."
         },
         "conditionMismatch": "You don’t meet the requirements for this trip.",
         "REMOVED": "You were removed from this group and cannot reapply.",
@@ -1207,7 +1225,7 @@
             "ACCEPTED": "Accepted",
             "REJECTED": "Declined",
             "WITHDRAWN": "Withdrawn",
-            "CONDITIONS_CHANGED": "Travel plans changed. Review the post and apply again."
+            "CONDITIONS_CHANGED": "Trip requirements changed. Review the post and apply again."
         },
         "adjustFilters": "Try a different tab or reset your filters"
     }

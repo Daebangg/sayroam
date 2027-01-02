@@ -331,7 +331,10 @@ export function ProfileDetails({
                         void detailsEditor.save(input);
                     }}
                 >
-                    <SettingsRow label={t("settings.gender")}>
+                    <SettingsRow
+                        label={t("settings.gender")}
+                        description={t("settings.genderHint")}
+                    >
                         <IconChoiceGroup
                             label={t("settings.gender")}
                             value={gender ?? "unset"}
@@ -356,7 +359,10 @@ export function ProfileDetails({
                             onChange={(value) => setGender(value === "unset" ? null : value)}
                         />
                     </SettingsRow>
-                    <SettingsRow label={t("settings.birthday")}>
+                    <SettingsRow
+                        label={t("settings.birthday")}
+                        description={t("settings.birthdayHint")}
+                    >
                         <DatePicker
                             className="ui-date-picker--inline"
                             label={t("settings.birthday")}

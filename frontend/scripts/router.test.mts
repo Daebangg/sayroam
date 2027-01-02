@@ -227,6 +227,16 @@ test("본문 없는 성공 계약은 빈 200도 허용하고 예상하지 않은
     await assert.rejects(router.call("logout"), invalidResponse);
 });
 
+test("비회원도 인증 없이 여행지를 검색한다", async (t) => {
+    t.mock.method(globalThis, "fetch", async (path: string, options?: RequestInit) => {
+        assert.equal(new URL(path, "https://example.com").searchParams.get("q"), "제주");
+        assert.equal(new Headers(options?.headers).has("Authorization"), false);
+        return Response.json({ destinations: [{ id: 1, name: "제주" }] });
+    });
+    const result = await api.call("listDestinations", { params: { query: { q: "제주" } } });
+    assert.equal(result.destinations[0]?.name, "제주");
+});
+
 test("동행 공개 상세는 로그인한 경우에만 토큰을 쓰고 목록은 공개로 요청한다", async (t) => {
     const calls: Array<[string, string | null]> = [];
     const recruitment = {
@@ -244,7 +254,13 @@ test("동행 공개 상세는 로그인한 경우에만 토큰을 쓰고 목록�
         preferredMaxAge: null,
         status: "OPEN",
         travelStyle: { planning: 2, "daily-pace": 3, "time-together": 4, spending: 1 },
-        host: { userId: 1, nickname: "여행자", profileImageUrl: null },
+        host: {
+            userId: 1,
+            nickname: "여행자",
+            profileImageUrl: null,
+            ageDecade: 20,
+            gender: "FEMALE",
+        },
     };
     let malformed = false;
     t.mock.method(globalThis, "fetch", async (path: string, options?: RequestInit) => {
@@ -279,6 +295,9 @@ test("동행 공개 상세는 로그인한 경우에만 토큰을 쓰고 목록�
         ["/api/recruitments/42", "Bearer router-token"],
         ["/api/recruitments", null],
     ]);
+    recruitment.host.ageDecade = 27;
+    await assert.rejects(api.call("getRecruitment", { params }), invalidResponse);
+    recruitment.host.ageDecade = 20;
     malformed = true;
     await assert.rejects(api.call("listRecruitments", {}), invalidResponse);
 });

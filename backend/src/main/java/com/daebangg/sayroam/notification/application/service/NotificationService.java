@@ -30,7 +30,8 @@ public class NotificationService {
                 command.targetType(),
                 command.targetId(),
                 command.eventKey(),
-                command.content()
+                command.content(),
+                command.context()
         );
         notificationRepository.save(notification);
     }
@@ -38,7 +39,7 @@ public class NotificationService {
     @Transactional
     public void createIfAbsent(CreateNotificationCommand command) {
         Notification notification = Notification.create(command.receiverId(), command.type(), command.targetType(),
-                command.targetId(), command.eventKey(), command.content());
+                command.targetId(), command.eventKey(), command.content(), command.context());
         // 이미 알린 작업은 읽음·삭제 여부와 관계없이 다시 만들지 않는다.
         notificationRepository.saveIfAbsent(notification, LocalDateTime.now(ZoneOffset.UTC));
     }

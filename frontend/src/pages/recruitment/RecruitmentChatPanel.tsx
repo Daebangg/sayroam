@@ -1,6 +1,7 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { isRecruitmentDetail } from "@/routing/paths";
 import { Icon, Toast } from "@/components/ui";
 import { ConfirmActionDialog } from "@/components/features/recruitment/ConfirmAction";
 import {
@@ -10,7 +11,7 @@ import {
 import { TripChatPanel } from "@/components/features/travel/TripChatPanel";
 import { applicationOutcome } from "@/i18n/recruitment";
 import { formatDateRange, nicknameEnding } from "@/i18n/locale";
-import { ApplicationButton } from "./shared";
+import { ProfileDetails, ApplicationButton } from "./shared";
 import { recruitmentPicture } from "./recruitmentPicture";
 import {
     useConversation,
@@ -33,6 +34,7 @@ type ApplicationCardProps = {
     notice: string;
     heading: string;
     status: keyof typeof cardIcons;
+    detail?: ReactNode;
     children?: ReactNode;
 };
 
@@ -43,6 +45,7 @@ function ApplicationCard({
     notice,
     heading,
     status,
+    detail,
     children,
 }: ApplicationCardProps) {
     return (
@@ -56,6 +59,7 @@ function ApplicationCard({
                 <b>{title}</b>
                 <small>{schedule}</small>
                 <span className="recruit-chat-request__notice">{notice}</span>
+                {detail}
                 {children && <div className="recruit-chat-request__actions">{children}</div>}
             </div>
         </article>
@@ -63,13 +67,15 @@ function ApplicationCard({
 }
 
 type Props = ComponentProps<typeof TripChatPanel> & {
+    open: boolean;
     recruitmentRoomId: number | null;
 };
-export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Props) {
+export function RecruitmentChatPanel({ recruitmentRoomId: roomId, open, ...panel }: Props) {
     const { t, i18n } = useTranslation();
     const links = useRecruitmentLinks();
     const navigate = useNavigate();
-    const query = useConversation(roomId ?? 0, roomId !== null, panel.messages.at(-1)?.messageId);
+    const location = useLocation();
+    const query = useConversation(roomId ?? 0, open, panel.messages.at(-1)?.messageId);
     const chat = query.data;
     const previous = usePreviousApplications(
         chat,
@@ -79,6 +85,7 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Pr
                 message.senderId !== null &&
                 (message.senderId === panel.myUserId) !== chat?.viewerIsHost,
         ),
+        open,
     );
     const actions = useRecruitmentActions();
     const [leaving, setLeaving] = useState(false);
@@ -93,11 +100,16 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Pr
         return <TripChatPanel {...panel} headerActions={retry} />;
     }
     const { application, viewerIsHost: host, recruitment: post, participation } = chat;
+    const issue = links.preview?.recruitment.issue(post, chat.guest);
+    const blocked = issue ? t("recruit.eligibility.unavailable") : null;
     const items: RecruitmentMenuItem[] = [
         {
             icon: "journey-list",
             label: t("recruit.detail"),
-            onSelect: () => void navigate(links.link("post", post.recruitmentId)),
+            onSelect: () => {
+                if (!isRecruitmentDetail(location, post.recruitmentId))
+                    void navigate(links.link("post", post.recruitmentId));
+            },
         },
     ];
     const cards = new Map<number, ReactNode>();
@@ -116,6 +128,14 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Pr
         if (!request) continue;
         const { nickname: name } = request.applicant;
         const outcome = applicationOutcome(request, host, t);
+        const changed = request.status === "CONDITIONS_CHANGED";
+        const problem = changed
+            ? t("recruit.eligibility.changed")
+            : request.status === "PENDING" && issue
+              ? host
+                  ? blocked
+                  : t(`recruit.eligibility.${issue}`)
+              : null;
         if (request.outcomeMessageId && outcome) {
             cards.set(
                 request.outcomeMessageId,
@@ -144,6 +164,12 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Pr
                 status="PENDING"
                 heading={t("recruit.applicationMessage")}
                 notice={message}
+                detail={
+                    <>
+                        {host && <ProfileDetails profile={request.applicant} />}
+                        {problem && <small role="status">{problem}</small>}
+                    </>
+                }
             >
                 {host ? (
                     <>
@@ -151,6 +177,7 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Pr
                             variant="brand"
                             reason={
                                 reason ??
+                                blocked ??
                                 (post.status !== "OPEN" ? t(`recruit.status.${post.status}`) : null)
                             }
                             onClick={() => void actions.respond(request.applicationId, "ACCEPTED")}
@@ -186,7 +213,8 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Pr
                 {
                     icon: "check",
                     label: t("recruit.acceptApplication"),
-                    disabled: post.status !== "OPEN",
+                    disabled: post.status !== "OPEN" || !!blocked,
+                    ...(blocked && { hint: blocked }),
                     onSelect: () => void actions.respond(application.applicationId, "ACCEPTED"),
                 },
                 {
@@ -206,6 +234,7 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Pr
         items.push({
             icon: "journey-people",
             label: t("recruit.apply"),
+            ...(issue && { hint: t(`recruit.eligibility.${issue}`) }),
             onSelect: () => void actions.apply(post.recruitmentId),
         });
     }
@@ -235,7 +264,11 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, ...panel }: Pr
             {actions.error && (
                 <Toast
                     tone="error"
-                    message={t(`recruit.${actions.error}`)}
+                    message={
+                        host && actions.error === "conditionMismatch"
+                            ? t("recruit.eligibility.unavailable")
+                            : t(`recruit.${actions.error}`)
+                    }
                     onDismiss={actions.dismissError}
                 />
             )}

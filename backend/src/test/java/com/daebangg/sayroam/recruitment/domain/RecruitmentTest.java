@@ -58,6 +58,21 @@ class RecruitmentTest {
     }
 
     @Test
+    void 나이와_성별_조건의_추가_변경_해제만_대기_신청을_취소한다() {
+        assertThat(changeRequirements(20, 30, null)).isTrue();
+        assertThat(changeRequirements(20, 30, null)).isFalse();
+        assertThat(changeRequirements(21, 30, null)).isTrue();
+        assertThat(changeRequirements(21, 29, null)).isTrue();
+        assertThat(changeRequirements(21, 29, Gender.FEMALE)).isTrue();
+        assertThat(changeRequirements(21, 29, Gender.MALE)).isTrue();
+        assertThat(changeRequirements(null, null, null)).isTrue();
+    }
+
+    private boolean changeRequirements(Integer min, Integer max, Gender gender) {
+        return recruitment.update(HOST, 7, PERIOD, 3, min, max, gender, "제주 여행", "같이 가요", null, TODAY);
+    }
+
+    @Test
     void 방장도_정원에_포함하고_자리가_생기면_다시_모집한다() {
         assertThat(recruitment.getMemberCount()).isOne();
         fails(CommonErrorCode.ACCESS_DENIED, () -> RecruitmentMember.join(recruitment, OTHER, GUEST, null, TODAY));
@@ -182,7 +197,7 @@ class RecruitmentTest {
     }
 
     private boolean update(long userId, long destinationId, TravelPeriod period, int capacity) {
-        return recruitment.update(userId, destinationId, period, capacity, null, null, Gender.FEMALE,
+        return recruitment.update(userId, destinationId, period, capacity, null, null, null,
                 "제주 여행", "같이 가요", null, TODAY);
     }
 

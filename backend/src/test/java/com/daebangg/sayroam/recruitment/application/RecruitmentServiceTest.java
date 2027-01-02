@@ -116,7 +116,7 @@ class RecruitmentServiceTest {
     }
 
     @Test
-    void 여행지나_기간이_바뀐_경우에만_일정_변경을_알린다() {
+    void 여행지가_바뀌면_모집_조건_변경을_알린다() {
         lockPost();
         given(destinationService.isAvailable(7L)).willReturn(true);
         given(destinationService.isAvailable(8L)).willReturn(true);
@@ -129,7 +129,7 @@ class RecruitmentServiceTest {
 
         assertThat(post.getDestinationId()).isEqualTo(8);
         assertThat(post.getTravelStyle()).isEqualTo(STYLE);
-        verify(eventPublisher).publishEvent(new RecruitmentPlanChanged(POST));
+        verify(eventPublisher).publishEvent(new RecruitmentPlanChanged(POST, post.getTitle()));
     }
 
     @Test
@@ -200,7 +200,7 @@ class RecruitmentServiceTest {
         assertThat(post.getTripId()).isEqualTo(99L);
         fails(RecruitmentErrorCode.RECRUITMENT_CONFIRMED, () -> service.confirm(HOST, POST));
         verify(tripService).create(HOST, command, List.of(GUEST));
-        verify(eventPublisher).publishEvent(new RecruitmentConfirmed(POST, 99L, List.of(GUEST)));
+        verify(eventPublisher).publishEvent(new RecruitmentConfirmed(POST, 99L, List.of(GUEST), post.getTitle()));
     }
 
     @Test

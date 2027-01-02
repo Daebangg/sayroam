@@ -188,6 +188,29 @@ class RecruitmentRepositoryTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 모집글과_신청과_채팅과_명단에_성별과_연령대를_표시한다() {
+        long id = create(host, "동행", STYLE);
+        long roomId = chat(id);
+        jdbc.update("insert into recruitment_application (room_id, status) values (?, 'PENDING')", roomId);
+        reload();
+        var owner = service.find(null, id).recruitment().host();
+        assertThat(owner.ageDecade()).isEqualTo(30);
+        assertThat(owner.gender()).isEqualTo(Gender.MALE);
+        var applicant = recruitmentQueryRepository.findReceivedApplications(host, id, TODAY).getFirst().applicant();
+        assertThat(applicant.ageDecade()).isEqualTo(20);
+        assertThat(applicant.gender()).isEqualTo(Gender.FEMALE);
+        var chat = recruitmentQueryRepository.findChat(host, roomId, TODAY).orElseThrow();
+        assertThat(chat.guest()).isEqualTo(applicant);
+        assertThat(chat.application().applicant()).isEqualTo(applicant);
+        service.addMember(host, id, guest);
+        reload();
+        var member = service.findMembersForHost(host, id).getFirst().member();
+        assertThat(member).isEqualTo(applicant);
+        assertThat(service.findMemberProfiles(guest, id)).containsExactly(owner, member);
+        assertThat(recruitmentQueryRepository.findMemberProfiles(other, id)).isEmpty();
+    }
+
+    @Test
     void 방장이_채팅을_나가도_모집_명단에는_멤버가_남는다() {
         long id = create(host, "동행", STYLE);
         long roomId = chat(id);

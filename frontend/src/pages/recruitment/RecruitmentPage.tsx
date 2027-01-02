@@ -3,9 +3,16 @@ import { DiscoveryFilters } from "@/components/features/matching/DiscoveryFilter
 import { MatchingFilterPopover } from "@/components/features/matching/MatchingFilterPopover";
 import { NotFoundPage } from "@/pages/status/StatusPage";
 import { recruitmentPicture } from "./recruitmentPicture";
-import { pagePaths } from "@/routing/paths";
+import { isRecruitmentDetail, pagePaths } from "@/routing/paths";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Navigate, useParams, useNavigate, useOutletContext, useSearchParams } from "react-router";
+import {
+    useLocation,
+    useNavigationType,
+    useParams,
+    useNavigate,
+    useOutletContext,
+    useSearchParams,
+} from "react-router";
 import { useTranslation } from "react-i18next";
 import {
     Avatar,
@@ -33,7 +40,7 @@ import type { PageContext } from "@/routing/context";
 import { useRecruitmentLinks } from "./useRecruitmentLinks";
 import { RecruitmentDetail } from "./RecruitmentDetail";
 import { RecruitmentEditor } from "./RecruitmentEditor";
-import { QueryState } from "./shared";
+import { ProfileDetails, QueryState } from "./shared";
 
 const tabs = ["all", "mine", "joined"] as const;
 function numberParam(value: string | null) {
@@ -126,7 +133,11 @@ export function RecruitmentPage() {
                             variant="brand"
                             className="recruit-write"
                             onClick={() =>
-                                signed ? void navigate("?" + createParams.toString()) : onOpenAuth()
+                                signed
+                                    ? void navigate("?" + createParams.toString(), {
+                                          state: { openedRecruitmentEditor: true },
+                                      })
+                                    : onOpenAuth()
                             }
                         >
                             <Icon name="edit" />
@@ -148,25 +159,43 @@ export function RecruitmentPage() {
 
 function ChatLink({ id }: { id: number }) {
     const chat = useConversation(id, true);
+    if (!chat.data)
+        return (
+            <QueryState error={chat.data === null ? "missing" : chat.error} retry={chat.retry} />
+        );
+    return (
+        <PostRedirect postId={chat.data.recruitment.recruitmentId} room={chatTarget(chat.data)} />
+    );
+}
+
+function PostRedirect({ postId, room }: { postId: number; room?: ReturnType<typeof chatTarget> }) {
     const links = useRecruitmentLinks();
     const navigate = useNavigate();
+    const { state } = useLocation();
+    const navigationType = useNavigationType();
     const opened = useRef(false);
     useEffect(() => {
-        if (!chat.data || opened.current) return;
+        if (opened.current) return;
         opened.current = true;
-        links.open(chatTarget(chat.data));
-        void navigate(links.link("post", chat.data.recruitment.recruitmentId), { replace: true });
-    }, [chat.data, links, navigate]);
-    return <QueryState error={chat.data === null ? "missing" : chat.error} retry={chat.retry} />;
+        if (room) links.open(room);
+        // 같은 글에서 알림을 눌렀다면 필터와 목록 복귀 기록이 있는 기존 상세로 돌아간다.
+        if (
+            navigationType === "PUSH" &&
+            state?.inboxFrom &&
+            isRecruitmentDetail(state.inboxFrom, postId)
+        )
+            void navigate(-1);
+        else void navigate(links.link("post", postId), { replace: true });
+    }, [links, navigate, navigationType, postId, room, state]);
+    return null;
 }
 
 function ApplicationLink({ id }: { id: number }) {
-    const links = useRecruitmentLinks();
     const query = useApplication(id);
     const item = query.data;
     if (!item) return <QueryState {...query} />;
     if (item.status === "PENDING") return <ChatLink id={item.roomId} />;
-    return <Navigate replace to={links.link("post", item.recruitmentId)} />;
+    return <PostRedirect postId={item.recruitmentId} />;
 }
 
 type BoardProps = {
@@ -180,9 +209,9 @@ type BoardProps = {
 function Board({ tab, signed, list, result, positionRef }: BoardProps) {
     const { t } = useTranslation();
     const [params, setParams] = useSearchParams();
-    const { onOpenAuth } = useOutletContext<PageContext>();
+    const { onRequireLogin } = useOutletContext<PageContext>();
     const destination = params.get("destination") ?? "";
-    const catalog = useCatalog(signed);
+    const catalog = useCatalog();
     const posts = result.posts;
     const scroll = useRef<HTMLDivElement>(null);
     const more = useRef<HTMLDivElement>(null);
@@ -191,6 +220,10 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
         if (scroll.current) scroll.current.scrollTop = positionRef.current.top;
     }, [list, positionRef]);
     const { loadMore, hasNext, loading, error } = result;
+    function retryBoard() {
+        if (error) result.retry();
+        if (catalog.error) catalog.retry();
+    }
     useEffect(() => {
         const node = more.current;
         if (!node || !hasNext || loading || error) return;
@@ -220,6 +253,10 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
             if (value) copy.set(key, value);
             else copy.delete(key);
         }
+        if (!signed && updates.tab && updates.tab !== "all") {
+            onRequireLogin(`${pagePaths.recruitments}?${copy}`);
+            return;
+        }
         setParams(copy);
     };
     const icons = {
@@ -237,9 +274,7 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
                     icon: icons[value],
                     label: t(`recruit.tabs.${value}`),
                 }))}
-                onChange={(value) =>
-                    !signed && value !== "all" ? onOpenAuth() : change({ tab: value })
-                }
+                onChange={(value) => change({ tab: value })}
             >
                 <FilterFields key={list} places={places} change={change} />
             </DiscoveryFilters>
@@ -254,20 +289,45 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
                 aria-label={t("recruit.title")}
                 tabIndex={0}
             >
-                {catalog.error && (
-                    <Button variant="plain" onClick={catalog.retry}>
+                {posts.length > 0 && catalog.error && (
+                    <Button
+                        variant="ghost"
+                        className="recruit-catalog-retry"
+                        onClick={catalog.retry}
+                    >
+                        <Icon name="pin" />
                         {t("recruit.retryCatalog")}
                     </Button>
                 )}
-                {!posts.length && error ? (
-                    <QueryState {...result} />
-                ) : !loading && posts.length === 0 ? (
+                {!loading && posts.length === 0 ? (
                     <div className="matching-filter-empty roam-filter-empty" role="status">
                         <div className="matching-filter-empty__illustration" aria-hidden="true">
                             <Icon name="search" />
                         </div>
-                        <h3>{t("recruit.empty")}</h3>
-                        <p>{t("recruit.adjustFilters")}</p>
+                        {error ? (
+                            <>
+                                <h3>
+                                    {error === "failed"
+                                        ? t(
+                                              catalog.error
+                                                  ? "recruit.boardFailed"
+                                                  : "recruit.postsFailed",
+                                          )
+                                        : t(`recruit.${error}`)}
+                                </h3>
+                                <p>{t("recruit.retryLater")}</p>
+                            </>
+                        ) : (
+                            <>
+                                <h3>{t("recruit.empty")}</h3>
+                                <p>{t("recruit.adjustFilters")}</p>
+                            </>
+                        )}
+                        {(error || catalog.error) && (
+                            <Button variant="outline" onClick={retryBoard}>
+                                {t(error ? "recruit.retry" : "recruit.retryCatalog")}
+                            </Button>
+                        )}
                     </div>
                 ) : (
                     <ul
@@ -402,6 +462,7 @@ function PostRow({ post, showCover }: { post: Post; showCover: boolean }) {
                 <ButtonLink
                     className="matching-registration__open recruit-item"
                     variant="plain"
+                    state={{ fromRecruitmentList: true }}
                     to={target.pathname + target.search}
                 >
                     <img
@@ -434,6 +495,7 @@ function PostRow({ post, showCover }: { post: Post; showCover: boolean }) {
                             <span className="recruit-author">
                                 <Avatar size="small" src={post.host.profileImageUrl} />
                                 <span>{post.host.nickname}</span>
+                                <ProfileDetails profile={post.host} />
                             </span>
                             <span className="recruit-location">
                                 <Icon name="pin" />

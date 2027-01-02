@@ -10,6 +10,7 @@ export type TripPlanDraft = {
 
 export type PageContext = {
     onOpenAuth: () => void;
+    onRequireLogin: (path: string) => void;
     onSuccess: (text: string) => void;
     tripPlanDraft: TripPlanDraft | undefined;
     onPlanLogin: (draft: TripPlanDraft) => void;

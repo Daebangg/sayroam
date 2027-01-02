@@ -1,6 +1,6 @@
 import { RecruitmentPage } from "@/pages/recruitment/RecruitmentPage";
 import { useContext, useEffect, useEffectEvent } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Brand, ButtonLink, DropdownMenu, Icon } from "@/components/ui";
 import { ProfileSetupPage } from "@/pages/onboarding/ProfileSetupPage";
@@ -15,6 +15,12 @@ export function MockupPage({ screen }: { screen: MockupScreen }) {
     const { t } = useTranslation();
     const navigate = useNavigate();
     const chat = useContext(PreviewChatContext);
+    const [params] = useSearchParams();
+    const post = params.get("returnPost");
+    const setup =
+        screen === "profile-setup" && post && /^[1-9]\d*$/.test(post)
+            ? chat?.recruitment
+            : undefined;
     const openExample = useEffectEvent(() => {
         if (screen === "chat-list") chat?.openList();
     });
@@ -82,9 +88,23 @@ export function MockupPage({ screen }: { screen: MockupScreen }) {
                 </main>
             ) : screen === "profile-setup" ? (
                 <ProfileSetupPage
-                    member={{ nickname: "Roam", gender: null, birthDate: null }}
-                    savedStyle={{}}
-                    homePath={mockupUrl("home")}
+                    member={
+                        setup
+                            ? {
+                                  nickname: setup.inbox.viewer.nickname,
+                                  gender: setup.identity.gender,
+                                  birthDate: setup.identity.birthDate || null,
+                              }
+                            : { nickname: "Roam", gender: null, birthDate: null }
+                    }
+                    savedStyle={setup?.style ?? {}}
+                    homePath={
+                        setup ? mockupUrl("recruitments") + "&post=" + post : mockupUrl("home")
+                    }
+                    onSave={async (gender, birthDate) => {
+                        if (setup) setup.updateIdentity({ ...setup.identity, gender, birthDate });
+                        return true;
+                    }}
                 />
             ) : screen === "notifications" ? (
                 <main id="main-content" tabIndex={-1} className="roam-preview">

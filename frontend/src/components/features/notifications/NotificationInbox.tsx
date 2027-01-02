@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
     Button,
@@ -68,6 +69,8 @@ export function NotificationInbox({
     onDelete,
 }: NotificationInboxProps) {
     const { t } = useTranslation();
+    const { pathname, search } = useLocation();
+    const inboxFrom = { pathname, search };
     const [open, setOpen] = useState(false);
     const [unreadOnly, setUnreadOnly] = useState(false);
     const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -436,6 +439,9 @@ export function NotificationInbox({
                                                                                 variant="plain"
                                                                                 className="notification-inbox__action notification-inbox__go"
                                                                                 to={item.action.to}
+                                                                                state={{
+                                                                                    inboxFrom,
+                                                                                }}
                                                                                 aria-label={t(
                                                                                     "inbox.goToRecruitment",
                                                                                     {

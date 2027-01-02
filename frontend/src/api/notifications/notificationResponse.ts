@@ -16,6 +16,7 @@ function notification(value: unknown): value is Notification {
         record(value) &&
         integer(value.id, 1) &&
         typeof value.content === "string" &&
+        (value.context === null || typeof value.context === "string") &&
         typeof value.isRead === "boolean" &&
         typeof value.createdAt === "string" &&
         value.createdAt.endsWith("Z") &&

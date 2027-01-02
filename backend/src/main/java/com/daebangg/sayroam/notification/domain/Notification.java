@@ -53,6 +53,10 @@ public class Notification extends BaseTimeEntity {
     @Getter
     private String content;
 
+    @Getter
+    @Column(columnDefinition = "TEXT", updatable = false)
+    private String context;
+
     private LocalDateTime readAt;
 
     private LocalDateTime deletedAt;
@@ -64,7 +68,8 @@ public class Notification extends BaseTimeEntity {
             NotificationTargetType targetType,
             Long targetId,
             String eventKey,
-            String content
+            String content,
+            String context
     ) {
         validateReceiver(receiverId);
         validateType(type);
@@ -78,15 +83,16 @@ public class Notification extends BaseTimeEntity {
         this.targetId = targetId;
         this.eventKey = eventKey;
         this.content = content;
+        this.context = context;
     }
 
     public static Notification create(Long receiverId, NotificationType type, NotificationTargetType targetType, Long targetId, String eventKey, String content) {
-        return new Notification(receiverId,
-                type,
-                targetType,
-                targetId,
-                eventKey,
-                content);
+        return create(receiverId, type, targetType, targetId, eventKey, content, null);
+    }
+
+    public static Notification create(Long receiverId, NotificationType type, NotificationTargetType targetType,
+                                      Long targetId, String eventKey, String content, String context) {
+        return new Notification(receiverId, type, targetType, targetId, eventKey, content, context);
     }
 
     public boolean isRead() {

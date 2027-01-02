@@ -511,7 +511,7 @@ export interface paths {
         head?: never;
         /**
          * 참여 신청 수락·거절
-         * @description 방장의 결정을 신청자에게 알립니다. 수락하면 모집 멤버로 추가하고 정원이 차면 모집을 마감합니다.
+         * @description 수락 시 신청자의 현재 나이·성별을 확인합니다. 조건이 맞지 않으면 403을 반환하고 신청은 대기 상태로 유지합니다. 수락하면 멤버로 추가하고 정원이 차면 모집을 마감합니다. 거절 시에는 조건을 확인하지 않습니다.
          */
         patch: operations["respondToRecruitmentApplication"];
         trace?: never;
@@ -611,7 +611,7 @@ export interface paths {
         get: operations["getRecruitment"];
         /**
          * 동행 모집글 수정
-         * @description 여행지나 기간을 변경하면 대기 신청이 취소됩니다. 수락된 멤버가 있으면 여행지와 기간은 변경할 수 없습니다.
+         * @description 여행지·기간·나이·성별 조건을 변경하면 대기 신청이 취소됩니다. 수락된 멤버가 있으면 여행지와 기간은 변경할 수 없습니다.
          */
         put: operations["updateRecruitment"];
         post?: never;
@@ -636,8 +636,8 @@ export interface paths {
         get: operations["listReceivedRecruitmentApplications"];
         put?: never;
         /**
-         * 채팅방에서 참여 신청
-         * @description 모집글 ID와 로그인한 회원으로 기존 1:1 채팅방을 찾습니다. 해당 방에 참여 중인 문의자만 신청할 수 있습니다.
+         * 모집글 또는 채팅방에서 참여 신청
+         * @description 기존 채팅방에서도 신청 시점의 나이·성별 조건을 확인합니다. 모집글에서 직접 신청하면 필요할 때 방을 열고 신청 알림만 보냅니다.
          */
         post: operations["applyForRecruitment"];
         delete?: never;
@@ -1788,6 +1788,8 @@ export interface components {
              * @example Someone started a conversation about your recruitment.
              */
             content: string;
+            /** @description 알림 생성 당시 모집글 제목. 제목이 없으면 null */
+            context: string | null;
             /**
              * Format: date-time
              * @description 알림 생성 시각. UTC 기준
@@ -1957,7 +1959,7 @@ export interface components {
             /** Format: int64 */
             roomId: number;
             /**
-             * @description CONDITIONS_CHANGED는 여행지·기간 변경으로 취소된 신청, CLOSED는 여행 확정으로 마감된 신청입니다.
+             * @description CONDITIONS_CHANGED는 여행지·기간·나이·성별 조건 변경으로 취소된 신청, CLOSED는 여행 확정으로 마감된 신청입니다.
              * @enum {string}
              */
             status:
@@ -2030,6 +2032,13 @@ export interface components {
             roomId: number | null;
         };
         RecruitmentProfileResponse: {
+            /**
+             * Format: int32
+             * @description 만 나이 기준 연령대의 시작값 (예: 20대는 20). 생년월일 미등록 시 null
+             */
+            ageDecade: number | null;
+            /** @description 성별. 미등록 시 null */
+            gender: components["schemas"]["Gender"] | null;
             nickname: string;
             profileImageUrl: string | null;
             /** Format: int64 */
@@ -3017,7 +3026,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ApiProblem"];
             };
         };
-        /** @description 400: USER_NICKNAME_REQUIRED, USER_NICKNAME_TOO_LONG, USER_NICKNAME_INVALID, USER_PROFILE_IMAGE_URL_TOO_LONG, USER_PROFILE_IMAGE_URL_INVALID, USER_PROFILE_IMAGE_INVALID, USER_BIRTH_YEAR_INVALID, USER_BIRTH_DATE_INVALID 또는 Spring 요청 오류. 허용 필드는 nickname·profileImageUrl·gender·birthYear·birthDate이며 보호 필드와 잘못된 JSON 타입은 거절 */
+        /** @description 400: USER_NICKNAME_REQUIRED, USER_NICKNAME_TOO_LONG, USER_NICKNAME_INVALID, USER_PROFILE_IMAGE_URL_TOO_LONG, USER_PROFILE_IMAGE_URL_INVALID, USER_PROFILE_IMAGE_INVALID, USER_BIRTH_YEAR_INVALID, USER_BIRTH_DATE_INVALID 또는 Spring 요청 오류. 허용 필드는 nickname·profileImageUrl·gender·birthYear·birthDate·profileSetupSeen이며 보호 필드와 잘못된 JSON 타입은 거절 */
         UserProfileBadRequest: {
             headers: {
                 [name: string]: unknown;
@@ -3641,9 +3650,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
             500: components["responses"]["InternalServerError"];
-            503: components["responses"]["AuthenticationUnavailable"];
         };
     };
     listMyNotifications: {
@@ -4238,7 +4245,10 @@ export interface operations {
     };
     applyForRecruitment: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 모집글에서 직접 신청할 때만 true */
+                fromPost?: boolean;
+            };
             header?: never;
             path: {
                 /** @description 모집글 ID */
@@ -4258,7 +4268,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description 해당 모집글의 채팅방에 참여 중인 문의자가 아니거나 모집에서 내보낸 회원 */
+            /** @description 채팅방 미참여, 모집 조건 불일치 또는 내보내진 회원 */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -5591,7 +5601,7 @@ export const apiRoutes = {
     listDestinations: {
         method: "get",
         path: "/api/destinations",
-        auth: "required",
+        auth: "none",
         csrf: false,
         responses: { "200": true },
     },

@@ -87,13 +87,13 @@ public class RecruitmentService {
         recruitment.requireOwner(userId);
         requireActiveDestination(command.destinationId());
         LocalDate today = LocalDate.now(KOREA_ZONE);
-        boolean planChanged = recruitment.update(userId, command.destinationId(),
+        boolean conditionsChanged = recruitment.update(userId, command.destinationId(),
                 new TravelPeriod(command.startDate(), command.endDate()), command.capacity(),
                 command.preferredMinAge(), command.preferredMaxAge(), command.preferredGender(),
                 command.title(), command.description(), command.travelStyle(), today);
         recruitmentRepository.save(recruitment);
-        if (planChanged) {
-            eventPublisher.publishEvent(new RecruitmentPlanChanged(recruitmentId));
+        if (conditionsChanged) {
+            eventPublisher.publishEvent(new RecruitmentPlanChanged(recruitmentId, recruitment.getTitle()));
         }
         return findDetail(userId, recruitmentId, today);
     }
@@ -122,7 +122,7 @@ public class RecruitmentService {
         long tripId = tripService.create(userId, command, memberIds);
         recruitment.confirm(userId, tripId, today);
         recruitmentRepository.save(recruitment);
-        eventPublisher.publishEvent(new RecruitmentConfirmed(recruitmentId, tripId, memberIds));
+        eventPublisher.publishEvent(new RecruitmentConfirmed(recruitmentId, tripId, memberIds, recruitment.getTitle()));
         return tripId;
     }
 
@@ -132,10 +132,17 @@ public class RecruitmentService {
         Recruitment recruitment = lockRecruitment(recruitmentId);
         recruitment.requireHost(userId);
         requireActiveUsers(userId, List.of(memberUserId));
+        LocalDate today = LocalDate.now(KOREA_ZONE);
+        if (recruitment.hasParticipationConditions()) {
+            RecruitmentDetailResult.Viewer applicant = recruitmentQueryRepository.findViewer(memberUserId, recruitmentId);
+            if (applicant == null) {
+                throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_MEMBER_UNAVAILABLE);
+            }
+            recruitment.requireParticipationConditions(applicant.birthDate(), applicant.gender(), today);
+        }
         RecruitmentMember existing = recruitmentMemberRepository
                 .findByUserIdAndRecruitmentId(memberUserId, recruitmentId).orElse(null);
-        RecruitmentMember member = RecruitmentMember.join(recruitment, userId, memberUserId, existing,
-                LocalDate.now(KOREA_ZONE));
+        RecruitmentMember member = RecruitmentMember.join(recruitment, userId, memberUserId, existing, today);
         saveMember(recruitment, member);
     }
 
@@ -161,7 +168,7 @@ public class RecruitmentService {
         recruitmentMemberRepository.save(member);
         recruitmentRepository.save(recruitment);
         eventPublisher.publishEvent(new RecruitmentMemberChanged(recruitment.getId(), recruitment.getHostId(),
-                member.getUserId(), member.getStatus()));
+                member.getUserId(), member.getStatus(), recruitment.getTitle()));
     }
 
     public List<RecruitmentMemberResult> findMembersForHost(long userId, long recruitmentId) {

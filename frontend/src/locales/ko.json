@@ -724,6 +724,8 @@
         "appearance": "화면",
         "account": "계정",
         "profile": "프로필",
+        "genderHint": "등록한 성별은 동행 프로필에 표시돼요.",
+        "birthdayHint": "동행 프로필에는 연령대만 표시돼요.",
         "basicInformation": "기본 정보",
         "nickname": "닉네임",
         "email": "이메일",
@@ -1013,8 +1015,8 @@
                 "content": "방장이 신청을 거절했어요."
             },
             "planChanged": {
-                "title": "여행 조건 변경",
-                "content": "여행지나 기간이 바뀌어 신청이 취소됐어요."
+                "title": "모집 조건 변경",
+                "content": "모집 조건이 바뀌어 참여 신청이 취소됐어요."
             },
             "memberLeft": {
                 "title": "멤버 참여 취소",
@@ -1036,6 +1038,19 @@
         "loadMore": "더 보기"
     },
     "recruit": {
+        "underTen": "10세 미만",
+        "ageDecade": "{{decade}}대",
+        "eligibility": {
+            "missingBoth": "참여하려면 생년월일과 성별을 등록해 주세요.",
+            "missingAge": "참여하려면 생년월일을 등록해 주세요.",
+            "missingGender": "참여하려면 성별을 등록해 주세요.",
+            "wrongGender": "모집글의 성별 조건에 맞지 않아요.",
+            "wrongAge": "모집글의 나이 조건에 맞지 않아요.",
+            "changed": "모집 조건이 바뀌어 신청이 취소됐어요. 새 조건에 맞으면 다시 신청할 수 있어요.",
+            "unavailable": "현재 모집 조건에 맞지 않아 수락할 수 없어요.",
+            "complete": "필수 정보 등록하기",
+            "existing": "기존 대화는 계속할 수 있어요."
+        },
         "progress": "동행 모집글 작성 단계",
         "askReview": "모집 내용을 확인해 주세요.",
         "askCapacity": "몇 명이 함께 떠나시나요?",
@@ -1125,6 +1140,9 @@
         "choosePlace": "목록에서 여행지를 선택해 주세요.",
         "badDates": "종료일을 출발일과 같거나 늦게 선택해 주세요.",
         "retryCatalog": "여행지 다시 불러오기",
+        "boardFailed": "모집글과 여행지를 불러오지 못했어요.",
+        "postsFailed": "모집글을 불러오지 못했어요.",
+        "retryLater": "잠시 후 다시 시도해 주세요.",
         "empty": "조건에 맞는 모집글이 없어요.",
         "prev": "이전",
         "next": "다음",
@@ -1176,14 +1194,14 @@
         "delete": "모집글 삭제",
         "confirm": "여행 확정",
         "leaveRoom": "채팅방 나가기",
-        "changePlan": "여행 조건 변경",
+        "changePlan": "모집 조건 변경",
         "warning": {
             "remove": "<subject/>님은 이 모집글에 다시 신청할 수 없어요.",
             "leave": "<subject/> 참여를 취소할까요? 나중에 다시 신청할 수 있어요.",
             "delete": "<subject/> 모집글을 삭제하면 대기 신청도 마감돼요.",
             "confirm": "모집을 종료하고 여행을 확정하겠습니다.",
             "leaveRoom": "<subject/> 채팅방에서 나갈까요? 모집 멤버 자격은 유지돼요.",
-            "changePlan": "<subject/>의 여행지나 기간을 바꾸면 대기 중인 신청이 취소돼요."
+            "changePlan": "<subject/>의 여행지, 기간, 나이 또는 성별 조건을 바꾸면 대기 중인 신청이 취소돼요."
         },
         "conditionMismatch": "모집 조건에 맞지 않아요.",
         "REMOVED": "방장이 내보낸 모집글에는 다시 신청할 수 없어요.",
@@ -1207,7 +1225,7 @@
             "ACCEPTED": "참여 수락",
             "REJECTED": "참여 신청 거절",
             "WITHDRAWN": "신청 취소됨",
-            "CONDITIONS_CHANGED": "여행 조건이 바뀌어 신청이 취소됐어요. 글을 확인하고 다시 신청하세요."
+            "CONDITIONS_CHANGED": "모집 조건이 바뀌어 신청이 취소됐어요. 글을 확인하고 다시 신청하세요."
         },
         "adjustFilters": "다른 탭을 선택하거나 필터를 초기화해 보세요"
     }

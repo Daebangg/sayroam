@@ -15,7 +15,7 @@ public record RecruitmentApplicationResponse(
                 types = {"integer", "null"}, format = "int64")
         Long outcomeMessageId,
         RecruitmentProfileResponse applicant,
-        @Schema(description = "CONDITIONS_CHANGED는 여행지·기간 변경으로 취소된 신청, CLOSED는 여행 확정으로 마감된 신청입니다.")
+        @Schema(description = "CONDITIONS_CHANGED는 여행지·기간·나이·성별 조건 변경으로 취소된 신청, CLOSED는 여행 확정으로 마감된 신청입니다.")
         RecruitmentApplication.Status status
 ) {
     public static RecruitmentApplicationResponse from(RecruitmentApplicationResult result) {

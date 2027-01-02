@@ -353,6 +353,7 @@ export default function App() {
                     <Outlet
                         context={{
                             onOpenAuth: openAuth,
+                            onRequireLogin: requireLogin,
                             onSuccess: (text: string) =>
                                 setToast({ id: ++toastSequence.current, text }),
                             tripPlanDraft: auth.user ? tripPlanDraft : undefined,

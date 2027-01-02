@@ -9,6 +9,11 @@ public record CreateNotificationCommand(
         NotificationTargetType targetType,
         Long targetId,
         String eventKey,
-        String content
+        String content,
+        String context
 ) {
+    public CreateNotificationCommand(Long receiverId, NotificationType type, NotificationTargetType targetType,
+                                     Long targetId, String eventKey, String content) {
+        this(receiverId, type, targetType, targetId, eventKey, content, null);
+    }
 }
