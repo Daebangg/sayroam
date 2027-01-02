@@ -107,7 +107,6 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, open, ...panel
             icon: "journey-list",
             label: t("recruit.detail"),
             onSelect: () => {
-                panel.onClose();
                 if (!isRecruitmentDetail(location, post.recruitmentId))
                     void navigate(links.link("post", post.recruitmentId));
             },
