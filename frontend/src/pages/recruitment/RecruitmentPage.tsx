@@ -220,6 +220,10 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
         if (scroll.current) scroll.current.scrollTop = positionRef.current.top;
     }, [list, positionRef]);
     const { loadMore, hasNext, loading, error } = result;
+    function retryBoard() {
+        if (error) result.retry();
+        if (catalog.error) catalog.retry();
+    }
     useEffect(() => {
         const node = more.current;
         if (!node || !hasNext || loading || error) return;
@@ -283,20 +287,45 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
                 aria-label={t("recruit.title")}
                 tabIndex={0}
             >
-                {catalog.error && (
-                    <Button variant="plain" onClick={catalog.retry}>
+                {posts.length > 0 && catalog.error && (
+                    <Button
+                        variant="ghost"
+                        className="recruit-catalog-retry"
+                        onClick={catalog.retry}
+                    >
+                        <Icon name="pin" />
                         {t("recruit.retryCatalog")}
                     </Button>
                 )}
-                {!posts.length && error ? (
-                    <QueryState {...result} />
-                ) : !loading && posts.length === 0 ? (
+                {!loading && posts.length === 0 ? (
                     <div className="matching-filter-empty roam-filter-empty" role="status">
                         <div className="matching-filter-empty__illustration" aria-hidden="true">
                             <Icon name="search" />
                         </div>
-                        <h3>{t("recruit.empty")}</h3>
-                        <p>{t("recruit.adjustFilters")}</p>
+                        {error ? (
+                            <>
+                                <h3>
+                                    {error === "failed"
+                                        ? t(
+                                              catalog.error
+                                                  ? "recruit.boardFailed"
+                                                  : "recruit.postsFailed",
+                                          )
+                                        : t(`recruit.${error}`)}
+                                </h3>
+                                <p>{t("recruit.retryLater")}</p>
+                            </>
+                        ) : (
+                            <>
+                                <h3>{t("recruit.empty")}</h3>
+                                <p>{t("recruit.adjustFilters")}</p>
+                            </>
+                        )}
+                        {(error || catalog.error) && (
+                            <Button variant="outline" onClick={retryBoard}>
+                                {t(error ? "recruit.retry" : "recruit.retryCatalog")}
+                            </Button>
+                        )}
                     </div>
                 ) : (
                     <ul

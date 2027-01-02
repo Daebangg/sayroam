@@ -10612,6 +10612,10 @@ div.trip-chat__notice .ui-button-plain {
     min-height: 100%;
     overflow: visible;
 }
+.recruit-board .recruit-catalog-retry {
+    display: flex;
+    margin: 0 auto var(--space-2);
+}
 .recruit-more {
     height: 1px;
 }
