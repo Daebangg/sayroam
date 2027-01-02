@@ -63,6 +63,7 @@ public class RecruitmentApplicationService {
         RecruitmentChat chat = recruitmentChatService.chatForApplication(post, viewer, today, fromPost);
         RecruitmentApplication application = RecruitmentApplication.apply(
                 userId, post, chat, viewer.memberStatus(), viewer.pending(), today);
+        post.requireParticipationConditions(viewer.birthDate(), viewer.gender(), today);
         long messageId = chatMessageService.send(chat.getRoomId(), userId, UUID.randomUUID().toString(),
                 "동행 참여 신청").messageId();
         application.attachMessage(messageId);
@@ -136,7 +137,7 @@ public class RecruitmentApplicationService {
         for (RecruitmentApplication application : pending) {
             application.cancelForPlanChange();
             notifyApplication(application.getApplicantId(), application.getId(), NotificationType.RECRUITMENT_PLAN_CHANGED,
-                    "The destination or travel dates changed. Please review the post and apply again.", title);
+                    "The recruitment conditions changed. Please review the post and apply again.", title);
         }
     }
 

@@ -4,6 +4,7 @@ import {
     profileFacts,
     type PreviewIdentity,
 } from "./previewEligibility";
+import { recruitmentConditionsChanged } from "./recruitmentConditions";
 import { createPreviewInbox } from "./previewInbox";
 import type {
     Application,
@@ -481,15 +482,7 @@ export function createRecruitmentPreview(example: string | null = null) {
             if (!id) return add(body, me);
             const item = get(id);
             const post = item.detail.recruitment;
-            if (
-                post.preferredMinAge !== (body.preferredMinAge ?? null) ||
-                post.preferredMaxAge !== (body.preferredMaxAge ?? null) ||
-                post.preferredGender !== (body.preferredGender ?? null) ||
-                post.destinationId !== body.destinationId ||
-                post.startDate !== body.startDate ||
-                post.endDate !== body.endDate
-            )
-                closePending(id, "CONDITIONS_CHANGED");
+            if (recruitmentConditionsChanged(post, body)) closePending(id, "CONDITIONS_CHANGED");
             const { description, ...fields } = body;
             Object.assign(post, fields, {
                 destinationName: places.find((p) => p.id === body.destinationId)?.name,

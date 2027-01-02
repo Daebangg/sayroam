@@ -1015,8 +1015,8 @@
                 "content": "방장이 신청을 거절했어요."
             },
             "planChanged": {
-                "title": "여행 조건 변경",
-                "content": "여행지나 기간이 바뀌어 신청이 취소됐어요."
+                "title": "모집 조건 변경",
+                "content": "모집 조건이 바뀌어 참여 신청이 취소됐어요."
             },
             "memberLeft": {
                 "title": "멤버 참여 취소",
@@ -1194,14 +1194,14 @@
         "delete": "모집글 삭제",
         "confirm": "여행 확정",
         "leaveRoom": "채팅방 나가기",
-        "changePlan": "여행 조건 변경",
+        "changePlan": "모집 조건 변경",
         "warning": {
             "remove": "<subject/>님은 이 모집글에 다시 신청할 수 없어요.",
             "leave": "<subject/> 참여를 취소할까요? 나중에 다시 신청할 수 있어요.",
             "delete": "<subject/> 모집글을 삭제하면 대기 신청도 마감돼요.",
             "confirm": "모집을 종료하고 여행을 확정하겠습니다.",
             "leaveRoom": "<subject/> 채팅방에서 나갈까요? 모집 멤버 자격은 유지돼요.",
-            "changePlan": "<subject/>의 여행지나 기간을 바꾸면 대기 중인 신청이 취소돼요."
+            "changePlan": "<subject/>의 여행지, 기간, 나이 또는 성별 조건을 바꾸면 대기 중인 신청이 취소돼요."
         },
         "conditionMismatch": "모집 조건에 맞지 않아요.",
         "REMOVED": "방장이 내보낸 모집글에는 다시 신청할 수 없어요.",
@@ -1225,7 +1225,7 @@
             "ACCEPTED": "참여 수락",
             "REJECTED": "참여 신청 거절",
             "WITHDRAWN": "신청 취소됨",
-            "CONDITIONS_CHANGED": "여행 조건이 바뀌어 신청이 취소됐어요. 글을 확인하고 다시 신청하세요."
+            "CONDITIONS_CHANGED": "모집 조건이 바뀌어 신청이 취소됐어요. 글을 확인하고 다시 신청하세요."
         },
         "adjustFilters": "다른 탭을 선택하거나 필터를 초기화해 보세요"
     }

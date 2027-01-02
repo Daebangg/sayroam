@@ -102,7 +102,7 @@
 | `RECRUITMENT_APPLIED` | 방장 | 새 신청 접수 |
 | `RECRUITMENT_ACCEPTED` | 신청자 | 신청 수락과 멤버 등록 |
 | `RECRUITMENT_REJECTED` | 신청자 | 신청 거절 |
-| `RECRUITMENT_PLAN_CHANGED` | 신청자 | 여행지·기간 변경에 따른 대기 신청 취소 |
+| `RECRUITMENT_PLAN_CHANGED` | 신청자 | 여행지·기간·나이·성별 조건 변경에 따른 대기 신청 취소 |
 
 ### 모집 멤버 변경과 여행 확정
 

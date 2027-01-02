@@ -24,6 +24,7 @@ import {
 } from "@/components/features/matching/MatchingFormSteps";
 import { formatDateRange } from "@/i18n/locale";
 import { TravelStyleChoices } from "@/components/features/matching/TravelStyleChoices";
+import { recruitmentConditionsChanged } from "@/data/recruitmentConditions";
 import { profileStyleCodes, profileStyleQuestions } from "@/data/profileStyle";
 import type { Destination, Detail, Draft } from "@/hooks/recruitment.types";
 import {
@@ -137,19 +138,15 @@ function DraftForm({
     const update = (patch: Partial<Required<Draft>>) =>
         setDraft((current) => ({ ...current, ...patch }));
     const actions = useRecruitmentActions();
-    const planChanged =
-        post &&
-        (post.destinationId !== draft.destinationId ||
-            post.startDate !== draft.startDate ||
-            post.endDate !== draft.endDate);
     const [anyAge, setAnyAge] = useState(
         post?.preferredMinAge == null && post?.preferredMaxAge == null,
     );
+    const preferredMinAge = anyAge ? null : draft.preferredMinAge;
+    const preferredMaxAge = anyAge ? null : draft.preferredMaxAge;
+    const conditionsChanged =
+        post && recruitmentConditionsChanged(post, { ...draft, preferredMinAge, preferredMaxAge });
     const badAge =
-        !anyAge &&
-        draft.preferredMinAge != null &&
-        draft.preferredMaxAge != null &&
-        draft.preferredMinAge > draft.preferredMaxAge;
+        preferredMinAge != null && preferredMaxAge != null && preferredMinAge > preferredMaxAge;
     function isAnswered(key: (typeof questions)[number]) {
         switch (key) {
             case "destination":
@@ -173,10 +170,7 @@ function DraftForm({
     const firstMissing = questions.findIndex((key) => !isAnswered(key));
     const invalid = firstMissing !== -1;
     const canContinue = isAnswered(question);
-    const ageCondition = useAgeCondition(
-        anyAge ? null : (draft.preferredMinAge ?? null),
-        anyAge ? null : (draft.preferredMaxAge ?? null),
-    );
+    const ageCondition = useAgeCondition(preferredMinAge, preferredMaxAge);
     const minAge = draft.preferredMinAge ?? 0;
     const maxAge = draft.preferredMaxAge ?? Math.max(100, minAge);
     const title =
@@ -217,7 +211,7 @@ function DraftForm({
     const group = progress.findLastIndex(({ start }) => start <= step);
     function advance() {
         if (step === lastStep) {
-            if (!planChanged) save();
+            if (!conditionsChanged) save();
             return;
         }
         if (step + 1 === lastStep && invalid) {
@@ -251,8 +245,8 @@ function DraftForm({
                 ...draft,
                 title: draft.title.trim(),
                 description: draft.description.trim(),
-                preferredMinAge: anyAge ? null : draft.preferredMinAge,
-                preferredMaxAge: anyAge ? null : draft.preferredMaxAge,
+                preferredMinAge,
+                preferredMaxAge,
             },
             (result) => {
                 const id = result.recruitment.recruitmentId;
@@ -650,7 +644,7 @@ function DraftForm({
                                             {t(`recruit.${actions.error}`)}
                                         </p>
                                     )}
-                                    {planChanged ? (
+                                    {conditionsChanged ? (
                                         <ConfirmAction
                                             action="changePlan"
                                             subject={draft.title}

@@ -1015,8 +1015,8 @@
                 "content": "The host declined your application."
             },
             "planChanged": {
-                "title": "Travel plans changed",
-                "content": "Your application was cancelled because the dates or destination changed."
+                "title": "Trip requirements changed",
+                "content": "Your application was cancelled because the trip requirements changed."
             },
             "memberLeft": {
                 "title": "Member left",
@@ -1194,14 +1194,14 @@
         "delete": "Delete post",
         "confirm": "Confirm trip",
         "leaveRoom": "Leave chat",
-        "changePlan": "Change travel plans",
+        "changePlan": "Change trip requirements",
         "warning": {
             "remove": "<subject/> will no longer be able to apply to this post.",
             "leave": "Leave <subject/>? You can apply again later.",
             "delete": "Deleting <subject/> also closes pending applications.",
             "confirm": "Recruitment will close and the trip will be confirmed.",
             "leaveRoom": "Leave the chat for <subject/>? Group membership stays unchanged.",
-            "changePlan": "Changing the dates or destination of <subject/> cancels pending applications."
+            "changePlan": "Changing the destination, dates, age range or gender requirements for <subject/> cancels pending applications."
         },
         "conditionMismatch": "You don’t meet the requirements for this trip.",
         "REMOVED": "You were removed from this group and cannot reapply.",
@@ -1225,7 +1225,7 @@
             "ACCEPTED": "Accepted",
             "REJECTED": "Declined",
             "WITHDRAWN": "Withdrawn",
-            "CONDITIONS_CHANGED": "Travel plans changed. Review the post and apply again."
+            "CONDITIONS_CHANGED": "Trip requirements changed. Review the post and apply again."
         },
         "adjustFilters": "Try a different tab or reset your filters"
     }

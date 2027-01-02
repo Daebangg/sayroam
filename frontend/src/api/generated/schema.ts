@@ -511,7 +511,7 @@ export interface paths {
         head?: never;
         /**
          * 참여 신청 수락·거절
-         * @description 방장의 결정을 신청자에게 알립니다. 수락하면 모집 멤버로 추가하고 정원이 차면 모집을 마감합니다.
+         * @description 수락 시 신청자의 현재 나이·성별을 확인합니다. 조건이 맞지 않으면 403을 반환하고 신청은 대기 상태로 유지합니다. 수락하면 멤버로 추가하고 정원이 차면 모집을 마감합니다. 거절 시에는 조건을 확인하지 않습니다.
          */
         patch: operations["respondToRecruitmentApplication"];
         trace?: never;
@@ -611,7 +611,7 @@ export interface paths {
         get: operations["getRecruitment"];
         /**
          * 동행 모집글 수정
-         * @description 여행지나 기간을 변경하면 대기 신청이 취소됩니다. 수락된 멤버가 있으면 여행지와 기간은 변경할 수 없습니다.
+         * @description 여행지·기간·나이·성별 조건을 변경하면 대기 신청이 취소됩니다. 수락된 멤버가 있으면 여행지와 기간은 변경할 수 없습니다.
          */
         put: operations["updateRecruitment"];
         post?: never;
@@ -637,7 +637,7 @@ export interface paths {
         put?: never;
         /**
          * 모집글 또는 채팅방에서 참여 신청
-         * @description 기본은 참여 중인 채팅방에서 신청합니다. 모집글에서 직접 신청하면 필요할 때 방을 열고 신청 알림만 보냅니다.
+         * @description 기존 채팅방에서도 신청 시점의 나이·성별 조건을 확인합니다. 모집글에서 직접 신청하면 필요할 때 방을 열고 신청 알림만 보냅니다.
          */
         post: operations["applyForRecruitment"];
         delete?: never;
@@ -1959,7 +1959,7 @@ export interface components {
             /** Format: int64 */
             roomId: number;
             /**
-             * @description CONDITIONS_CHANGED는 여행지·기간 변경으로 취소된 신청, CLOSED는 여행 확정으로 마감된 신청입니다.
+             * @description CONDITIONS_CHANGED는 여행지·기간·나이·성별 조건 변경으로 취소된 신청, CLOSED는 여행 확정으로 마감된 신청입니다.
              * @enum {string}
              */
             status:
@@ -4268,7 +4268,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description 채팅방 미참여, 채팅 조건 불일치 또는 내보내진 회원 */
+            /** @description 채팅방 미참여, 모집 조건 불일치 또는 내보내진 회원 */
             403: {
                 headers: {
                     [name: string]: unknown;

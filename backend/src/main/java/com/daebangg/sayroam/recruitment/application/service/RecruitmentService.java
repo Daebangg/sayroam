@@ -87,12 +87,12 @@ public class RecruitmentService {
         recruitment.requireOwner(userId);
         requireActiveDestination(command.destinationId());
         LocalDate today = LocalDate.now(KOREA_ZONE);
-        boolean planChanged = recruitment.update(userId, command.destinationId(),
+        boolean conditionsChanged = recruitment.update(userId, command.destinationId(),
                 new TravelPeriod(command.startDate(), command.endDate()), command.capacity(),
                 command.preferredMinAge(), command.preferredMaxAge(), command.preferredGender(),
                 command.title(), command.description(), command.travelStyle(), today);
         recruitmentRepository.save(recruitment);
-        if (planChanged) {
+        if (conditionsChanged) {
             eventPublisher.publishEvent(new RecruitmentPlanChanged(recruitmentId, recruitment.getTitle()));
         }
         return findDetail(userId, recruitmentId, today);
@@ -132,10 +132,17 @@ public class RecruitmentService {
         Recruitment recruitment = lockRecruitment(recruitmentId);
         recruitment.requireHost(userId);
         requireActiveUsers(userId, List.of(memberUserId));
+        LocalDate today = LocalDate.now(KOREA_ZONE);
+        if (recruitment.hasParticipationConditions()) {
+            RecruitmentDetailResult.Viewer applicant = recruitmentQueryRepository.findViewer(memberUserId, recruitmentId);
+            if (applicant == null) {
+                throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_MEMBER_UNAVAILABLE);
+            }
+            recruitment.requireParticipationConditions(applicant.birthDate(), applicant.gender(), today);
+        }
         RecruitmentMember existing = recruitmentMemberRepository
                 .findByUserIdAndRecruitmentId(memberUserId, recruitmentId).orElse(null);
-        RecruitmentMember member = RecruitmentMember.join(recruitment, userId, memberUserId, existing,
-                LocalDate.now(KOREA_ZONE));
+        RecruitmentMember member = RecruitmentMember.join(recruitment, userId, memberUserId, existing, today);
         saveMember(recruitment, member);
     }
 

@@ -21,6 +21,7 @@ import com.daebangg.sayroam.recruitment.domain.RecruitmentApplication.Status;
 import com.daebangg.sayroam.recruitment.domain.error.RecruitmentErrorCode;
 import com.daebangg.sayroam.room.application.service.RoomService;
 import com.daebangg.sayroam.support.DatabaseIntegrationTest;
+import com.daebangg.sayroam.user.domain.Gender;
 import com.daebangg.sayroam.user.domain.Role;
 import com.daebangg.sayroam.user.domain.User;
 import com.daebangg.sayroam.user.infrastructure.persistence.UserJpaRepository;
@@ -237,6 +238,75 @@ class RecruitmentApplicationServiceTest extends DatabaseIntegrationTest {
     }
 
     @Test
+    void 기존_대화는_유지하되_채팅과_모집글에서_신청할_때_현재_조건을_검사한다() throws Exception {
+        recruitmentService.update(host, postId, restricted());
+        flush();
+        mvc.perform(post(APPLICATIONS, postId).with(as(guest)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("RECRUITMENT_CHAT_AGE_MISMATCH"));
+        jdbc.update("update users set birth_date = ?, gender = 'MALE' where id = ?", today.minusYears(25), guest);
+        mvc.perform(post(APPLICATIONS, postId).param("fromPost", "true").with(as(guest)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("RECRUITMENT_CHAT_GENDER_MISMATCH"));
+        assertThat(applicationService.findMine(guest)).isEmpty();
+        assertThat(notificationService.getSummary(host).totalCount()).isOne();
+        assertThat(recruitmentChatService.open(guest, postId).roomId()).isEqualTo(roomId);
+        assertThat(chatMessageService.findAfter(roomId, guest, 0L, 10)).isEmpty();
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void 수락_시_현재_프로필이_조건과_다르면_대기_상태로_남고_거절과_철회가_가능하다() throws Exception {
+        try {
+            recruitmentService.update(host, postId, restricted());
+            jdbc.update("update users set birth_date = ?, gender = 'FEMALE' where id = ?", today.minusYears(25), guest);
+            long id = applicationService.apply(guest, postId, false).applicationId();
+            jdbc.update("update users set birth_date = ? where id = ?", today.minusYears(24), guest);
+            mvc.perform(patch(APPLICATION, id).with(as(host)).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"status\":\"ACCEPTED\"}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("RECRUITMENT_CHAT_AGE_MISMATCH"));
+            assertThat(applicationService.find(guest, id).status()).isEqualTo(Status.PENDING);
+            assertThat(recruitmentService.findMembersForHost(host, postId)).isEmpty();
+            assertThat(chatMessageService.findAfter(roomId, guest, 0L, 10)).hasSize(1);
+            assertThat(notificationService.getSummary(guest).totalCount()).isZero();
+            assertThat(applicationService.respond(host, id, Decision.REJECTED).status()).isEqualTo(Status.REJECTED);
+
+            jdbc.update("update users set birth_date = ? where id = ?", today.minusYears(25), guest);
+            long retry = applicationService.apply(guest, postId, true).applicationId();
+            jdbc.update("update users set gender = null where id = ?", guest);
+            assertThatThrownBy(() -> applicationService.respond(host, retry, Decision.ACCEPTED))
+                    .isInstanceOfSatisfying(BusinessException.class, exception -> assertThat(exception.getErrorCode())
+                            .isEqualTo(RecruitmentErrorCode.RECRUITMENT_CHAT_GENDER_MISMATCH));
+            assertThat(applicationService.withdraw(guest, retry).status()).isEqualTo(Status.WITHDRAWN);
+        } finally {
+            cleanup(roomId);
+        }
+    }
+
+    @Test
+    void 나이와_성별_조건을_바꾸면_기존_멤버는_유지하고_대기자에게만_취소를_알린다() {
+        recruitmentService.update(host, postId, command(3, 3));
+        long accepted = applicationService.apply(guest, postId, false).applicationId();
+        applicationService.respond(host, accepted, Decision.ACCEPTED);
+        long pending = applicationService.apply(other, postId, true).applicationId();
+        recruitmentService.update(host, postId, restricted());
+        flush();
+        assertThat(applicationService.find(guest, accepted).status()).isEqualTo(Status.ACCEPTED);
+        assertThat(recruitmentService.findMembersForHost(host, postId)).singleElement()
+                .satisfies(member -> assertThat(member.member().userId()).isEqualTo(guest));
+        assertThat(applicationService.find(other, pending).status()).isEqualTo(Status.CONDITIONS_CHANGED);
+        assertAlert(other, pending, NotificationType.RECRUITMENT_PLAN_CHANGED);
+        assertThat(notificationService.getSummary(guest).totalCount()).isOne();
+    }
+
+    private SaveRecruitmentCommand restricted() {
+        var base = command(3, 3);
+        return new SaveRecruitmentCommand(base.destinationId(), base.startDate(), base.endDate(),
+                base.capacity(), 25, 29, Gender.FEMALE, base.title(), base.description(), base.travelStyle());
+    }
+
+    @Test
     void 직접_신청은_채팅_조건이_맞지_않으면_방과_알림을_남기지_않는다() throws Exception {
         var base = command(3, 2);
         var restricted = new SaveRecruitmentCommand(base.destinationId(), base.startDate(), base.endDate(),
@@ -389,16 +459,20 @@ class RecruitmentApplicationServiceTest extends DatabaseIntegrationTest {
                     .containsExactlyInAnyOrder(Status.ACCEPTED, Status.PENDING);
             assertThat(recruitmentService.findMembersForHost(host, postId)).hasSize(1);
         } finally {
-            jdbc.update("delete from notification where receiver_id in (?, ?, ?)", host, guest, other);
-            jdbc.update("delete from recruitment_application where room_id in (?, ?)", roomId, otherRoom);
-            jdbc.update("delete from recruitment_chat where recruitment_id = ?", postId);
-            jdbc.update("delete from recruitment_member where recruitment_id = ?", postId);
-            jdbc.update("delete from recruitment where id = ?", postId);
-            jdbc.update("delete from chat_message where room_id in (?, ?)", roomId, otherRoom);
-            jdbc.update("delete from room_member where room_id in (?, ?)", roomId, otherRoom);
-            jdbc.update("delete from room where id in (?, ?)", roomId, otherRoom);
-            jdbc.update("delete from users where id in (?, ?, ?)", host, guest, other);
+            cleanup(otherRoom);
         }
+    }
+
+    private void cleanup(long otherRoom) {
+        jdbc.update("delete from notification where receiver_id in (?, ?, ?)", host, guest, other);
+        jdbc.update("delete from recruitment_application where room_id in (?, ?)", roomId, otherRoom);
+        jdbc.update("delete from recruitment_chat where recruitment_id = ?", postId);
+        jdbc.update("delete from recruitment_member where recruitment_id = ?", postId);
+        jdbc.update("delete from recruitment where id = ?", postId);
+        jdbc.update("delete from chat_message where room_id in (?, ?)", roomId, otherRoom);
+        jdbc.update("delete from room_member where room_id in (?, ?)", roomId, otherRoom);
+        jdbc.update("delete from room where id in (?, ?)", roomId, otherRoom);
+        jdbc.update("delete from users where id in (?, ?, ?)", host, guest, other);
     }
 
     private boolean accept(CountDownLatch start, long id) throws InterruptedException {

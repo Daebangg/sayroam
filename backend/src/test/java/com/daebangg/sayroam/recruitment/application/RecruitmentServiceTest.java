@@ -116,7 +116,7 @@ class RecruitmentServiceTest {
     }
 
     @Test
-    void 여행지나_기간이_바뀐_경우에만_일정_변경을_알린다() {
+    void 여행지가_바뀌면_모집_조건_변경을_알린다() {
         lockPost();
         given(destinationService.isAvailable(7L)).willReturn(true);
         given(destinationService.isAvailable(8L)).willReturn(true);

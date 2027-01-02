@@ -128,7 +128,7 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, open, ...panel
         if (!request) continue;
         const { nickname: name } = request.applicant;
         const outcome = applicationOutcome(request, host, t);
-        const changed = links.preview && request.status === "CONDITIONS_CHANGED";
+        const changed = request.status === "CONDITIONS_CHANGED";
         const problem = changed
             ? t("recruit.eligibility.changed")
             : request.status === "PENDING" && issue
@@ -264,7 +264,11 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, open, ...panel
             {actions.error && (
                 <Toast
                     tone="error"
-                    message={t(`recruit.${actions.error}`)}
+                    message={
+                        host && actions.error === "conditionMismatch"
+                            ? t("recruit.eligibility.unavailable")
+                            : t(`recruit.${actions.error}`)
+                    }
                     onDismiss={actions.dismissError}
                 />
             )}

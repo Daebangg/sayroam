@@ -16,10 +16,10 @@ import java.util.List;
 @SecurityRequirement(name = "bearerAuth")
 public interface RecruitmentApplicationApi {
     @Operation(operationId = "applyForRecruitment", summary = "모집글 또는 채팅방에서 참여 신청",
-            description = "기본은 참여 중인 채팅방에서 신청합니다. 모집글에서 직접 신청하면 필요할 때 방을 열고 신청 알림만 보냅니다.")
+            description = "기존 채팅방에서도 신청 시점의 나이·성별 조건을 확인합니다. 모집글에서 직접 신청하면 필요할 때 방을 열고 신청 알림만 보냅니다.")
     @ApiResponse(responseCode = "201", description = "신청 완료")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
-    @ApiResponse(responseCode = "403", description = "채팅방 미참여, 채팅 조건 불일치 또는 내보내진 회원")
+    @ApiResponse(responseCode = "403", description = "채팅방 미참여, 모집 조건 불일치 또는 내보내진 회원")
     @ApiResponse(responseCode = "404", description = "모집글 없음")
     @ApiResponse(responseCode = "409", description = "중복 신청 또는 신청할 수 없는 상태")
     ResponseEntity<RecruitmentApplicationResponse> apply(
@@ -38,7 +38,8 @@ public interface RecruitmentApplicationApi {
             @Parameter(description = "참여 신청 ID") long applicationId);
 
     @Operation(operationId = "respondToRecruitmentApplication", summary = "참여 신청 수락·거절",
-            description = "방장의 결정을 신청자에게 알립니다. 수락하면 모집 멤버로 추가하고 정원이 차면 모집을 마감합니다.")
+            description = "수락 시 신청자의 현재 나이·성별을 확인합니다. 조건이 맞지 않으면 403을 반환하고 신청은 대기 상태로 유지합니다. "
+                    + "수락하면 멤버로 추가하고 정원이 차면 모집을 마감합니다. 거절 시에는 조건을 확인하지 않습니다.")
     @ApiResponse(responseCode = "200", description = "처리된 신청")
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")

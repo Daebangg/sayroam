@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Entity
@@ -100,7 +101,7 @@ public class Recruitment extends BaseTimeEntity {
                 title, description, travelStyle, today);
     }
 
-    /** 대기 신청을 취소해야 하는 여행지·기간 변경 여부를 반환한다. */
+    /** 대기 신청을 취소해야 하는 여행지·기간·나이·성별 조건 변경 여부를 반환한다. */
     public boolean update(long userId, long destinationId, TravelPeriod period, int capacity,
                           @Nullable Integer preferredMinAge, @Nullable Integer preferredMaxAge,
                           @Nullable Gender preferredGender, String title, String description,
@@ -108,12 +109,15 @@ public class Recruitment extends BaseTimeEntity {
         requireOwner(userId);
         ensureMutable(today);
         boolean planChanged = this.destinationId != destinationId || !this.period.equals(period);
+        boolean requirementsChanged = !Objects.equals(this.preferredMinAge, preferredMinAge)
+                || !Objects.equals(this.preferredMaxAge, preferredMaxAge)
+                || this.preferredGender != preferredGender;
         if (planChanged && memberCount > 1) {
             throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_PLAN_LOCKED);
         }
         setPost(destinationId, period, capacity, preferredMinAge, preferredMaxAge, preferredGender,
                 title, description, travelStyle == null ? getTravelStyle() : travelStyle, today);
-        return planChanged;
+        return planChanged || requirementsChanged;
     }
 
     public void delete(long userId, LocalDate today) {
@@ -215,6 +219,19 @@ public class Recruitment extends BaseTimeEntity {
 
     public Map<String, Integer> getTravelStyle() {
         return travelStyle.answers();
+    }
+
+    public boolean hasParticipationConditions() {
+        return preferredMinAge != null || preferredMaxAge != null || preferredGender != null;
+    }
+
+    public void requireParticipationConditions(@Nullable LocalDate birthDate, @Nullable Gender gender, LocalDate today) {
+        if (!matchesAge(birthDate, today)) {
+            throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_CHAT_AGE_MISMATCH);
+        }
+        if (!matchesGender(gender)) {
+            throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_CHAT_GENDER_MISMATCH);
+        }
     }
 
     public boolean matchesAge(@Nullable LocalDate birthDate, LocalDate today) {
