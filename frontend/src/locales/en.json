@@ -9,6 +9,7 @@
         "chat": "Chat",
         "matching": "Travel companions",
         "rooms": "Rooms",
+        "previousPage": "Back to previous page",
         "goHome": "Go to homepage",
         "home": "Go home",
         "main": "Main navigation",
@@ -41,25 +42,10 @@
         "descriptionSecond": "get ready for it all in one place.",
         "start": "Start your journey",
         "dashboard": {
-            "trips": "My trips",
-            "owner": "Created by me",
-            "member": "Joined",
-            "people": "{{count}} travelers",
-            "places": {
-                "busan": "Busan",
-                "jeju": "Jeju",
-                "seoul": "Seoul"
-            },
-            "tripTitles": {
-                "busan": "A weekend in the lanes of Busan",
-                "jeju": "A winter walk in eastern Jeju",
-                "seoul": "Seoul after dark"
-            },
-            "tripNotes": {
-                "busan": "Walk through Gamcheon on Saturday and visit Songdo Beach on Sunday morning.",
-                "jeju": "Explore eastern Jeju on foot, with a stop to rest in Sehwa.",
-                "seoul": "Have dinner at Gwangjang Market, then walk along Cheonggyecheon Stream."
-            }
+            "suggestions": "How about these trips?",
+            "all": "View all posts",
+            "empty": "No trips to suggest yet",
+            "emptyHint": "New travel companion posts will appear here."
         }
     },
     "auth": {
@@ -170,11 +156,11 @@
     "trips": {
         "heading": "My trips",
         "create": "Plan a new trip",
-        "swiss": "Hiking in Switzerland?",
+        "swiss": "Hiking the Swiss Alps",
         "italy": "A little southern Italy",
         "santorini": "Five days in Santorini",
-        "paris": "Five days in Paris, together!",
-        "bali": "A Bali workation together",
+        "paris": "Paris galleries and the Seine",
+        "bali": "Two weeks working in Bali",
         "jeju": "A slow weekend in Jeju",
         "untitled": "Untitled trip",
         "loading": "Loading your trips",
@@ -182,7 +168,18 @@
         "loadErrorDescription": "Check your connection and try again.",
         "retry": "Try again",
         "emptyTitle": "No trips yet",
-        "emptyDescription": "Create a trip to organize your schedule and places."
+        "emptyDescription": "Create a trip to organize your schedule and places.",
+        "busan": "Busan alleys and seaside walks",
+        "gyeongju": "A week in a Gyeongju hanok",
+        "seoul": "Seoul street food tour",
+        "jeonju": "An evening in Jeonju",
+        "suwon": "Suwon Fortress after dark",
+        "gangneung": "A working week in Gangneung",
+        "seogwipo": "Cherry blossoms in Seogwipo",
+        "explore": "Check your upcoming trips and plan your itinerary",
+        "tripSearch": "Trip or destination",
+        "searchResults": "{{count}} trips for “{{query}}”",
+        "noResults": "No trips match your search"
     },
     "tripDetail": {
         "loading": "Loading your trip",
@@ -308,7 +305,6 @@
         "loadError": "Could not load chats.",
         "empty": "You have no chats yet.",
         "heading": "My rooms",
-        "create": "Create a room",
         "swiss": "Mount Fuji hiking team",
         "swissMessage": "I added three places to stay.",
         "italy": "Planning for Italy",
@@ -472,10 +468,18 @@
         "signedIn": "{{nickname}}"
     },
     "pageState": {
+        "badRequest": {
+            "label": "400",
+            "title": "We couldn’t process this request"
+        },
+        "forbidden": {
+            "label": "403",
+            "title": "You can’t view this page"
+        },
         "notFound": {
             "label": "404",
             "title": "This page is off the map",
-            "description": "The address may have changed, or this page is no longer here. Head home to continue your journey."
+            "description": "This page may have moved or been removed"
         },
         "error": {
             "label": "Error",
@@ -487,18 +491,22 @@
             "title": "Getting your journey ready",
             "description": "We’re loading the page. This should only take a moment."
         },
-        "home": "Back to home",
+        "home": "Go to homepage",
         "retry": "Try again",
         "serverError": {
-            "label": "Server error",
+            "label": "500 Server error",
             "title": "Something went wrong on the server",
-            "description": "Please try again shortly. If the problem continues, come back later."
+            "description": "Please try again in a moment"
         }
     },
     "mockup": {
-        "inboxRecipient": "Notification recipient",
-        "myInbox": "My inbox",
-        "recipientInbox": "{{name}}’s inbox",
+        "recruitmentState": "Recruitment page state",
+        "recruitmentExamples": {
+            "normal": "Default view",
+            "api-error": "API failure",
+            "posts-error": "Posts failed",
+            "catalog-error": "Places failed"
+        },
         "chat": {
             "back": "Back to chat list",
             "search": "Search names or trips",
@@ -513,14 +521,10 @@
         "toolbar": "Design preview",
         "screen": "Choose a screen",
         "screens": {
-            "welcome": "Welcome",
-            "onboarding": "Onboarding",
+            "errors": "Error pages",
             "profile-setup": "Initial profile setup",
             "home": "Home",
             "trips": "Trips",
-            "rooms": "My rooms",
-            "notifications": "Notification inbox",
-            "chat-list": "Chat · Conversations",
             "recruitments": "Travel companions"
         },
         "destination": "Destination",
@@ -550,16 +554,11 @@
         "myRooms": "My travel rooms",
         "popular": "Popular",
         "viewTrips": "View all trips",
-        "viewRooms": "View all rooms",
         "showTrip": "Show {{title}}",
-        "unsave": "Remove {{title}} bookmark",
         "unread": "{{count}} unread messages",
-        "sampleData": "Trips, companions and messages are sample content for this design preview.",
         "guideTitle": "A journey made together",
         "guideDescription": "Choose a destination, plan your days and meet people who share your journey. This design preview does not provide live search, booking, saving or chat.",
-        "tripPreviewDescription": "Explore the dates and group size, and imagine your next journey together. Trip details and participation are design previews.",
         "confirm": "Got it",
-        "explore": "Find your next adventure",
         "tripFilters": "Trip categories",
         "filters": {
             "all": "All",
@@ -567,16 +566,10 @@
             "overseas": "Abroad",
             "workation": "Workation"
         },
-        "searchResults": "{{count}} sample trips for “{{query}}”",
-        "noResults": "No sample trips match your search",
         "createTripDescription": "Choose where and when to go, then invite your travel companions. The trip planning flow is currently a design preview.",
         "together": "Better stories, together",
         "stayConnected": "Keep the travel stories going",
-        "roomPreviewDescription": "A place to share plans and stories with your travel companions. These messages are sample content; live chat is not connected.",
-        "createRoomDescription": "Preview the new room flow for your travel group. Live room creation will be connected separately.",
         "notificationsEmpty": "No new notifications yet. Your next travel updates will appear here.",
-        "continue": "Get started",
-        "onboardingDescription": "From planning to companions and itineraries. Get ready for your next journey with SayRoam.",
         "openPreviews": "Explore screen previews",
         "designDescription": "Blue and sand, layered into new journeys. Explore SayRoam screens and shared components in one place.",
         "tabs": "Navigation · filters",
@@ -590,6 +583,8 @@
             "trips": "Trips",
             "matching": "Find companions",
             "rooms": "My rooms",
+            "refresh": "Refresh",
+            "cloud-off": "Connection failed",
             "search": "Search",
             "bell": "Notifications",
             "profile": "Profile",
@@ -658,7 +653,6 @@
             "place-lodging": "Lodging",
             "place-restaurant": "Restaurant"
         },
-        "saveTrip": "Bookmark {{title}}",
         "customControls": "Travel controls",
         "avatars": {
             "title": "Default profile art",
@@ -692,7 +686,21 @@
         "noDestinations": "No matching destinations",
         "destinationSignIn": "Sign in to choose a destination",
         "destinationsUnavailable": "Couldn't load destinations",
-        "defaultTripTitle": "Trip to {{destination}}"
+        "defaultTripTitle": "Trip to {{destination}}",
+        "tripPlaces": {
+            "jeju": "Jeju",
+            "busan": "Busan",
+            "gyeongju": "Gyeongju",
+            "seoul": "Seoul",
+            "jeonju": "Jeonju",
+            "suwon": "Suwon",
+            "gangneung": "Gangneung",
+            "seogwipo": "Seogwipo",
+            "santorini": "Santorini",
+            "paris": "Paris",
+            "bali": "Bali",
+            "swiss": "Switzerland"
+        }
     },
     "controls": {
         "datePicker": {
@@ -718,7 +726,6 @@
     "settings": {
         "signature": "Settings",
         "navigation": "Settings navigation",
-        "backToApp": "Back to the app",
         "backToAccount": "Back to account",
         "general": "General",
         "appearance": "Appearance",
@@ -938,8 +945,7 @@
         "styleMatchLabel": "Travel style match"
     },
     "matchingEntry": {
-        "people": "{{count}}",
-        "back": "Back to previous page"
+        "people": "{{count}}"
     },
     "profileSetup": {
         "visitError": "We couldn’t save that you’ve seen this introduction.",
@@ -964,7 +970,6 @@
         "greetingDescription": "Plan your next trip with SayRoam\nand meet Roam Mates along the way.",
         "greetingStart": "Start exploring",
         "editHint": "Choose your profile travel preferences. Existing recruitments stay unchanged.",
-        "backToProfile": "Back to profile",
         "editStyle": "Edit travel style",
         "saveStyle": "Save travel style"
     },

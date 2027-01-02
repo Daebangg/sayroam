@@ -1,7 +1,7 @@
 import { useLocation } from "react-router";
 import { getMockupScreen, mockupUrl } from "@/routing/mockups";
 
-const paths = { home: "/", trips: "/trips", matching: "/recruitments", rooms: "/rooms" } as const;
+const paths = { home: "/", trips: "/trips", matching: "/recruitments" } as const;
 
 export function usePreviewNavigation(): {
     isPreview: boolean;

@@ -364,6 +364,7 @@ export default function App() {
                             onLanguageChange: () =>
                                 changeLanguage(i18n.resolvedLanguage === "ko" ? "en" : "ko"),
                             member: auth.user,
+                            authBusy,
                             themePreference: theme.preference,
                             onThemeChange: changeTheme,
                             onSelectLanguage: changeLanguage,

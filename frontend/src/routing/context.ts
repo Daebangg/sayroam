@@ -16,6 +16,7 @@ export type PageContext = {
     onPlanLogin: (draft: TripPlanDraft) => void;
     onLanguageChange: () => void;
     member: AuthState["user"];
+    authBusy: boolean;
     themePreference: ThemePreference;
     onThemeChange: (preference: ThemePreference) => void;
     onSelectLanguage: (language: Language) => void;

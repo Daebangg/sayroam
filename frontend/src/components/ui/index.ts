@@ -12,6 +12,7 @@ export { Checkbox } from "./inputs/Checkbox";
 export { DropdownMenu } from "./dropdowns/DropdownMenu";
 export { Tag } from "./tags/Tag";
 
+export { httpStates } from "./feedback/httpStates";
 export { PageState, type PageStateKind } from "./feedback/PageState";
 export { Spinner } from "./feedback/Spinner";
 export { ButtonLink } from "./navigation/ButtonLink";

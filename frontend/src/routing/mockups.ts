@@ -1,14 +1,4 @@
-export const mockupScreens = [
-    "welcome",
-    "onboarding",
-    "profile-setup",
-    "home",
-    "trips",
-    "recruitments",
-    "chat-list",
-    "rooms",
-    "notifications",
-] as const;
+export const mockupScreens = ["profile-setup", "home", "trips", "recruitments", "errors"] as const;
 export type MockupScreen = (typeof mockupScreens)[number];
 
 export function getMockupScreen(pathname: string, search: string): MockupScreen | null {

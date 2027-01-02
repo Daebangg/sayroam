@@ -35,7 +35,7 @@ import {
 import { useKoreanDate } from "@/hooks/api/matching/useKoreanDate";
 import { useRecruitmentLinks } from "./useRecruitmentLinks";
 import { QueryState } from "./shared";
-import { recruitmentPicture } from "./recruitmentPicture";
+import { destinationPicture } from "@/components/features/travel/destinationPicture";
 import { useAgeCondition } from "./useAgeCondition";
 
 const questions = [
@@ -266,7 +266,7 @@ function DraftForm({
                     onClick={returnToParent}
                 >
                     <Icon name="arrow" className="matching-back-arrow" variant="outline" />
-                    {t("matchingEntry.back")}
+                    {t("navigation.previousPage")}
                 </Button>
             </div>
             <section
@@ -489,7 +489,7 @@ function DraftForm({
                                                 </div>
                                                 <div className="recruit-thumbnail-row">
                                                     <img
-                                                        src={thumbnail ?? recruitmentPicture(query)}
+                                                        src={thumbnail ?? destinationPicture(query)}
                                                         alt={t("recruit.thumbnail")}
                                                     />
                                                     <div>
@@ -549,7 +549,7 @@ function DraftForm({
                                         <div className="recruit-review__post">
                                             {reviewEdit("title", t("recruit.edit"))}
                                             <img
-                                                src={thumbnail ?? recruitmentPicture(query)}
+                                                src={thumbnail ?? destinationPicture(query)}
                                                 alt=""
                                             />
                                             <div>

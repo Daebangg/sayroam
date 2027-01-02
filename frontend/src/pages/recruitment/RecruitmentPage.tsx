@@ -1,10 +1,9 @@
-import { DelayedLoading } from "@/components/layout/DelayedLoading";
+import { RecruitmentList } from "./RecruitmentList";
 import { DiscoveryFilters } from "@/components/features/matching/DiscoveryFilters";
-import { MatchingFilterPopover } from "@/components/features/matching/MatchingFilterPopover";
+import { DiscoveryFilterFields } from "@/components/features/matching/DiscoveryFilterFields";
 import { NotFoundPage } from "@/pages/status/StatusPage";
-import { recruitmentPicture } from "./recruitmentPicture";
 import { isRecruitmentDetail, pagePaths } from "@/routing/paths";
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import {
     useLocation,
     useNavigationType,
@@ -14,20 +13,9 @@ import {
     useSearchParams,
 } from "react-router";
 import { useTranslation } from "react-i18next";
-import {
-    Avatar,
-    Badge,
-    Button,
-    ButtonLink,
-    Card,
-    DateRangeCalendar,
-    DiscoveryWordmark,
-    DropdownMenu,
-    Icon,
-    TextField,
-} from "@/components/ui";
+import { Button, ButtonLink, Card, DiscoveryWordmark, Icon } from "@/components/ui";
 
-import type { Post, Tab } from "@/hooks/recruitment.types";
+import type { Tab } from "@/hooks/recruitment.types";
 import {
     chatTarget,
     useApplication,
@@ -35,12 +23,11 @@ import {
     useConversation,
     usePosts,
 } from "@/hooks/api/recruitment/useRecruitment";
-import { formatDateRange, formatMonthDay } from "@/i18n/locale";
 import type { PageContext } from "@/routing/context";
 import { useRecruitmentLinks } from "./useRecruitmentLinks";
 import { RecruitmentDetail } from "./RecruitmentDetail";
 import { RecruitmentEditor } from "./RecruitmentEditor";
-import { ProfileDetails, QueryState } from "./shared";
+import { QueryState } from "./shared";
 
 const tabs = ["all", "mine", "joined"] as const;
 function numberParam(value: string | null) {
@@ -48,7 +35,11 @@ function numberParam(value: string | null) {
     return Number.isSafeInteger(id) && id > 0 ? id : 0;
 }
 
-export function RecruitmentPage() {
+type RecruitmentPageProps = {
+    previewFailure?: { posts: boolean; catalog: boolean; retry: () => void } | undefined;
+};
+
+export function RecruitmentPage({ previewFailure }: RecruitmentPageProps) {
     const links = useRecruitmentLinks();
     const { member, onOpenAuth } = useOutletContext<PageContext>();
     const [params] = useSearchParams();
@@ -149,6 +140,7 @@ export function RecruitmentPage() {
                         signed={signed}
                         tab={tab}
                         result={result}
+                        previewFailure={previewFailure}
                         positionRef={positionRef}
                     />
                 </>
@@ -198,7 +190,7 @@ function ApplicationLink({ id }: { id: number }) {
     return <PostRedirect postId={item.recruitmentId} />;
 }
 
-type BoardProps = {
+type BoardProps = RecruitmentPageProps & {
     tab: Tab;
     signed: boolean;
     list: string;
@@ -206,21 +198,25 @@ type BoardProps = {
     positionRef: RefObject<{ list: string; top: number }>;
 };
 
-function Board({ tab, signed, list, result, positionRef }: BoardProps) {
+function Board({ tab, signed, list, result, positionRef, previewFailure }: BoardProps) {
     const { t } = useTranslation();
     const [params, setParams] = useSearchParams();
     const { onRequireLogin } = useOutletContext<PageContext>();
-    const destination = params.get("destination") ?? "";
-    const catalog = useCatalog();
-    const posts = result.posts;
+    const destinations = useCatalog();
+    const catalog = previewFailure?.catalog
+        ? { data: undefined, error: "failed", retry: previewFailure.retry }
+        : destinations;
+    const posts = previewFailure?.posts ? [] : result.posts;
     const scroll = useRef<HTMLDivElement>(null);
     const more = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
         if (positionRef.current.list !== list) positionRef.current = { list, top: 0 };
         if (scroll.current) scroll.current.scrollTop = positionRef.current.top;
     }, [list, positionRef]);
-    const { loadMore, hasNext, loading, error } = result;
+    const { loadMore, hasNext, loading } = result;
+    const error = previewFailure?.posts ? "failed" : result.error;
     function retryBoard() {
+        if (previewFailure) return previewFailure.retry();
         if (error) result.retry();
         if (catalog.error) catalog.retry();
     }
@@ -239,11 +235,7 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
         observer.observe(node);
         return () => observer.disconnect();
     }, [loadMore, hasNext, loading, error]);
-    const showCovers = params.get("view") !== "list";
-    const places = new Map(posts.map((post) => [post.destinationId, post.destinationName]));
-    for (const place of catalog.data ?? []) places.set(place.id, place.name);
-    if (destination && params.get("name"))
-        places.set(Number(destination), params.get("name") ?? "");
+    const places = new Map(catalog.data?.map((place) => [String(place.id), place.name]));
     const change = (updates: Record<string, string>) => {
         const copy = new URLSearchParams(params);
         copy.delete("page");
@@ -276,7 +268,13 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
                 }))}
                 onChange={(value) => change({ tab: value })}
             >
-                <FilterFields key={list} places={places} change={change} />
+                <DiscoveryFilterFields
+                    placeholder={t("recruit.placeholder")}
+                    key={list}
+                    places={places}
+                    change={change}
+                    retryCatalog={catalog.error ? catalog.retry : undefined}
+                />
             </DiscoveryFilters>
             <div
                 key={list}
@@ -289,20 +287,10 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
                 aria-label={t("recruit.title")}
                 tabIndex={0}
             >
-                {posts.length > 0 && catalog.error && (
-                    <Button
-                        variant="ghost"
-                        className="recruit-catalog-retry"
-                        onClick={catalog.retry}
-                    >
-                        <Icon name="pin" />
-                        {t("recruit.retryCatalog")}
-                    </Button>
-                )}
                 {!loading && posts.length === 0 ? (
                     <div className="matching-filter-empty roam-filter-empty" role="status">
                         <div className="matching-filter-empty__illustration" aria-hidden="true">
-                            <Icon name="search" />
+                            <Icon name={error ? "cloud-off" : "search"} />
                         </div>
                         {error ? (
                             <>
@@ -323,41 +311,19 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
                                 <p>{t("recruit.adjustFilters")}</p>
                             </>
                         )}
-                        {(error || catalog.error) && (
-                            <Button variant="outline" onClick={retryBoard}>
-                                {t(error ? "recruit.retry" : "recruit.retryCatalog")}
+                        {error && (
+                            <Button variant="brand" onClick={retryBoard}>
+                                {t("recruit.retry")}
                             </Button>
                         )}
                     </div>
                 ) : (
-                    <ul
-                        aria-busy={loading}
-                        className={showCovers ? "recruit-list recruit-covers" : "recruit-list"}
-                    >
-                        {posts.map((post) => (
-                            <PostRow post={post} key={post.recruitmentId} showCover={showCovers} />
-                        ))}
-                        {loading && (
-                            <DelayedLoading immediate={posts.length > 0}>
-                                {Array.from({ length: posts.length ? 4 : 12 }, (_, index) => (
-                                    <li
-                                        key={"loading-" + index}
-                                        aria-hidden="true"
-                                        className="recruit-placeholder"
-                                    >
-                                        <Card className="recruit-list-card">
-                                            <div className="recruit-image" />
-                                            <div className="recruit-blank">
-                                                <span />
-                                                <span />
-                                                <span />
-                                            </div>
-                                        </Card>
-                                    </li>
-                                ))}
-                            </DelayedLoading>
-                        )}
-                    </ul>
+                    <RecruitmentList
+                        posts={posts}
+                        loading={loading}
+                        showCover={params.get("view") !== "list"}
+                        listParams={params}
+                    />
                 )}
                 {posts.length > 0 && error && <QueryState {...result} />}
                 {hasNext && !loading && !error && (
@@ -365,161 +331,5 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
                 )}
             </div>
         </>
-    );
-}
-
-type FilterFieldsProps = {
-    places: ReadonlyMap<number, string>;
-    change: (updates: Record<string, string>) => void;
-};
-
-function FilterFields({ places, change }: FilterFieldsProps) {
-    const { t, i18n } = useTranslation();
-    const [params] = useSearchParams();
-    const [keyword, setKeyword] = useState(params.get("keyword") ?? "");
-    const [start, setStart] = useState(params.get("start") ?? "");
-    const [end, setEnd] = useState(params.get("end") ?? "");
-    const destination = params.get("destination") ?? "";
-    const date = (day: string) => formatMonthDay(i18n.resolvedLanguage ?? "ko", day);
-    const options = Array.from(places, ([id, label]) => ({ value: String(id), label }));
-    return (
-        <>
-            <form
-                className="matching-filter-search"
-                role="search"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    change({ keyword: keyword.trim() });
-                }}
-            >
-                <Icon name="search" />
-                <TextField
-                    type="search"
-                    label={t("recruit.keyword")}
-                    placeholder={t("recruit.placeholder")}
-                    value={keyword}
-                    onChange={(e) => {
-                        setKeyword(e.target.value);
-                        if (!e.target.value && params.has("keyword")) change({ keyword: "" });
-                    }}
-                />
-            </form>
-            <DropdownMenu
-                icon="pin"
-                label={t("recruit.destination")}
-                value={destination}
-                options={[{ value: "", label: t("recruit.destination") }, ...options]}
-                onChange={(id) => change({ destination: id, name: places.get(Number(id)) ?? "" })}
-            />
-            <MatchingFilterPopover
-                className="matching-filter-date-trigger"
-                icon="calendar"
-                label={
-                    start ? date(start) + " ~ " + (end ? date(end) : "…") : t("matchingFlow.period")
-                }
-            >
-                {(close) => (
-                    <DateRangeCalendar
-                        label={t("matchingFlow.period")}
-                        startDate={start}
-                        endDate={end}
-                        onChange={(a, b) => {
-                            setStart(a);
-                            setEnd(b);
-                            if (a && b) {
-                                close();
-                                change({ start: a, end: b });
-                            }
-                        }}
-                    />
-                )}
-            </MatchingFilterPopover>
-            <Button
-                variant="plain"
-                className="matching-text-action"
-                onClick={() => {
-                    setKeyword("");
-                    setStart("");
-                    setEnd("");
-                    change({ keyword: "", start: "", end: "", destination: "", name: "" });
-                }}
-            >
-                {t("matchingFlow.resetFilters")}
-            </Button>
-        </>
-    );
-}
-
-function PostRow({ post, showCover }: { post: Post; showCover: boolean }) {
-    const { t, i18n } = useTranslation();
-    const [params] = useSearchParams();
-    const links = useRecruitmentLinks();
-    const target = new URL(links.link("post", post.recruitmentId), window.location.origin);
-    params.forEach((value, key) => target.searchParams.set(key, value));
-    return (
-        <li>
-            <Card className="recruit-list-card">
-                <ButtonLink
-                    className="matching-registration__open recruit-item"
-                    variant="plain"
-                    state={{ fromRecruitmentList: true }}
-                    to={target.pathname + target.search}
-                >
-                    <img
-                        className="recruit-image"
-                        loading="lazy"
-                        src={
-                            links.preview?.recruitment.thumbnail(post.recruitmentId) ??
-                            recruitmentPicture(post.destinationName, showCover)
-                        }
-                        alt=""
-                    />
-                    <span className="recruit-item-body">
-                        <span className="recruit-row">
-                            <strong title={post.title}>{post.title}</strong>
-                            {(!showCover || post.status !== "OPEN") && (
-                                <Badge
-                                    tone={
-                                        post.status === "OPEN"
-                                            ? "success"
-                                            : post.status === "CONFIRMED"
-                                              ? "brand"
-                                              : "neutral"
-                                    }
-                                    label={t(`recruit.status.${post.status}`)}
-                                />
-                            )}
-                        </span>
-                        <span className="recruit-excerpt">{post.descriptionPreview}</span>
-                        <span className="recruit-facts">
-                            <span className="recruit-author">
-                                <Avatar size="small" src={post.host.profileImageUrl} />
-                                <span>{post.host.nickname}</span>
-                                <ProfileDetails profile={post.host} />
-                            </span>
-                            <span className="recruit-location">
-                                <Icon name="pin" />
-                                {post.destinationName}
-                            </span>
-                            <span className="recruit-dates">
-                                <Icon name="calendar" />
-                                {formatDateRange(
-                                    i18n.resolvedLanguage ?? "ko",
-                                    post.startDate,
-                                    post.endDate,
-                                )}
-                            </span>
-                            <span className="recruit-count">
-                                <Icon name="journey-together" />
-                                {t("recruit.count", {
-                                    count: post.memberCount,
-                                    total: post.capacity,
-                                })}
-                            </span>
-                        </span>
-                    </span>
-                </ButtonLink>
-            </Card>
-        </li>
     );
 }

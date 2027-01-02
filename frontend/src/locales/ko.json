@@ -9,6 +9,7 @@
         "chat": "채팅",
         "matching": "동행",
         "rooms": "내 방",
+        "previousPage": "이전 페이지로 이동",
         "goHome": "메인 페이지로 이동",
         "home": "홈으로",
         "main": "주요 메뉴",
@@ -41,25 +42,10 @@
         "descriptionSecond": "한곳에서 준비하세요.",
         "start": "여행 시작하기",
         "dashboard": {
-            "trips": "내 여행",
-            "owner": "내가 만든 여행",
-            "member": "참여 중",
-            "people": "{{count}}명",
-            "places": {
-                "busan": "부산",
-                "jeju": "제주",
-                "seoul": "서울"
-            },
-            "tripTitles": {
-                "busan": "부산, 골목을 따라 걷는 주말",
-                "jeju": "제주 동쪽의 겨울 산책",
-                "seoul": "서울의 밤과 시장 한 바퀴"
-            },
-            "tripNotes": {
-                "busan": "토요일에는 감천문화마을 골목을 걷고, 일요일 아침에는 송도 바다를 보러 가요.",
-                "jeju": "제주 동쪽에 머물며 올레길을 걷고 세화에서 쉬는 일정이에요.",
-                "seoul": "광장시장에서 저녁을 먹고 청계천을 따라 걸어요."
-            }
+            "suggestions": "이런 여행은 어떠세요?",
+            "all": "동행 전체 보기",
+            "empty": "아직 추천할 여행이 없어요",
+            "emptyHint": "새로운 동행 모집글이 올라오면 여기에 보여드릴게요"
         }
     },
     "auth": {
@@ -170,11 +156,11 @@
     "trips": {
         "heading": "내 여행",
         "create": "새 여행 만들기",
-        "swiss": "스위스 하이킹, 같이?",
+        "swiss": "스위스 알프스 하이킹",
         "italy": "이탈리아 남부 여행",
         "santorini": "그리스 산토리니 4박 5일",
-        "paris": "파리 5일, 함께 가요!",
-        "bali": "발리 워케이션 동행 구해요",
+        "paris": "파리 미술관과 센 강 산책",
+        "bali": "발리에서 두 주간의 워케이션",
         "jeju": "제주에서 보내는 느린 주말",
         "untitled": "제목 없는 여행",
         "loading": "내 여행을 불러오는 중이에요",
@@ -182,7 +168,18 @@
         "loadErrorDescription": "연결 상태를 확인한 후 다시 시도해 주세요.",
         "retry": "다시 불러오기",
         "emptyTitle": "아직 만든 여행이 없어요",
-        "emptyDescription": "새 여행을 만들고 일정과 장소를 정리해 보세요."
+        "emptyDescription": "새 여행을 만들고 일정과 장소를 정리해 보세요.",
+        "busan": "부산 골목과 바다 산책",
+        "gyeongju": "경주 한옥에서 일주일 살기",
+        "seoul": "서울 시장 먹거리 투어",
+        "jeonju": "전주 한옥마을의 밤",
+        "suwon": "수원 화성 야경 산책",
+        "gangneung": "강릉에서 일하고 쉬기",
+        "seogwipo": "서귀포 벚꽃길 드라이브",
+        "explore": "함께 떠날 여행과 일정을 확인하고 계획을 세워 보세요",
+        "tripSearch": "여행명, 여행지 검색",
+        "searchResults": "“{{query}}” 여행 {{count}}개",
+        "noResults": "조건에 맞는 여행이 없어요"
     },
     "tripDetail": {
         "loading": "여행을 불러오는 중이에요",
@@ -308,7 +305,6 @@
         "loadError": "채팅방 목록을 불러오지 못했어요.",
         "empty": "아직 참여 중인 채팅방이 없어요.",
         "heading": "내 방",
-        "create": "새 방 만들기",
         "swiss": "후지산 하이킹 팀",
         "swissMessage": "숙소 후보 3개 올렸어요.",
         "italy": "이탈리아 준비방",
@@ -472,10 +468,18 @@
         "signedIn": "{{nickname}}님"
     },
     "pageState": {
+        "badRequest": {
+            "label": "400",
+            "title": "요청을 처리할 수 없어요"
+        },
+        "forbidden": {
+            "label": "403",
+            "title": "이 페이지는 볼 수 없어요"
+        },
         "notFound": {
             "label": "404",
             "title": "페이지를 찾을 수 없어요",
-            "description": "주소가 바뀌었거나 더 이상 없는 페이지예요. 홈에서 다시 여행을 이어가세요."
+            "description": "주소가 바뀌었거나 삭제된 페이지예요"
         },
         "error": {
             "label": "오류",
@@ -487,18 +491,22 @@
             "title": "여행을 준비하고 있어요",
             "description": "화면을 불러오는 중이에요. 잠시만 기다려 주세요."
         },
-        "home": "홈으로 돌아가기",
+        "home": "메인화면으로 이동",
         "retry": "다시 시도하기",
         "serverError": {
-            "label": "서버 오류",
+            "label": "500 서버 오류",
             "title": "서버에 문제가 생겼어요",
-            "description": "잠시 후 다시 시도해 주세요. 문제가 계속되면 나중에 다시 방문해 주세요."
+            "description": "잠시 후 다시 시도해 주세요"
         }
     },
     "mockup": {
-        "inboxRecipient": "알림 수신자",
-        "myInbox": "내 알림함",
-        "recipientInbox": "{{name}}님의 알림함",
+        "recruitmentState": "동행 화면 상태",
+        "recruitmentExamples": {
+            "normal": "기본 화면",
+            "api-error": "API 조회 실패",
+            "posts-error": "모집글 조회 실패",
+            "catalog-error": "여행지 조회 실패"
+        },
         "chat": {
             "back": "채팅 목록으로 돌아가기",
             "search": "대화 상대 또는 여행명 검색",
@@ -513,14 +521,10 @@
         "toolbar": "디자인 목업",
         "screen": "화면 선택",
         "screens": {
-            "welcome": "시작 화면",
-            "onboarding": "온보딩",
+            "errors": "오류 페이지",
             "profile-setup": "초기 프로필 설정",
             "home": "홈",
             "trips": "여행",
-            "rooms": "내 방",
-            "notifications": "알림함",
-            "chat-list": "채팅 · 목록",
             "recruitments": "동행"
         },
         "destination": "목적지",
@@ -550,16 +554,11 @@
         "myRooms": "내 여행",
         "popular": "인기",
         "viewTrips": "여행 전체 보기",
-        "viewRooms": "내 방 전체 보기",
         "showTrip": "{{title}} 보기",
-        "unsave": "{{title}} 북마크 해제",
         "unread": "읽지 않은 메시지 {{count}}개",
-        "sampleData": "여행·동행·메시지는 디자인 확인을 위한 예시입니다.",
         "guideTitle": "함께 준비하는 여행",
         "guideDescription": "가고 싶은 곳을 고르고, 일정을 계획하고, 마음이 맞는 동행을 만나보세요. 이 화면은 디자인 목업이며 검색·예약·저장·채팅은 제공하지 않아요.",
-        "tripPreviewDescription": "일정과 참여 인원을 함께 확인하고, 동행과 새로운 이야기를 만들어보세요. 여행 상세·참여는 화면 미리보기입니다.",
         "confirm": "확인",
-        "explore": "다음 여행을 발견해 보세요",
         "tripFilters": "여행 유형",
         "filters": {
             "all": "전체",
@@ -567,16 +566,10 @@
             "overseas": "해외",
             "workation": "워케이션"
         },
-        "searchResults": "“{{query}}” 예시 여행 {{count}}개",
-        "noResults": "조건에 맞는 예시 여행이 없어요",
         "createTripDescription": "목적지와 날짜를 고르고 함께할 사람들을 초대하는 여행 계획 화면이 준비될 예정이에요. 지금은 디자인을 확인하는 목업입니다.",
         "together": "함께라서 더 특별한 순간",
         "stayConnected": "여행 이야기를 이어가세요",
-        "roomPreviewDescription": "함께할 여행의 일정과 이야기를 나누는 공간이에요. 현재 메시지는 디자인 확인을 위한 예시이며 실제 채팅은 연결하지 않았어요.",
-        "createRoomDescription": "동행과 함께할 새 방을 만드는 화면의 목업입니다. 실제 방 생성은 이후에 연결해요.",
         "notificationsEmpty": "아직 새로운 알림이 없어요. 함께할 여행 소식이 도착하면 이곳에서 확인할 수 있어요.",
-        "continue": "시작하기",
-        "onboardingDescription": "여행 계획부터 동행 찾기, 일정까지. SayRoam에서 한 번에 준비하세요.",
         "openPreviews": "화면 목업 둘러보기",
         "designDescription": "파랑과 모래색, 면을 겹친 여행 풍경. SayRoam의 화면과 공용 UI를 한곳에서 확인하세요.",
         "tabs": "내비게이션 · 필터",
@@ -590,6 +583,8 @@
             "trips": "여행",
             "matching": "동행 찾기",
             "rooms": "내 방",
+            "refresh": "새로고침",
+            "cloud-off": "연결 실패",
             "search": "검색",
             "bell": "알림",
             "profile": "프로필",
@@ -658,7 +653,6 @@
             "place-lodging": "숙박",
             "place-restaurant": "음식점"
         },
-        "saveTrip": "{{title}} 북마크",
         "customControls": "여행 입력",
         "avatars": {
             "title": "기본 프로필 아트",
@@ -692,7 +686,21 @@
         "noDestinations": "일치하는 여행지가 없어요",
         "destinationSignIn": "로그인하면 여행지를 고를 수 있어요",
         "destinationsUnavailable": "여행지 목록을 불러오지 못했어요",
-        "defaultTripTitle": "{{destination}} 여행"
+        "defaultTripTitle": "{{destination}} 여행",
+        "tripPlaces": {
+            "jeju": "제주",
+            "busan": "부산",
+            "gyeongju": "경주",
+            "seoul": "서울",
+            "jeonju": "전주",
+            "suwon": "수원",
+            "gangneung": "강릉",
+            "seogwipo": "서귀포",
+            "santorini": "산토리니",
+            "paris": "파리",
+            "bali": "발리",
+            "swiss": "스위스"
+        }
     },
     "controls": {
         "datePicker": {
@@ -718,7 +726,6 @@
     "settings": {
         "signature": "Settings",
         "navigation": "설정 메뉴",
-        "backToApp": "앱으로 돌아가기",
         "backToAccount": "계정으로 돌아가기",
         "general": "일반",
         "appearance": "화면",
@@ -938,8 +945,7 @@
         "styleMatchLabel": "여행 스타일 일치도"
     },
     "matchingEntry": {
-        "people": "{{count}}명",
-        "back": "이전 페이지로 돌아가기"
+        "people": "{{count}}명"
     },
     "profileSetup": {
         "visitError": "안내를 봤다는 기록을 저장하지 못했어요.",
@@ -964,7 +970,6 @@
         "greetingDescription": "SayRoam에서 여행 계획을 세우고,\n함께 떠날 롬 메이트를 만나보세요.",
         "greetingStart": "여행 시작하기",
         "editHint": "프로필에 저장할 여행 스타일을 선택해주세요. 기존 모집에는 영향을 주지 않아요.",
-        "backToProfile": "프로필로 돌아가기",
         "editStyle": "여행 스타일 수정",
         "saveStyle": "여행 스타일 저장하기"
     },

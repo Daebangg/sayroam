@@ -1,3 +1,4 @@
+import { PreviousPage } from "@/components/layout/PreviousPage";
 import { mockupUrl } from "@/routing/mockups";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,7 +25,7 @@ import { useRecruitmentLinks } from "./useRecruitmentLinks";
 import type { PageContext } from "@/routing/context";
 import { RecruitmentEditor } from "./RecruitmentEditor";
 import { RecruitmentCover } from "./RecruitmentCover";
-import { ActionHint, ProfileDetails, ApplicationButton, PreviousPage, QueryState } from "./shared";
+import { ActionHint, ProfileDetails, ApplicationButton, QueryState } from "./shared";
 import { useAgeCondition } from "./useAgeCondition";
 import { RecruitmentStyleDetails } from "@/components/features/matching/RecruitmentStyleDetails";
 import { compareTravelStyles } from "@/data/profileStyle";

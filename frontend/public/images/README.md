@@ -24,13 +24,13 @@ Unsplash 사진의 이용 조건은 [Unsplash 라이선스](https://unsplash.com
 자산이며 화면 캡처가 아닙니다. 사용자 참고 디자인을 기준으로 내장 `image_gen` 도구로 생성하고
 여행 카드와 상태 화면의 이미지는 JPEG로 최적화했습니다. 이미지에 문구·버튼·UI를 넣지 않고 실제 화면에서 조합합니다.
 
-| 자산                                       | 용도                  | 시각 기준                                                 |
-| ------------------------------------------ | --------------------- | --------------------------------------------------------- |
-| [sayroam-coast.png](sayroam-coast.png)     | 롬 메이트 공용 배경   | 파란 해안의 기와지붕과 굽은 돌담길                        |
-| [travel-coast.jpg](travel-coast.jpg)       | 해안 여행 카드        | 남해안의 푸른 섬과 어촌·방파제 등대·돛단배                |
-| [travel-dusk.jpg](travel-dusk.jpg)         | 404 배경 카드         | 갯벌의 물길과 갈대, 낮은 돌제방에 비친 서해 낙조          |
-| [travel-highland.jpg](travel-highland.jpg) | 오류·재시도 배경 카드 | 화강암 암릉과 솔숲을 가로지르는 산길                      |
-| [travel-horizon.jpg](travel-horizon.jpg)   | 로딩 배경 카드        | 잔잔한 호수·큰 구릉·떠오르는 해를 단순한 수평 면으로 구성 |
+| 자산                                       | 용도                    | 시각 기준                                                 |
+| ------------------------------------------ | ----------------------- | --------------------------------------------------------- |
+| [sayroam-coast.png](sayroam-coast.png)     | 롬 메이트 공용 배경     | 파란 해안의 기와지붕과 굽은 돌담길                        |
+| [travel-coast.jpg](travel-coast.jpg)       | 해안 여행 카드          | 남해안의 푸른 섬과 어촌·방파제 등대·돛단배                |
+| [travel-dusk.jpg](travel-dusk.jpg)         | 여수 모집글 기본 이미지 | 갯벌의 물길과 갈대, 낮은 돌제방에 비친 서해 낙조          |
+| [travel-highland.jpg](travel-highland.jpg) | 오류·재시도 배경 카드   | 화강암 암릉과 솔숲을 가로지르는 산길                      |
+| [travel-horizon.jpg](travel-horizon.jpg)   | 로딩 배경 카드          | 잔잔한 호수·큰 구릉·떠오르는 해를 단순한 수평 면으로 구성 |
 
 ![해안 일러스트](travel-coast.jpg)
 
@@ -48,11 +48,11 @@ Unsplash 사진의 이용 조건은 [Unsplash 라이선스](https://unsplash.com
 [공용 PageState](../../src/components/ui/feedback/PageState.tsx)가 소유하고 아래 배경을
 [공용 CSS](../../src/styles/app.css)에서 연결합니다.
 
-| `PageState` 상태 | 배경                  | 실제 UI          |
-| ---------------- | --------------------- | ---------------- |
-| `notFound`       | `travel-dusk.jpg`     | 404·안내·홈 이동 |
-| `error`          | `travel-highland.jpg` | 오류 안내·재시도 |
-| `loading`        | `travel-horizon.jpg`  | 스피너·상태 문구 |
+| `PageState` 상태 | 배경                  | 실제 UI                |
+| ---------------- | --------------------- | ---------------------- |
+| 400·403·404·500  | `sayroam-coast.png`   | 상태 코드·안내·홈 이동 |
+| `error`          | `travel-highland.jpg` | 오류 안내·재시도       |
+| `loading`        | `travel-horizon.jpg`  | 스피너·상태 문구       |
 
 문구·버튼·스피너는 이미지에 포함하지 않고 실제 화면과 브랜드 예시에서 같은 공용 UI를 사용합니다. 여행
 카드의 장식 그림은 공용 `TravelArtwork`로 조합합니다. 새 그림은 같은 구도 규칙과 팔레트로

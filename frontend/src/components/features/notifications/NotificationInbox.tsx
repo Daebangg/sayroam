@@ -13,6 +13,8 @@ import {
 import { openInboxShortcut } from "@/data/shortcuts";
 import type { NotificationSummary } from "@/hooks/notification.types";
 
+const badgeLimit = 99;
+
 export type InboxItem = {
     id: string;
     title: string;
@@ -229,10 +231,14 @@ export function NotificationInbox({
                             <Icon name="bell" />
                         </span>
                         {unreadCount > 0 && (
-                            <span className="notification-trigger__badge" aria-hidden="true">
+                            <span
+                                className="notification-trigger__badge"
+                                data-overflow={unreadCount > badgeLimit || undefined}
+                                aria-hidden="true"
+                            >
                                 <NotificationBadge
                                     count={unreadCount}
-                                    maxCount={99}
+                                    maxCount={badgeLimit}
                                     label={t("inbox.trigger", { count: unreadCount })}
                                 />
                             </span>
@@ -425,6 +431,7 @@ export function NotificationInbox({
                                                                                     item.context
                                                                                 }
                                                                                 className="notification-inbox__context"
+                                                                                placement="above"
                                                                             >
                                                                                 <span tabIndex={0}>
                                                                                     {item.context}

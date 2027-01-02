@@ -13,6 +13,7 @@ type DropdownMenuProps = {
     disabled?: boolean;
     overlayOwner?: string;
     icon?: IconName;
+    fallbackAction?: { icon: IconName; label: string; onClick: () => void } | undefined;
 };
 
 export function DropdownMenu({
@@ -23,6 +24,7 @@ export function DropdownMenu({
     disabled,
     overlayOwner,
     icon,
+    fallbackAction,
 }: DropdownMenuProps) {
     const [open, setOpen] = useState(false);
     const [closing, setClosing] = useState(false);
@@ -32,6 +34,7 @@ export function DropdownMenu({
     const menu = useRef<HTMLDivElement>(null);
     const scrollArea = useRef<HTMLDivElement>(null);
     const id = useId();
+    const hasAction = !!fallbackAction;
 
     useLayoutEffect(() => {
         const element = menu.current;
@@ -50,7 +53,8 @@ export function DropdownMenu({
             if (!rect || !element) return;
             const viewport = document.documentElement;
             const previousScroll = scrollArea.current?.scrollTop ?? 0;
-            element.style.width = `${Math.min(Math.max(rect.width, overlayOwner ? 128 : 150), viewport.clientWidth - 16)}px`;
+            const width = hasAction ? rect.width : Math.max(rect.width, overlayOwner ? 128 : 150);
+            element.style.width = `${Math.min(width, viewport.clientWidth - 16)}px`;
             const below = viewport.clientHeight - rect.bottom - 14;
             const above = rect.top - 14;
             const up = element.scrollHeight > below && above > below;
@@ -79,7 +83,7 @@ export function DropdownMenu({
             window.removeEventListener("resize", update);
             window.removeEventListener("scroll", update, true);
         };
-    }, [open, closing, overlayOwner, options.length]);
+    }, [open, closing, overlayOwner, options.length, hasAction]);
 
     useEffect(() => {
         if (!closing) return;
@@ -156,7 +160,7 @@ export function DropdownMenu({
                 className="ui-dropdown__trigger"
                 ref={trigger}
                 aria-label={label}
-                aria-haspopup="listbox"
+                aria-haspopup={hasAction ? "menu" : "listbox"}
                 aria-expanded={open && !closing}
                 aria-controls={open ? id : undefined}
                 disabled={disabled}
@@ -171,7 +175,7 @@ export function DropdownMenu({
                     <div
                         ref={menu}
                         id={id}
-                        role="listbox"
+                        role={hasAction ? "menu" : "listbox"}
                         popover={overlayOwner ? "manual" : undefined}
                         data-overlay-owner={overlayOwner}
                         aria-label={label}
@@ -180,31 +184,49 @@ export function DropdownMenu({
                         className={`ui-dropdown__menu ui-menu-surface${closing ? " ui-dropdown__menu--closing" : ""}${options.length > 6 ? " ui-dropdown__menu--scrollable" : ""}`}
                     >
                         <div ref={scrollArea} className="ui-dropdown__scroll" role="presentation">
-                            {options.map((option) => (
+                            {fallbackAction ? (
                                 <MenuItem
-                                    key={option.value}
                                     type="button"
-                                    role="option"
-                                    aria-selected={option.value === value}
+                                    role="menuitem"
+                                    className="ui-dropdown__action"
                                     tabIndex={-1}
-                                    disabled={option.disabled}
                                     onClick={() => {
-                                        if (option.disabled || closing) return;
-                                        onChange(option.value);
+                                        if (closing) return;
                                         setClosing(true);
                                         trigger.current?.focus();
+                                        fallbackAction.onClick();
                                     }}
                                 >
-                                    <span>{option.label}</span>
-                                    {value === option.value && (
-                                        <Icon
-                                            name="check"
-                                            variant="outline"
-                                            className="ui-dropdown__selected"
-                                        />
-                                    )}
+                                    <Icon name={fallbackAction.icon} variant="outline" />
+                                    {fallbackAction.label}
                                 </MenuItem>
-                            ))}
+                            ) : (
+                                options.map((option) => (
+                                    <MenuItem
+                                        key={option.value}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={option.value === value}
+                                        tabIndex={-1}
+                                        disabled={option.disabled}
+                                        onClick={() => {
+                                            if (option.disabled || closing) return;
+                                            onChange(option.value);
+                                            setClosing(true);
+                                            trigger.current?.focus();
+                                        }}
+                                    >
+                                        <span>{option.label}</span>
+                                        {value === option.value && (
+                                            <Icon
+                                                name="check"
+                                                variant="outline"
+                                                className="ui-dropdown__selected"
+                                            />
+                                        )}
+                                    </MenuItem>
+                                ))
+                            )}
                         </div>
                     </div>,
                     portal,
