@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Modal, ModalCloseButton } from "@/components/ui";
-import { recruitmentPicture } from "./recruitmentPicture";
+import { destinationPicture } from "@/components/features/travel/destinationPicture";
 
 function expandPhoto(cover: HTMLElement, photo: HTMLImageElement) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -39,7 +39,7 @@ export function RecruitmentCover({
     const [open, setOpen] = useState(false);
     const label = useId();
     const close = () => setOpen(false);
-    const image = thumbnail ?? recruitmentPicture(destination);
+    const image = thumbnail ?? destinationPicture(destination);
     useEffect(() => {
         const element = cover.current;
         if (!element) return;

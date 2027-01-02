@@ -22,7 +22,7 @@ const coverPictures: Record<string, string> = {
     수원: "destinations/palaceGateNight.webp",
 };
 
-export function recruitmentPicture(destination: string, cover = true) {
+export function destinationPicture(destination: string, cover = true) {
     const name = (cover ? coverPictures : pictures)[destination] ?? "travel-horizon.jpg";
     return "/images/" + name;
 }

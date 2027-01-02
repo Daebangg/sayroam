@@ -15,6 +15,8 @@ export type IconName =
     | "conversation"
     | "compass"
     | "search"
+    | "cloud-off"
+    | "refresh"
     | "bookmark"
     | "plus"
     | "minus"

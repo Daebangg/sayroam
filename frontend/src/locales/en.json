@@ -41,25 +41,10 @@
         "descriptionSecond": "get ready for it all in one place.",
         "start": "Start your journey",
         "dashboard": {
-            "trips": "My trips",
-            "owner": "Created by me",
-            "member": "Joined",
-            "people": "{{count}} travelers",
-            "places": {
-                "busan": "Busan",
-                "jeju": "Jeju",
-                "seoul": "Seoul"
-            },
-            "tripTitles": {
-                "busan": "A weekend in the lanes of Busan",
-                "jeju": "A winter walk in eastern Jeju",
-                "seoul": "Seoul after dark"
-            },
-            "tripNotes": {
-                "busan": "Walk through Gamcheon on Saturday and visit Songdo Beach on Sunday morning.",
-                "jeju": "Explore eastern Jeju on foot, with a stop to rest in Sehwa.",
-                "seoul": "Have dinner at Gwangjang Market, then walk along Cheonggyecheon Stream."
-            }
+            "suggestions": "How about these trips?",
+            "all": "View all posts",
+            "empty": "No trips to suggest yet",
+            "emptyHint": "New travel companion posts will appear here."
         }
     },
     "auth": {
@@ -170,11 +155,11 @@
     "trips": {
         "heading": "My trips",
         "create": "Plan a new trip",
-        "swiss": "Hiking in Switzerland?",
+        "swiss": "Hiking the Swiss Alps",
         "italy": "A little southern Italy",
         "santorini": "Five days in Santorini",
-        "paris": "Five days in Paris, together!",
-        "bali": "A Bali workation together",
+        "paris": "Paris galleries and the Seine",
+        "bali": "Two weeks working in Bali",
         "jeju": "A slow weekend in Jeju",
         "untitled": "Untitled trip",
         "loading": "Loading your trips",
@@ -182,7 +167,18 @@
         "loadErrorDescription": "Check your connection and try again.",
         "retry": "Try again",
         "emptyTitle": "No trips yet",
-        "emptyDescription": "Create a trip to organize your schedule and places."
+        "emptyDescription": "Create a trip to organize your schedule and places.",
+        "busan": "Busan alleys and seaside walks",
+        "gyeongju": "A week in a Gyeongju hanok",
+        "seoul": "Seoul street food tour",
+        "jeonju": "An evening in Jeonju",
+        "suwon": "Suwon Fortress after dark",
+        "gangneung": "A working week in Gangneung",
+        "seogwipo": "Cherry blossoms in Seogwipo",
+        "explore": "Check your upcoming trips and plan your itinerary",
+        "tripSearch": "Trip or destination",
+        "searchResults": "{{count}} trips for “{{query}}”",
+        "noResults": "No trips match your search"
     },
     "tripDetail": {
         "loading": "Loading your trip",
@@ -590,6 +586,8 @@
             "trips": "Trips",
             "matching": "Find companions",
             "rooms": "My rooms",
+            "refresh": "Refresh",
+            "cloud-off": "Connection failed",
             "search": "Search",
             "bell": "Notifications",
             "profile": "Profile",
@@ -658,7 +656,6 @@
             "place-lodging": "Lodging",
             "place-restaurant": "Restaurant"
         },
-        "saveTrip": "Bookmark {{title}}",
         "customControls": "Travel controls",
         "avatars": {
             "title": "Default profile art",
@@ -692,7 +689,21 @@
         "noDestinations": "No matching destinations",
         "destinationSignIn": "Sign in to choose a destination",
         "destinationsUnavailable": "Couldn't load destinations",
-        "defaultTripTitle": "Trip to {{destination}}"
+        "defaultTripTitle": "Trip to {{destination}}",
+        "tripPlaces": {
+            "jeju": "Jeju",
+            "busan": "Busan",
+            "gyeongju": "Gyeongju",
+            "seoul": "Seoul",
+            "jeonju": "Jeonju",
+            "suwon": "Suwon",
+            "gangneung": "Gangneung",
+            "seogwipo": "Seogwipo",
+            "santorini": "Santorini",
+            "paris": "Paris",
+            "bali": "Bali",
+            "swiss": "Switzerland"
+        }
     },
     "controls": {
         "datePicker": {

@@ -1830,18 +1830,12 @@ p {
 }
 .home-planner {
     --home-height: max(440px, 85svh);
-    --hero-details-inset: 0px;
-    --home-available: calc(100% - var(--chat-inset) - var(--hero-details-inset));
+    --home-available: calc(100% - var(--chat-inset));
     --dock-top: 12px;
     --start-width: min(820px, calc(var(--home-available) - 48px));
     --end-width: min(40%, 610px);
     --start-left: calc(var(--chat-inset) + (var(--home-available) - var(--start-width)) / 2);
     --end-left: calc(62% - var(--end-width) / 2);
-}
-@media (min-width: 701px) {
-    .app-shell:has(#home-details-panel) .home-planner {
-        --hero-details-inset: var(--details-width);
-    }
 }
 .home-planner__hero {
     position: relative;
@@ -1850,7 +1844,6 @@ p {
     overflow: clip;
     padding: 80px clamp(24px, 5vw, 88px) 48px;
     padding-left: calc(clamp(24px, 5vw, 88px) + var(--chat-inset));
-    padding-right: calc(clamp(24px, 5vw, 88px) + var(--hero-details-inset));
     background: #234b62;
 }
 .home-planner__rail {
@@ -1894,11 +1887,54 @@ p {
 .home-dashboard::-webkit-scrollbar-track:vertical {
     margin-block: var(--dashboard-corner) 8px;
 }
+.home-dashboard .panel-list-layout {
+    container-type: inline-size;
+}
+.home-dashboard__empty {
+    min-height: clamp(180px, 32svh, 300px);
+    padding-inline: var(--space-3);
+}
+.home-dashboard__empty .icon {
+    width: 64px;
+    height: 64px;
+    margin-bottom: var(--space-1);
+}
+.home-dashboard__empty h3 {
+    color: var(--scenery-wordmark);
+    font-size: 17px;
+    word-break: keep-all;
+}
+.home-dashboard__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-bottom: var(--space-5);
+}
+.home-dashboard__more {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    white-space: nowrap;
+    margin-inline-start: auto;
+    min-height: 32px;
+    color: var(--secondary-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+.home-dashboard__more .icon {
+    width: 14px;
+    height: 14px;
+}
+.home-dashboard__more:is(:hover, :focus-visible) {
+    color: var(--primary);
+}
 .home-dashboard__heading {
     display: flex;
     align-items: center;
     gap: 0.32em;
-    margin: 0 0 var(--space-5);
+    margin: 0;
     font-size: clamp(24px, 2.4vw, 34px);
     font-weight: 800;
     letter-spacing: -0.045em;
@@ -1907,6 +1943,14 @@ p {
 .home-dashboard__heading .icon {
     width: 1.1em;
     height: 1.1em;
+}
+@container (max-width: 349px) {
+    .home-dashboard__heading {
+        font-size: clamp(18px, 6.5cqi, 22px);
+    }
+    .home-dashboard__more {
+        font-size: 12px;
+    }
 }
 .home-dashboard__wordmark {
     background:
@@ -1921,54 +1965,16 @@ p {
         color: CanvasText;
     }
 }
-.home-dashboard__cards {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-}
-.home-dashboard .home-dashboard__card {
-    height: 100%;
-    display: block;
-    border: 0;
-}
 :root:not([data-theme="dark"]) .home-dashboard {
     background: #f1f5fb;
 }
-:root:not([data-theme="dark"]) .home-dashboard__card:not(.is-selected) {
-    box-shadow: 0 4px 18px #193d6312;
-}
-@media (min-width: 701px) {
-    .home-dashboard__cards {
-        grid-template-columns: repeat(3, minmax(190px, 1fr));
-        overflow-x: auto;
-        overscroll-behavior-inline: contain;
-        scroll-snap-type: x proximity;
-        padding: 12px;
-        margin: -12px;
-    }
-    .home-dashboard__cards > li {
-        min-width: 0;
-        scroll-snap-align: center;
-    }
-}
-.home-dashboard .home-dashboard__card h3 {
-    font-size: 16px;
-    line-height: 1.45;
-    margin: 8px 0 16px;
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .home-dashboard__card {
-        transition: translate 180ms ease;
-    }
-    .home-dashboard__card:hover {
-        translate: 0 -4px;
+@container (min-width: 460px) and (max-width: 999px) {
+    .home-dashboard .recruit-covers {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 @media (min-width: 701px) and (max-width: 1199px) {
-    .app-shell:has(.home-planner[data-docked]) :is(#home-details-panel, .chat-sidebar) {
+    .app-shell:has(.home-planner[data-docked]) .chat-sidebar {
         top: 110px;
         height: calc(100dvh - 110px);
     }
@@ -2057,7 +2063,7 @@ p {
     .home-dashboard {
         padding-block: 32px 64px;
     }
-    .app-shell:has(#home-details-panel, .chat-sidebar:not([hidden])) .home-planner__rail {
+    .app-shell:has(.chat-sidebar:not([hidden])) .home-planner__rail {
         visibility: hidden;
     }
     .home-planner__intro {
@@ -2330,16 +2336,6 @@ p {
     width: 13px;
     height: 13px;
 }
-.bookmark-button {
-    width: 28px;
-    height: 36px;
-    min-height: 36px;
-    padding: 6px;
-    flex-shrink: 0;
-}
-.bookmark-button[aria-pressed="true"] .icon {
-    fill: color-mix(in srgb, var(--primary) 18%, transparent);
-}
 .room-preview-row {
     display: flex;
     align-items: center;
@@ -2566,11 +2562,6 @@ p {
 }
 .travel-empty .ui-button {
     min-width: 180px;
-}
-.travel-results {
-    margin: 0 0 20px;
-    color: var(--secondary-text);
-    font-size: 13px;
 }
 .preview-dialog {
     display: grid;
@@ -5329,6 +5320,20 @@ p {
 .ui-menu-item[aria-selected="true"] {
     color: var(--accent-text);
     font-weight: 650;
+}
+.ui-menu-item.ui-dropdown__action {
+    justify-content: center;
+    gap: 4px;
+    padding-inline: 4px;
+    font-size: 11px;
+    text-align: center;
+    word-break: keep-all;
+    color: var(--accent-text);
+    background: color-mix(in srgb, var(--accent-text) 7%, transparent);
+    font-weight: 650;
+}
+.ui-menu-item.ui-dropdown__action:is(:hover, :focus-visible) {
+    background: var(--active-bg);
 }
 .ui-menu-item > .icon {
     width: 16px;
@@ -10609,12 +10614,13 @@ div.trip-chat__notice .ui-button-plain {
     }
 }
 .recruit-board .roam-filter-empty {
-    min-height: 100%;
+    display: grid;
+    /* 재시도 버튼 유무와 관계없이 아이콘과 안내 문구의 높이를 맞춘다. */
+    grid-template-rows: auto auto auto minmax(var(--control-height), auto);
+    align-content: safe center;
+    justify-items: center;
+    min-height: 68%;
     overflow: visible;
-}
-.recruit-board .recruit-catalog-retry {
-    display: flex;
-    margin: 0 auto var(--space-2);
 }
 .recruit-more {
     height: 1px;
@@ -10628,7 +10634,7 @@ div.trip-chat__notice .ui-button-plain {
 .recruit-placeholder .recruit-image,
 .recruit-blank span {
     display: block;
-    background: color-mix(in srgb, var(--secondary-text) 10%, var(--surface));
+    background: color-mix(in srgb, var(--sky) 22%, var(--surface));
 }
 .recruit-blank {
     display: grid;
@@ -10794,6 +10800,7 @@ div.trip-chat__notice .ui-button-plain {
     border-radius: var(--radius-card);
 }
 .recruit-covers .recruit-list-card:has(.recruit-item:hover),
+.recruit-covers .trip-card:hover,
 .recruit-covers [data-selected="true"] .recruit-list-card {
     outline: 1px solid var(--primary);
     outline-offset: -1px;
@@ -10890,6 +10897,140 @@ div.trip-chat__notice .ui-button-plain {
 @container (max-width:480px) {
     .recruit-covers .recruit-image {
         max-height: 144px;
+    }
+}
+.trips-board .roam-discovery-heading {
+    width: 148px;
+}
+.trips-board .roam-discovery-description {
+    word-break: keep-all;
+}
+.trips-board .recruit-covers {
+    grid-template-columns: minmax(0, 1fr);
+}
+@container (min-width: 620px) {
+    .trips-board .recruit-covers {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-5);
+    }
+    .trips-board .trip-card__body {
+        padding: var(--space-4) var(--space-5);
+        gap: var(--space-2);
+    }
+    .trips-board .trip-card__body h2 {
+        font-size: 18px;
+    }
+    .trips-board .trip-card__place,
+    .trips-board .trip-card__meta > span {
+        font-size: 13px;
+    }
+}
+.trips-board .trip-card .matching-registration__open:focus-visible::after {
+    outline-offset: -3px;
+    border-radius: var(--radius-card);
+}
+.trips-board .trip-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.trips-board .recruit-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--space-3);
+}
+.trips-board .roam-match-filters {
+    grid-column: 1 / -1;
+    grid-row: 2;
+}
+@container (min-width: 681px) {
+    .trips-board .roam-candidate-filters {
+        width: 100%;
+        flex-wrap: nowrap;
+    }
+    .trips-board .matching-filter-search {
+        flex: 1;
+    }
+}
+@container (min-width: 1040px) {
+    .trips-board .recruit-heading {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+    .trips-board .roam-match-filters {
+        grid-area: 1 / 2;
+        width: auto;
+        margin-inline: 0;
+    }
+    .trips-board .matching-filter-search {
+        flex: none;
+        width: 192px;
+    }
+    .trips-board .recruit-write {
+        margin-inline-start: 0;
+    }
+}
+.trip-card__cover {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+.trip-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: var(--space-3);
+    flex: 1;
+}
+.trip-card__body h2 {
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    word-break: keep-all;
+    margin-bottom: var(--space-1);
+}
+.trip-card__place,
+.trip-card__meta,
+.trip-card__meta > span {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--secondary-text);
+    font-size: 12px;
+    line-height: 1.5;
+    font-weight: 500;
+}
+.trip-card__place {
+    color: var(--accent-text);
+    font-weight: 600;
+}
+.trip-card__place > span {
+    margin-left: auto;
+    font-size: 11px;
+    padding-inline: 7px;
+    background: var(--active-bg);
+    border-radius: var(--radius-pill);
+}
+.trip-card__meta {
+    margin-top: auto;
+    justify-content: space-between;
+    flex-wrap: wrap;
+}
+.trip-card__body .icon {
+    width: 15px;
+    height: 15px;
+}
+.trips-board .roam-match-scroll {
+    padding-left: var(--space-2);
+    padding-bottom: 60px;
+}
+@container (max-width: 355px) {
+    .trips-board .recruit-write {
+        padding-inline: var(--space-2);
+        font-size: 12px;
+    }
+    .trips-board .roam-discovery-heading {
+        width: min(130px, 100%);
     }
 }
 .recruit-back {

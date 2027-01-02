@@ -1,22 +1,26 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
-import { Badge, Button, Card, Icon } from "@/components/ui";
-import { DetailsSidebar } from "@/components/layout/DetailsSidebar";
-import { formatDateRange } from "@/i18n/locale";
+import { useOutletContext } from "react-router";
+import { Button, ButtonLink, Icon } from "@/components/ui";
+import { usePosts } from "@/hooks/api/recruitment/useRecruitment";
+import { RecruitmentList } from "@/pages/recruitment/RecruitmentList";
+import { useRecruitmentLinks } from "@/pages/recruitment/useRecruitmentLinks";
+import type { PageContext } from "@/routing/context";
 
-const trips = [
-    { place: "busan", start: "2026-12-04", end: "2026-12-06", role: "owner", members: 3 },
-    { place: "jeju", start: "2026-12-18", end: "2026-12-21", role: "member", members: 2 },
-    { place: "seoul", start: "2026-12-26", end: "2026-12-27", role: "owner", members: 2 },
-] as const;
+const limit = 4;
 
-type Trip = (typeof trips)[number];
 export function HomeDashboard() {
-    const { t, i18n } = useTranslation();
-    const reduced = useReducedMotion();
-    const [selected, setSelected] = useState<Trip | null>(null);
-    const [closing, setClosing] = useState(false);
+    const { t } = useTranslation();
+    const { member, authBusy } = useOutletContext<PageContext>();
+    const { root, preview } = useRecruitmentLinks();
+    // 세션 복원 중 인증 버전이 바뀌면 진행 중인 공개 조회도 취소된다.
+    const { posts, loading, error, retry } = usePosts(
+        "all",
+        { size: 12 },
+        !!preview || !authBusy,
+        member?.userId,
+    );
+    const suggestions = posts.filter((post) => post.status === "OPEN").slice(0, limit);
     const dashboard = useRef<HTMLDivElement>(null);
     const [scrollable, setScrollable] = useState(false);
     useEffect(() => {
@@ -30,22 +34,6 @@ export function HomeDashboard() {
         observer.observe(node);
         return () => observer.disconnect();
     }, []);
-    const title = (trip: Trip) => t(`home.dashboard.tripTitles.${trip.place}`);
-    const period = (trip: Trip) =>
-        formatDateRange(i18n.resolvedLanguage ?? "ko", trip.start, trip.end);
-    function badge(trip: Trip) {
-        return (
-            <Badge
-                className="recruitment-status-badge"
-                label={t(`home.dashboard.${trip.role}`)}
-                tone={trip.role === "owner" ? "brand" : "neutral"}
-            />
-        );
-    }
-    function select(item: Trip) {
-        setClosing(selected === item && !closing);
-        setSelected(item);
-    }
 
     return (
         <div
@@ -53,122 +41,44 @@ export function HomeDashboard() {
             className="home-dashboard"
             id="home-dashboard"
             role="region"
-            aria-labelledby="home-trips"
+            aria-labelledby="home-suggestions"
             tabIndex={0}
             data-scrollable={scrollable || undefined}
         >
-            <div
-                className={`panel-list-layout panel-list-layout--animated${selected && !closing ? " panel-list-layout--open" : ""}`}
-            >
-                <section aria-labelledby="home-trips">
-                    <h2 id="home-trips" className="home-dashboard__heading">
-                        <Icon name="trips" />
+            <div className="panel-list-layout">
+                <header className="home-dashboard__header">
+                    <h2 id="home-suggestions" className="home-dashboard__heading">
+                        <Icon name="matching" />
                         <span className="home-dashboard__wordmark">
-                            {t("home.dashboard.trips")}
+                            {t("home.dashboard.suggestions")}
                         </span>
                     </h2>
-                    <ul className="home-dashboard__cards">
-                        {trips.map((item, index) => (
-                            <motion.li
-                                key={item.place}
-                                initial={reduced ? false : { opacity: 0, y: 16 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{
-                                    duration: reduced ? 0 : 0.32,
-                                    delay: reduced ? 0 : index * 0.065,
-                                }}
-                            >
-                                <Card
-                                    className={`matching-registration home-dashboard__card${selected === item && !closing ? " is-selected" : ""}`}
-                                >
-                                    {badge(item)}
-                                    <h3>
-                                        <Button
-                                            variant="plain"
-                                            className="matching-registration__open"
-                                            aria-expanded={selected === item && !closing}
-                                            aria-controls={
-                                                selected === item ? "home-details-panel" : undefined
-                                            }
-                                            onClick={() => select(item)}
-                                        >
-                                            {title(item)}
-                                        </Button>
-                                    </h3>
-                                    <p>
-                                        <Icon name="journey-place" />
-                                        {t(`home.dashboard.places.${item.place}`)}
-                                    </p>
-                                    <p>
-                                        <Icon name="journey-dates" />
-                                        {period(item)}
-                                    </p>
-                                    <p>
-                                        <Icon name="journey-people" />
-                                        {t("home.dashboard.people", {
-                                            count: item.members,
-                                        })}
-                                    </p>
-                                </Card>
-                            </motion.li>
-                        ))}
-                    </ul>
-                </section>
-            </div>
-            {selected && (
-                <DetailsSidebar
-                    id="home-details-panel"
-                    titleId="home-details-title"
-                    closing={closing}
-                    onClose={() => setClosing(true)}
-                    onExited={() => setSelected(null)}
-                >
-                    <div className="matching-details-panel__body" key={title(selected)}>
-                        <header className="matching-details-panel__header">
-                            {badge(selected)}
-                            <h2 id="home-details-title" aria-live="polite">
-                                {title(selected)}
-                            </h2>
-                            <div className="matching-details-introduction">
-                                <p>{t(`home.dashboard.tripNotes.${selected.place}`)}</p>
-                            </div>
-                        </header>
-                        <dl className="matching-details-panel__meta">
-                            <div>
-                                <dt>
-                                    <Icon name="pin" />
-                                    {t("matchingFlow.destination")}
-                                </dt>
-                                <dd>{t(`home.dashboard.places.${selected.place}`)}</dd>
-                            </div>
-                            <div>
-                                <dt>
-                                    <Icon name="calendar" />
-                                    {t("matchingFlow.period")}
-                                </dt>
-                                <dd>{period(selected)}</dd>
-                            </div>
-                            <div>
-                                <dt>
-                                    <Icon name="journey-people" />
-                                    {t("mockup.travelers")}
-                                </dt>
-                                <dd>
-                                    {t("home.dashboard.people", {
-                                        count: selected.members,
-                                    })}
-                                </dd>
-                            </div>
-                        </dl>
-                    </div>
-                    <footer className="matching-details-panel__footer">
-                        <Button variant="close" onClick={() => setClosing(true)}>
-                            {t("common.close")}
+                    <ButtonLink variant="plain" className="home-dashboard__more" to={root}>
+                        {t("home.dashboard.all")}
+                        <Icon name="chevron" variant="outline" />
+                    </ButtonLink>
+                </header>
+                {error ? (
+                    <div className="recruit-state">
+                        <p role="alert">{t("recruit.postsFailed")}</p>
+                        <Button variant="brand" onClick={retry}>
+                            {t("recruit.retry")}
                         </Button>
-                    </footer>
-                </DetailsSidebar>
-            )}
+                    </div>
+                ) : !loading && !suggestions.length ? (
+                    <div className="matching-filter-empty home-dashboard__empty" role="status">
+                        <Icon name="compass" />
+                        <h3>{t("home.dashboard.empty")}</h3>
+                        <p>{t("home.dashboard.emptyHint")}</p>
+                    </div>
+                ) : (
+                    <RecruitmentList
+                        posts={suggestions}
+                        loading={loading}
+                        placeholderCount={limit}
+                    />
+                )}
+            </div>
         </div>
     );
 }

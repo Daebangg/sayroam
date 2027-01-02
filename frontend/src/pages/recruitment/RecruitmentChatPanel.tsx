@@ -12,7 +12,7 @@ import { TripChatPanel } from "@/components/features/travel/TripChatPanel";
 import { applicationOutcome } from "@/i18n/recruitment";
 import { formatDateRange, nicknameEnding } from "@/i18n/locale";
 import { ProfileDetails, ApplicationButton } from "./shared";
-import { recruitmentPicture } from "./recruitmentPicture";
+import { destinationPicture } from "@/components/features/travel/destinationPicture";
 import {
     useConversation,
     usePreviousApplications,
@@ -115,7 +115,7 @@ export function RecruitmentChatPanel({ recruitmentRoomId: roomId, open, ...panel
     const cards = new Map<number, ReactNode>();
     const thumbnail =
         links.preview?.recruitment.thumbnail(post.recruitmentId) ??
-        recruitmentPicture(post.destinationName);
+        destinationPicture(post.destinationName);
     const card = {
         thumbnail,
         title: post.title,
