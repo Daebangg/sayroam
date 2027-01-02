@@ -16,7 +16,7 @@
 
 | 메서드 | 경로 | 인증·검증 | 역할 |
 | --- | --- | --- | --- |
-| `POST` | `/api/recruitments/{recruitmentId}/applications` | Bearer·방에 참여 중인 문의자 | 신청 생성 |
+| `POST` | `/api/recruitments/{recruitmentId}/applications` | Bearer·문의자 | 채팅방에서 신청 또는 `fromPost=true`로 직접 신청 |
 | `DELETE` | `/api/recruitment-applications/{applicationId}` | Bearer·신청자 | 대기 신청 철회 |
 | `PATCH` | `/api/recruitment-applications/{applicationId}` | Bearer·방장 | `status`에 `ACCEPTED` 또는 `REJECTED` 전달 |
 | `GET` | `/api/recruitment-applications/{applicationId}` | Bearer·방장 또는 신청자 | 신청 상세 조회 |
@@ -40,12 +40,13 @@
 ### 채팅
 
 - 새 문의와 자진 퇴장 후 재입장 시 모집 상태와 나이·성별 조건을 검사합니다. 조건 불일치와 자기 글 문의는 403, 정원 도달·여행 확정·기간 만료는 409입니다. 이미 참여 중인 대화는 모집이 끝나도 열 수 있습니다.
-- 모집글을 잠근 뒤 문의자별로 방을 하나만 연결합니다. 최초 개설 시 방장과 문의자가 참여하며 방장에게 알림을 한 번 저장합니다.
+- 모집글을 잠근 뒤 문의자별로 방을 하나만 연결합니다. 최초 개설 시 방장과 문의자가 참여합니다. 채팅하기로 개설할 때만 방장에게 개설 알림을 한 번 저장합니다.
 - `viewerIsHost`는 조회자가 방장인지 나타냅니다. `participation`과 `application`은 모두 문의자 기준입니다. 신청 이력이 없으면 `application`은 null입니다. 미처리 신청은 여행 확정 시 `CLOSED`, 기간 만료 시 `EXPIRED`로 표시합니다. 조회 시 신청 원본은 변경하지 않습니다.
 - 방을 나가려면 `DELETE /api/rooms/{roomId}/members/me`를 사용합니다. 문의자가 자진 퇴장하면 같은 방에 다시 참여할 수 있습니다. 대화에서 내보낸 문의자는 재입장할 수 없습니다. 모집 멤버 자격은 두 경우 모두 유지합니다.
 
 ### 참여 신청
 
+- 모집글에서 직접 신청하면 `POST /api/recruitments/{recruitmentId}/applications?fromPost=true` 한 번으로 기존 대화를 찾거나 채팅 조건을 확인해 방을 개설·재입장합니다. 방에서 내보낸 회원은 재입장할 수 없습니다. 대화방 처리, 신청과 채팅 메시지 저장, 신청 알림은 하나의 트랜잭션으로 처리하고 개설 알림은 보내지 않습니다.
 - 채팅방에서 참여 신청을 누르면 모집글 ID만 전달합니다. 서버는 해당 모집글과 로그인한 문의자의 1:1 채팅방을 찾아 참여 상태를 확인합니다. 방이 없거나 이미 퇴장한 경우 403을 반환하며 방을 개설하거나 재입장시키지 않습니다.
 - 모집 중인 글에만 신청할 수 있습니다. 한 방에 대기 중인 신청은 한 건만 허용합니다. 이미 참여 중인 멤버와 모집에서 내보낸 회원은 신청할 수 없습니다.
 - 철회한 신청은 `WITHDRAWN`으로 보존합니다. 철회·거절·자진 탈퇴 후 다시 신청하면 별도 ID를 발급합니다. 목록은 최신 신청부터 반환합니다.

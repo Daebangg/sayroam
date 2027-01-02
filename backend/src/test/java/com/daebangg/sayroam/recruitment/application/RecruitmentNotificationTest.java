@@ -67,6 +67,7 @@ class RecruitmentNotificationTest extends DatabaseIntegrationTest {
         recruitments.leave(guest, postId);
 
         assertThat(inbox(host)).hasSize(2).allSatisfy(alert -> {
+            assertThat(alert.context()).isEqualTo("함께 가요");
             assertThat(alert.type()).isEqualTo(NotificationType.RECRUITMENT_MEMBER_LEFT);
             assertThat(alert.targetType()).isEqualTo(NotificationTargetType.RECRUITMENT);
             assertThat(alert.targetId()).isEqualTo(postId);
@@ -80,6 +81,7 @@ class RecruitmentNotificationTest extends DatabaseIntegrationTest {
 
         assertThat(inbox(host)).isEmpty();
         assertThat(inbox(guest)).singleElement().satisfies(alert -> {
+            assertThat(alert.context()).isEqualTo("함께 가요");
             assertThat(alert.type()).isEqualTo(NotificationType.RECRUITMENT_MEMBER_REMOVED);
             assertThat(alert.targetType()).isEqualTo(NotificationTargetType.RECRUITMENT);
             assertThat(alert.targetId()).isEqualTo(postId);
@@ -99,10 +101,11 @@ class RecruitmentNotificationTest extends DatabaseIntegrationTest {
 
         long tripId = recruitments.confirm(host, postId);
         assertThat(inbox(guest)).hasSize(1);
-        events.publishEvent(new RecruitmentConfirmed(postId, tripId, List.of(guest, other)));
+        events.publishEvent(new RecruitmentConfirmed(postId, tripId, List.of(guest, other), "함께 가요"));
 
         for (long member : List.of(guest, other)) {
             assertThat(inbox(member)).singleElement().satisfies(alert -> {
+                assertThat(alert.context()).isEqualTo("함께 가요");
                 assertThat(alert.type()).isEqualTo(NotificationType.RECRUITMENT_TRIP_CONFIRMED);
                 assertThat(alert.targetType()).isEqualTo(NotificationTargetType.TRIP);
                 assertThat(alert.targetId()).isEqualTo(tripId);
@@ -114,7 +117,7 @@ class RecruitmentNotificationTest extends DatabaseIntegrationTest {
 
     @Test
     void 같은_멤버_변경_이벤트를_다시_받아도_삭제한_알림을_되살리지_않는다() {
-        RecruitmentMemberChanged event = new RecruitmentMemberChanged(postId, host, guest, RecruitmentMember.Status.LEFT);
+        RecruitmentMemberChanged event = new RecruitmentMemberChanged(postId, host, guest, RecruitmentMember.Status.LEFT, "함께 가요");
         events.publishEvent(event);
         notifications.delete(host, inbox(host).getFirst().id());
 

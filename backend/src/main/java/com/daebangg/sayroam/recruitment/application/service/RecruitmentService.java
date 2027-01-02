@@ -93,7 +93,7 @@ public class RecruitmentService {
                 command.title(), command.description(), command.travelStyle(), today);
         recruitmentRepository.save(recruitment);
         if (planChanged) {
-            eventPublisher.publishEvent(new RecruitmentPlanChanged(recruitmentId));
+            eventPublisher.publishEvent(new RecruitmentPlanChanged(recruitmentId, recruitment.getTitle()));
         }
         return findDetail(userId, recruitmentId, today);
     }
@@ -122,7 +122,7 @@ public class RecruitmentService {
         long tripId = tripService.create(userId, command, memberIds);
         recruitment.confirm(userId, tripId, today);
         recruitmentRepository.save(recruitment);
-        eventPublisher.publishEvent(new RecruitmentConfirmed(recruitmentId, tripId, memberIds));
+        eventPublisher.publishEvent(new RecruitmentConfirmed(recruitmentId, tripId, memberIds, recruitment.getTitle()));
         return tripId;
     }
 
@@ -161,7 +161,7 @@ public class RecruitmentService {
         recruitmentMemberRepository.save(member);
         recruitmentRepository.save(recruitment);
         eventPublisher.publishEvent(new RecruitmentMemberChanged(recruitment.getId(), recruitment.getHostId(),
-                member.getUserId(), member.getStatus()));
+                member.getUserId(), member.getStatus(), recruitment.getTitle()));
     }
 
     public List<RecruitmentMemberResult> findMembersForHost(long userId, long recruitmentId) {

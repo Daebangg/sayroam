@@ -8277,27 +8277,24 @@ p {
     margin-top: 4px;
 }
 .notification-inbox__meta {
-    display: flex;
-    min-width: 0;
-    flex: 1 1 84px;
-    align-items: center;
-    gap: 7px;
-
+    display: contents;
     color: var(--secondary-text);
     font-size: 10px;
     line-height: 1.6;
 }
+.notification-inbox__context {
+    flex: 0 0 100%;
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--text);
+}
 .notification-inbox__meta > span:last-child {
-    flex: 0 0 auto;
+    flex: 1 1 84px;
+    min-width: 0;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-.notification-inbox__meta > span + span::before {
-    content: "·";
-    margin-right: 7px;
-    color: var(--muted);
 }
 .notification-inbox__item-actions {
     margin-inline-start: auto;

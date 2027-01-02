@@ -129,7 +129,7 @@ class RecruitmentServiceTest {
 
         assertThat(post.getDestinationId()).isEqualTo(8);
         assertThat(post.getTravelStyle()).isEqualTo(STYLE);
-        verify(eventPublisher).publishEvent(new RecruitmentPlanChanged(POST));
+        verify(eventPublisher).publishEvent(new RecruitmentPlanChanged(POST, post.getTitle()));
     }
 
     @Test
@@ -200,7 +200,7 @@ class RecruitmentServiceTest {
         assertThat(post.getTripId()).isEqualTo(99L);
         fails(RecruitmentErrorCode.RECRUITMENT_CONFIRMED, () -> service.confirm(HOST, POST));
         verify(tripService).create(HOST, command, List.of(GUEST));
-        verify(eventPublisher).publishEvent(new RecruitmentConfirmed(POST, 99L, List.of(GUEST)));
+        verify(eventPublisher).publishEvent(new RecruitmentConfirmed(POST, 99L, List.of(GUEST), post.getTitle()));
     }
 
     @Test

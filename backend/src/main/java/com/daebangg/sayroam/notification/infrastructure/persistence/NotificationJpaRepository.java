@@ -35,10 +35,11 @@ public interface NotificationJpaRepository extends NotificationRepository, JpaRe
     @Modifying
     @Query(value = """
             INSERT INTO notification
-                (receiver_id, type, target_type, target_id, event_key, content, created_at, updated_at)
+                (receiver_id, type, target_type, target_id, event_key, content, context, created_at, updated_at)
             VALUES (:#{#notification.receiverId}, :#{#notification.type.name()},
                     :#{#notification.targetType == null ? null : #notification.targetType.name()},
-                    :#{#notification.targetId}, :#{#notification.eventKey}, :#{#notification.content}, :now, :now)
+                    :#{#notification.targetId}, :#{#notification.eventKey}, :#{#notification.content},
+                    :#{#notification.context}, :now, :now)
             ON DUPLICATE KEY UPDATE id = id
             """, nativeQuery = true)
     void saveIfAbsent(@Param("notification") Notification notification, @Param("now") LocalDateTime now);

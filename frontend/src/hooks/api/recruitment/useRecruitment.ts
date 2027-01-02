@@ -441,11 +441,11 @@ export function useRecruitmentActions() {
             ),
         apply: (id: number, openRoom?: (roomId: number) => void) =>
             run(
-                async (signal) => {
-                    const params = postPath(id);
-                    if (openRoom) await api.call("openRecruitmentChat", { params, signal });
-                    return api.call("applyForRecruitment", { params, signal });
-                },
+                (signal) =>
+                    api.call("applyForRecruitment", {
+                        params: { ...postPath(id), query: { fromPost: !!openRoom } },
+                        signal,
+                    }),
                 (store) => {
                     const chat = store.open(id, "apply");
                     const room = previewChat?.rooms.find((item) => item.roomId === chat.roomId);

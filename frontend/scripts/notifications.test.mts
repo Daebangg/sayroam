@@ -16,6 +16,7 @@ const notification = (id: number, isRead = false): Notification => ({
     isRead,
     type: "WELCOME",
     content: "Welcome to SayRoam!",
+    context: null,
     targetId: null,
     targetType: null,
     createdAt: "2026-11-21T08:00:00Z",
@@ -317,6 +318,7 @@ test("잘못된 알림 ID·정렬·개수·날짜 응답을 화면 상태에 넣
         [notification(1), notification(2)],
         [notification(1), notification(1)],
         [{ ...notification(1), id: 1.5 }],
+        [{ ...notification(1), context: 42 }],
         [{ ...notification(1), type: "COMPANION_MATCH_FOUND" }],
         [{ ...notification(1), targetType: "COMPANION_REQUEST", targetId: 7 }],
         [{ ...notification(1), createdAt: "invalid" }],
@@ -473,6 +475,7 @@ test("동행 신청, 멤버, 확정 알림이 함께 도착해도 목록을 읽�
         type,
         targetType,
         targetId: 42,
+        context: "제주 여행",
     }));
     assert.deepEqual(validateNotificationList({ notifications }, 200).notifications, notifications);
 });

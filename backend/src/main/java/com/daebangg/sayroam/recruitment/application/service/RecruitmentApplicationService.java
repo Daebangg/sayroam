@@ -14,7 +14,6 @@ import com.daebangg.sayroam.recruitment.domain.Recruitment;
 import com.daebangg.sayroam.recruitment.domain.RecruitmentApplication;
 import com.daebangg.sayroam.recruitment.domain.RecruitmentApplicationRepository;
 import com.daebangg.sayroam.recruitment.domain.RecruitmentChat;
-import com.daebangg.sayroam.recruitment.domain.RecruitmentChatRepository;
 import com.daebangg.sayroam.recruitment.domain.RecruitmentRepository;
 import com.daebangg.sayroam.recruitment.domain.error.RecruitmentErrorCode;
 import com.daebangg.sayroam.room.application.service.RoomService;
@@ -39,7 +38,7 @@ public class RecruitmentApplicationService {
     private static final ZoneId KOREA_ZONE = ZoneId.of("Asia/Seoul");
 
     private final RecruitmentApplicationRepository recruitmentApplicationRepository;
-    private final RecruitmentChatRepository recruitmentChatRepository;
+    private final RecruitmentChatService recruitmentChatService;
     private final RecruitmentRepository recruitmentRepository;
     private final RecruitmentQueryRepository recruitmentQueryRepository;
     private final RecruitmentService recruitmentService;
@@ -49,20 +48,19 @@ public class RecruitmentApplicationService {
     private final NotificationService notificationService;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public RecruitmentApplicationResult apply(long userId, long recruitmentId) {
+    public RecruitmentApplicationResult apply(long userId, long recruitmentId, boolean fromPost) {
         Recruitment post = lockRecruitment(recruitmentId);
         post.ensureVisible();
-        RecruitmentChat chat = recruitmentChatRepository.findByRecruitmentIdAndGuestId(recruitmentId, userId)
-                .orElseThrow(() -> new BusinessException(CommonErrorCode.ACCESS_DENIED));
+        if (post.getHostId() == userId) throw new BusinessException(CommonErrorCode.ACCESS_DENIED);
         if (userService.lockActiveUsers(List.of(post.getHostId(), userId)).size() != 2) {
             throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_MEMBER_UNAVAILABLE);
         }
-        roomService.ensureWritable(chat.getRoomId(), userId);
         LocalDate today = LocalDate.now(KOREA_ZONE);
         RecruitmentDetailResult.Viewer viewer = recruitmentQueryRepository.findViewer(userId, post.getId());
         if (viewer == null) {
             throw new BusinessException(CommonErrorCode.ACCESS_DENIED);
         }
+        RecruitmentChat chat = recruitmentChatService.chatForApplication(post, viewer, today, fromPost);
         RecruitmentApplication application = RecruitmentApplication.apply(
                 userId, post, chat, viewer.memberStatus(), viewer.pending(), today);
         long messageId = chatMessageService.send(chat.getRoomId(), userId, UUID.randomUUID().toString(),
@@ -70,7 +68,7 @@ public class RecruitmentApplicationService {
         application.attachMessage(messageId);
         recruitmentApplicationRepository.save(application);
         notifyApplication(post.getHostId(), application.getId(), NotificationType.RECRUITMENT_APPLIED,
-                "You received a new recruitment application.");
+                "You received a new recruitment application.", post.getTitle());
         return findApplication(userId, application.getId(), today);
     }
 
@@ -93,10 +91,10 @@ public class RecruitmentApplicationService {
         if (application.respond(userId, post, decision, today)) {
             recruitmentService.addMember(userId, post.getId(), applicantId);
             notifyApplication(applicantId, applicationId, NotificationType.RECRUITMENT_ACCEPTED,
-                    "Your recruitment application was accepted.");
+                    "Your recruitment application was accepted.", post.getTitle());
         } else {
             notifyApplication(applicantId, applicationId, NotificationType.RECRUITMENT_REJECTED,
-                    "Your recruitment application was declined.");
+                    "Your recruitment application was declined.", post.getTitle());
         }
         RecruitmentApplicationResult result = findApplication(userId, applicationId, today);
         String message = decision == RecruitmentApplication.Decision.ACCEPTED
@@ -133,12 +131,12 @@ public class RecruitmentApplicationService {
 
     // 모집글을 잠근 변경 트랜잭션 안에서만 대기 신청을 일괄 처리한다.
     @Transactional(propagation = Propagation.MANDATORY)
-    public void cancelForPlanChange(long recruitmentId) {
+    public void cancelForPlanChange(long recruitmentId, String title) {
         List<RecruitmentApplication> pending = recruitmentApplicationRepository.findPendingByRecruitmentId(recruitmentId);
         for (RecruitmentApplication application : pending) {
             application.cancelForPlanChange();
             notifyApplication(application.getApplicantId(), application.getId(), NotificationType.RECRUITMENT_PLAN_CHANGED,
-                    "The destination or travel dates changed. Please review the post and apply again.");
+                    "The destination or travel dates changed. Please review the post and apply again.", title);
         }
     }
 
@@ -148,10 +146,10 @@ public class RecruitmentApplicationService {
                 .forEach(RecruitmentApplication::close);
     }
 
-    private void notifyApplication(long userId, long applicationId, NotificationType type, String content) {
+    private void notifyApplication(long userId, long applicationId, NotificationType type, String content, String title) {
         notificationService.createIfAbsent(new CreateNotificationCommand(userId, type,
                 NotificationTargetType.RECRUITMENT_APPLICATION, applicationId,
-                "recruitment-application:" + applicationId + ":" + type.name(), content));
+                "recruitment-application:" + applicationId + ":" + type.name(), content, title));
     }
 
     private Recruitment lockForApplication(long userId, long applicationId) {

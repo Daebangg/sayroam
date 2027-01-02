@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.time.ZoneOffset;
 
-@Schema(requiredProperties = {"id", "type", "content", "targetType", "targetId", "isRead", "createdAt"})
+@Schema(requiredProperties = {"id", "type", "content", "context", "targetType", "targetId", "isRead", "createdAt"})
 public record NotificationResponse(
         @Schema(description = "알림 ID", example = "42")
         Long id,
@@ -17,6 +17,8 @@ public record NotificationResponse(
         NotificationType type,
         @Schema(description = "알림 생성 시 저장한 문구", example = "Someone started a conversation about your recruitment.")
         String content,
+        @Schema(description = "알림 생성 당시 모집글 제목. 제목이 없으면 null", types = {"string", "null"})
+        @Nullable String context,
         @Schema(description = "연결 대상 종류. 연결 대상이 없으면 null", enumAsRef = true)
         @Nullable NotificationTargetType targetType,
         @Schema(description = "연결 대상 ID. 연결 대상이 없으면 null", types = {"integer", "null"}, format = "int64", example = "12")
@@ -27,7 +29,7 @@ public record NotificationResponse(
         Instant createdAt
 ) {
     public static NotificationResponse from(NotificationResult result) {
-        return new NotificationResponse(result.id(), result.type(), result.content(),
+        return new NotificationResponse(result.id(), result.type(), result.content(), result.context(),
                 result.targetType(), result.targetId(), result.isRead(), result.createdAt().toInstant(ZoneOffset.UTC));
     }
 }

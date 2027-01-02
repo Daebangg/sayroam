@@ -96,6 +96,7 @@ class NotificationApiIntegrationTest extends DatabaseIntegrationTest {
                 .andExpect(jsonPath("$.notifications[0].id").value(second.getId()))
                 .andExpect(jsonPath("$.notifications[0].type").value("RECRUITMENT_CHAT_OPENED"))
                 .andExpect(jsonPath("$.notifications[0].content").value("내 모집글에 새 대화가 시작됐어요."))
+                .andExpect(jsonPath("$.notifications[0].context").value("제주 올레길"))
                 .andExpect(jsonPath("$.notifications[0].targetType").value("RECRUITMENT_CHAT"))
                 .andExpect(jsonPath("$.notifications[0].targetId").value(42))
                 .andExpect(jsonPath("$.notifications[0].isRead").value(false))
@@ -434,7 +435,7 @@ class NotificationApiIntegrationTest extends DatabaseIntegrationTest {
 
     private Notification saveNotification(Long receiverId, String eventKey) {
         Notification notification = Notification.create(receiverId, NotificationType.RECRUITMENT_CHAT_OPENED,
-                NotificationTargetType.RECRUITMENT_CHAT, 42L, eventKey, "내 모집글에 새 대화가 시작됐어요.");
+                NotificationTargetType.RECRUITMENT_CHAT, 42L, eventKey, "내 모집글에 새 대화가 시작됐어요.", "제주 올레길");
         entityManager.persist(notification);
         return notification;
     }

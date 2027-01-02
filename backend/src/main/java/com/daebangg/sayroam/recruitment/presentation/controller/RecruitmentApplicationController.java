@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -33,9 +34,10 @@ public class RecruitmentApplicationController implements RecruitmentApplicationA
     @Override
     @PostMapping("/recruitments/{recruitmentId}/applications")
     public ResponseEntity<RecruitmentApplicationResponse> apply(@AuthenticationPrincipal AuthenticatedAccount account,
-                                                               @PathVariable long recruitmentId) {
+                                                               @PathVariable long recruitmentId,
+                                                               @RequestParam(defaultValue = "false") boolean fromPost) {
         return ResponseEntity.status(HttpStatus.CREATED).body(RecruitmentApplicationResponse.from(
-                recruitmentApplicationService.apply(account.userId(), recruitmentId)));
+                recruitmentApplicationService.apply(account.userId(), recruitmentId, fromPost)));
     }
 
     @Override

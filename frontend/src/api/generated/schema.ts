@@ -636,8 +636,8 @@ export interface paths {
         get: operations["listReceivedRecruitmentApplications"];
         put?: never;
         /**
-         * 채팅방에서 참여 신청
-         * @description 모집글 ID와 로그인한 회원으로 기존 1:1 채팅방을 찾습니다. 해당 방에 참여 중인 문의자만 신청할 수 있습니다.
+         * 모집글 또는 채팅방에서 참여 신청
+         * @description 기본은 참여 중인 채팅방에서 신청합니다. 모집글에서 직접 신청하면 필요할 때 방을 열고 신청 알림만 보냅니다.
          */
         post: operations["applyForRecruitment"];
         delete?: never;
@@ -1788,6 +1788,8 @@ export interface components {
              * @example Someone started a conversation about your recruitment.
              */
             content: string;
+            /** @description 알림 생성 당시 모집글 제목. 제목이 없으면 null */
+            context: string | null;
             /**
              * Format: date-time
              * @description 알림 생성 시각. UTC 기준
@@ -4236,7 +4238,10 @@ export interface operations {
     };
     applyForRecruitment: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 모집글에서 직접 신청할 때만 true */
+                fromPost?: boolean;
+            };
             header?: never;
             path: {
                 /** @description 모집글 ID */
@@ -4256,7 +4261,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description 해당 모집글의 채팅방에 참여 중인 문의자가 아니거나 모집에서 내보낸 회원 */
+            /** @description 채팅방 미참여, 채팅 조건 불일치 또는 내보내진 회원 */
             403: {
                 headers: {
                     [name: string]: unknown;

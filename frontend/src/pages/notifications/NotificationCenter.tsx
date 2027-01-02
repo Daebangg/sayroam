@@ -18,6 +18,7 @@ export function NotificationCenter({ enabled }: { enabled: boolean }) {
             id: String(item.id),
             title: t(`inbox.messages.${notificationMessageKeys[item.type]}.title`),
             content: localizeNotificationContent(item, t),
+            ...(item.context && { context: item.context }),
             time: formatDate(i18n.resolvedLanguage ?? "ko", item.createdAt),
             section: date.toDateString() === now.toDateString() ? "today" : "earlier",
             icon: item.type === "WELCOME" ? "compass" : "matching",

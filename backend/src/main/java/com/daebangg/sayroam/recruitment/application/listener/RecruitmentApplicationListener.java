@@ -17,7 +17,7 @@ public class RecruitmentApplicationListener {
 
     @EventListener
     public void onPlanChanged(RecruitmentPlanChanged event) {
-        recruitmentApplicationService.cancelForPlanChange(event.recruitmentId());
+        recruitmentApplicationService.cancelForPlanChange(event.recruitmentId(), event.title());
     }
 
     @EventListener
