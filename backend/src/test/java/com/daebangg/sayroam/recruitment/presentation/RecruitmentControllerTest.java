@@ -206,6 +206,9 @@ class RecruitmentControllerTest extends DatabaseIntegrationTest {
         String members = "$.paths['/api/recruitments/{recruitmentId}/members']";
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/companion-candidates']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/companion-searches']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/companion-requests/{requestId}']").doesNotExist())
                 .andExpect(jsonPath(collection + ".get.parameters[*].name").value(containsInAnyOrder(
                         "destinationId", "startDate", "endDate", "keyword", "page", "size")))
                 .andExpect(jsonPath(collection + ".get.tags[0]").value("Recruitment"))

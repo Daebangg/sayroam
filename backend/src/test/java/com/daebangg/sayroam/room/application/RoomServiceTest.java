@@ -7,7 +7,6 @@ import com.daebangg.sayroam.room.application.dto.RoomSummaryResult;
 import com.daebangg.sayroam.room.application.service.RoomService;
 import com.daebangg.sayroam.room.domain.Room;
 import com.daebangg.sayroam.room.domain.RoomMemberStatus;
-import com.daebangg.sayroam.room.domain.RoomStatus;
 import com.daebangg.sayroam.room.domain.RoomType;
 import com.daebangg.sayroam.room.domain.error.RoomErrorCode;
 import com.daebangg.sayroam.room.domain.event.RoomMemberJoined;
@@ -18,7 +17,6 @@ import com.daebangg.sayroam.support.DatabaseIntegrationTest;
 import com.daebangg.sayroam.user.domain.Role;
 import com.daebangg.sayroam.user.domain.User;
 import com.daebangg.sayroam.user.infrastructure.persistence.UserJpaRepository;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,9 +56,6 @@ class RoomServiceTest extends DatabaseIntegrationTest {
     UserJpaRepository userRepository;
 
     @Autowired
-    EntityManager entityManager;
-
-    @Autowired
     TransactionTemplate transactionTemplate;
 
     @AfterEach
@@ -73,45 +68,11 @@ class RoomServiceTest extends DatabaseIntegrationTest {
     @Test
     void 여행과_동행_방을_각각의_유형으로_저장하고_조회한다() {
         Long tripRoomId = roomService.createForTrip();
-        Long companionRoomId = roomService.createForCompanion();
+        Long companionRoomId = roomService.createForRecruitment(saveUser(), saveUser());
 
         assertThat(tripRoomId).isNotEqualTo(companionRoomId);
         assertThat(roomRepository.findById(tripRoomId)).map(Room::getType).contains(RoomType.TRIP);
         assertThat(roomRepository.findById(companionRoomId)).map(Room::getType).contains(RoomType.COMPANION);
-    }
-
-    @Test
-    void 방을_반복해서_종료해도_대상_방만_종료되고_참여자는_유지된다() {
-        Long member = saveUser();
-        Long trip = createRoomJoinedBy(member);
-        Long companion = roomService.createForCompanion();
-        roomService.join(companion, member);
-
-        roomService.close(companion);
-        roomService.close(companion);
-
-        assertThat(roomRepository.findById(companion)).map(Room::getStatus).contains(RoomStatus.CLOSED);
-        assertThat(roomRepository.findById(trip)).map(Room::getStatus).contains(RoomStatus.ACTIVE);
-        assertThatCode(() -> roomService.ensureJoined(companion, member)).doesNotThrowAnyException();
-        assertThat(events.stream(RoomMemberLeft.class)).isEmpty();
-    }
-
-    @Test
-    void 호출한_트랜잭션이_취소되면_방_종료도_취소된다() {
-        Long roomId = roomService.createForTrip();
-        transactionTemplate.executeWithoutResult(status -> {
-            roomService.close(roomId);
-            entityManager.flush();
-            status.setRollbackOnly();
-        });
-        assertThat(roomRepository.findById(roomId)).map(Room::getStatus).contains(RoomStatus.ACTIVE);
-    }
-
-    @Test
-    void 존재하지_않는_방은_종료할_수_없다() {
-        assertThatThrownBy(() -> roomService.close(Long.MAX_VALUE))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(RoomErrorCode.ROOM_NOT_FOUND));
     }
 
     @Test
@@ -595,9 +556,7 @@ class RoomServiceTest extends DatabaseIntegrationTest {
             Long alice = saveUser("앨리스", null);
             Long bob = saveUser("밥", null);
             Long trip = createRoomJoinedBy(alice);
-            Long companion = roomService.createForCompanion();
-            roomService.join(companion, alice);
-            roomService.join(companion, bob);
+            Long companion = roomService.createForRecruitment(alice, bob);
             chatMessageService.send(companion, bob, UUID.randomUUID().toString(), "안녕하세요");
             chatMessageService.send(companion, alice, UUID.randomUUID().toString(), "반갑습니다");
             chatMessageService.send(companion, alice, UUID.randomUUID().toString(), "언제 만날까요?");

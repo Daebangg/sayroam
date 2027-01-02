@@ -21,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -70,6 +71,9 @@ class ChatMessageServiceTest extends DatabaseIntegrationTest {
 
     @Autowired
     private RoomJpaRepository roomRepository;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Autowired
     ApplicationEvents events;
@@ -135,7 +139,7 @@ class ChatMessageServiceTest extends DatabaseIntegrationTest {
     void 종료된_방은_새_메시지를_저장하거나_이벤트를_발행하지_않는다() {
         Long ownerId = saveUser();
         Long roomId = createRoomJoinedBy(ownerId);
-        roomService.close(roomId);
+        markPreviouslyClosed(roomId);
 
         assertThatThrownBy(() -> chatMessageService.send(roomId, ownerId, CLIENT_MESSAGE_ID, "안녕"))
                 .isInstanceOfSatisfying(BusinessException.class,
@@ -151,7 +155,7 @@ class ChatMessageServiceTest extends DatabaseIntegrationTest {
         Long roomId = createRoomJoinedBy(ownerId);
         joinRoom(roomId, memberId);
         ChatMessageResult sent = chatMessageService.send(roomId, ownerId, CLIENT_MESSAGE_ID, "안녕");
-        roomService.close(roomId);
+        markPreviouslyClosed(roomId);
 
         ChatMessageResult retry = chatMessageService.send(roomId, ownerId, CLIENT_MESSAGE_ID, "안녕");
         assertThat(retry.messageId()).isEqualTo(sent.messageId());
@@ -167,7 +171,7 @@ class ChatMessageServiceTest extends DatabaseIntegrationTest {
         Long ownerId = saveUser();
         Long roomId = createRoomJoinedBy(ownerId);
         CompletableFuture<ChatMessageResult> send = transactionTemplate.execute(status -> {
-            roomService.close(roomId);
+            markPreviouslyClosed(roomId);
             CompletableFuture<ChatMessageResult> pending = CompletableFuture.supplyAsync(
                     () -> chatMessageService.send(roomId, ownerId, CLIENT_MESSAGE_ID, "안녕"));
             await().atMost(Duration.ofSeconds(10)).until(this::anyTransactionWaitsForLock);
@@ -626,6 +630,10 @@ class ChatMessageServiceTest extends DatabaseIntegrationTest {
     private Long saveUser() {
         User user = User.builder().nickname("방장").role(Role.USER).build();
         return userRepository.save(user).getId();
+    }
+
+    private void markPreviouslyClosed(Long roomId) {
+        jdbc.update("UPDATE room SET status = 'CLOSED' WHERE id = ?", roomId);
     }
 
     private Long createRoomJoinedBy(Long userId) {

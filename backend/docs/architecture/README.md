@@ -123,7 +123,7 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
 
 ### API URL
 
-- 도메인 API(room, chat, users, trip, 이후 매칭 등)는 명사형 리소스 URL만 사용하고 경로에 동사를 넣지 않습니다. 좋은 예 `DELETE /api/rooms/{roomId}/members/me`, 피할 예 `POST /api/rooms/{roomId}/leave`.
+- 도메인 API(room, chat, users, trip, recruitment 등)는 명사형 리소스 URL만 사용하고 경로에 동사를 넣지 않습니다. 좋은 예 `DELETE /api/rooms/{roomId}/members/me`, 피할 예 `POST /api/rooms/{roomId}/leave`.
 - 새로 생기는 것은 컬렉션에 `POST`, 상태 전환은 그 리소스에 `PATCH`와 `{status}`, 제거·탈퇴는 `DELETE`를 사용합니다. 좋은 예 `PATCH /api/applications/{id}` + `{status}`, 피할 예 `POST /api/applications/{id}/approve`.
 - 현재 사용자의 것은 `me`로 표현하고 userId를 경로나 본문으로 받지 않습니다. 좋은 예 `PATCH /api/users/me`, 피할 예 `PATCH /api/users/{userId}`.
 - Path는 대상 리소스 식별, Query는 조회 필터·정렬·페이지, Body는 생성·수정 데이터에 사용합니다. 초대 코드 같은 비밀값은 Path에 두지 않습니다. 좋은 예 `POST /api/room-members` + `{invitationCode}`, 피할 예 `POST /api/room-invitations/{code}/join`.
@@ -133,12 +133,12 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
 ### 변수·메서드 이름
 
 의존성 필드는 대상과 역할을 함께 드러냅니다. 지역 변수는 문맥이 명확하면 `search`, `request`처럼 간단히 쓰되,
-서로 다른 회원·모집을 다루는 경우 `userId`, `searchId`, `candidateSearchId`, `requestId`, `roomId`처럼 구분합니다.
+서로 다른 회원·모집을 다루는 경우 `userId`, `recruitmentId`, `applicationId`, `roomId`처럼 구분합니다.
 
 | 대상 | 사용 예 | 피할 예 |
 | --- | --- | --- |
-| 소유 도메인 Repository | `companionSearchRepository`, `companionRequestRepository` | `searches`, `requests` |
-| 조회 조합 Repository | `companionQueryRepository`, `tripQueryRepository` | `queries`, `queryRepo` |
+| 소유 도메인 Repository | `recruitmentRepository`, `recruitmentApplicationRepository` | `searches`, `requests` |
+| 조회 조합 Repository | `recruitmentQueryRepository`, `tripQueryRepository` | `queries`, `queryRepo` |
 | 다른 도메인 Service | `userService`, `roomService`, `destinationService` | `users`, `rooms`, `service` |
 | 공통 협력 객체 | `eventPublisher` | `publisher`처럼 역할이 불명확한 축약 |
 | 권한 조건 조회 | `findAccessible(userId, searchId)` | 사용자와 대상 ID 순서 혼용 |
@@ -164,7 +164,7 @@ domain은 어떤 계층도 참조하지 않습니다. infrastructure는 applicat
 - 서비스 사이에는 필요한 결과·ID·DTO만 전달합니다. 다른 도메인의 엔티티를 받아 상태를 직접 바꾸지 않습니다. 순환 참조가 생기면 소유 책임을 다시 정리하거나 공통 로직을 도메인·별도 서비스로 분리합니다.
 - 기존 코드에 직접 Repository 참조가 남아 있더라도 허용 패턴으로 간주하지 않습니다. 해당 기능을 정리할 때 위 Service 경계에 맞춥니다.
 - 하나의 서비스에서 도메인 Repository와 Query Repository를 함께 주입받습니다. 조회·변경만을 이유로 서비스를 나누지 않으며, 기본 구현은 `TripService`를 따릅니다. 배치 작업의 선점·재시도처럼 실행 흐름과 트랜잭션 경계가 다르면 별도 서비스를 유지할 수 있습니다.
-- 의존성 필드는 타입의 대상과 역할을 드러냅니다. 예: `tripRepository`, `tripQueryRepository`, `companionRequestRepository`, `roomService`, `eventPublisher`. `users`, `requests`, `service` 같은 축약명은 사용하지 않습니다.
+- 의존성 필드는 타입의 대상과 역할을 드러냅니다. 예: `tripRepository`, `tripQueryRepository`, `recruitmentApplicationRepository`, `roomService`, `eventPublisher`. `users`, `requests`, `service` 같은 축약명은 사용하지 않습니다.
 - presentation이 application 밖을 참조할 수 있는 예외는 다음과 같습니다.
   - 컨트롤러가 인증 주체로 받는 `auth.domain.AuthenticatedAccount`
   - 백그라운드 진입점과 실시간 이벤트 리스너(`presentation/event/`)가 수신하는 `domain.event` 이벤트. 이벤트에는 식별자 같은 불변 값만 담고, 작업 상태는 application 서비스에서 다시 조회합니다.
@@ -225,9 +225,9 @@ public record UpdateNicknameRequest(@Size(max = Nickname.MAX_LENGTH) String nick
 | 위치 | 책임 | 예시 |
 | --- | --- | --- |
 | Request | HTTP 필수 값·JSON 타입·날짜/enum 바인딩·허용 필드·생략과 null 구분 | `@Valid`, `@NotNull`, `@ModelAttribute`, 엄격한 역직렬화 |
-| Command·Query | HTTP와 분리된 유스케이스 입력 구성. 조회 페이지·검색 조건 같은 입력 자체의 검증을 DTO 또는 유스케이스 입력 검증에서 처리 | `FindCompanionCandidatesQuery`, `PreviewCompanionCandidatesQuery` |
-| 엔티티·값 객체 | 길이·범위·필수 값·소유권·상태 전환 등 업무 불변식. HTTP 밖의 생성·변경 경로에서도 보장 | `TravelPeriod`, `AgeRange`, `CompanionSearch.requestTo`, `CompanionRequest.respond` |
-| Result·Response | 필요한 값의 변환과 공개 범위 적용. 저장 상태를 바꾸지 않음 | `CompanionSearchResult.from`, `CompanionSearchResponse.from` |
+| Command·Query | HTTP와 분리된 유스케이스 입력 구성. 조회 페이지·검색 조건 같은 입력 자체의 검증을 DTO 또는 유스케이스 입력 검증에서 처리 | `FindRecruitmentsQuery`, `SaveRecruitmentCommand` |
+| 엔티티·값 객체 | 길이·범위·필수 값·소유권·상태 전환 등 업무 불변식. HTTP 밖의 생성·변경 경로에서도 보장 | `TravelPeriod`, `Recruitment.confirm`, `RecruitmentApplication.respond` |
+| Result·Response | 필요한 값의 변환과 공개 범위 적용. 저장 상태를 바꾸지 않음 | `RecruitmentSummaryResult.from`, `RecruitmentSummaryResponse.from` |
 
 - 컨트롤러는 Request를 서비스에 넘기지 않고 `request.toCommand()`·`request.toQuery()`로 변환합니다. 간단한 유스케이스는 기존 DTO 인자 수 기준에 따라 값을 직접 전달할 수 있습니다.
 - DTO의 검증 애너테이션만 믿고 엔티티 검증을 생략하지 않습니다. 문자열 길이는 정책이 UTF-16 길이인지 코드 포인트 수인지 구분하고, Request와 엔티티에서 서로 다른 기준으로 차단하지 않습니다.
@@ -236,25 +236,21 @@ public record UpdateNicknameRequest(@Size(max = Nickname.MAX_LENGTH) String nick
 
 ### 공개 업무 메서드와 캡슐화
 
-외부 호출자는 `requestTo`·`respond`처럼 업무 동작을 호출합니다. 그 동작에 필수인 검증은 내부에서 반드시 실행합니다.
+외부 호출자는 `withdraw`·`respond`처럼 업무 동작을 호출합니다. 그 동작에 필수인 검증은 내부에서 반드시 실행합니다.
 `validate()`를 먼저 호출해야만 안전한 `change()`를 만들지 않습니다.
 
 ```java
-public CompanionRequest requestTo(long userId, CompanionSearch other, LocalDate today) {
-    requireOwnedBy(userId);
-    ensureRequestableWith(other, today);
-    return new CompanionRequest(this, other);
-}
-
-private void requireOwnedBy(long userId) {
-    if (this.userId != userId) {
-        throw new BusinessException(CompanionSearchErrorCode.COMPANION_SEARCH_NOT_FOUND);
+public void withdraw(long userId, Recruitment post, LocalDate today) {
+    if (chat.getGuestId() != userId) {
+        throw new BusinessException(RecruitmentErrorCode.RECRUITMENT_APPLICATION_NOT_FOUND);
     }
+    requirePending(post, today);
+    status = Status.WITHDRAWN;
 }
 ```
 
 - 해당 업무 메서드에서만 사용하는 소유권·상태 검증은 `private`으로 둡니다. 같은 도메인 내부 협력만 필요한 생성자·메서드는 package-private으로 제한합니다.
-- `CompanionRequest`의 생성과 `CompanionSearch.confirm`처럼 검증을 우회하면 안 되는 경로를 서비스에 공개하지 않습니다.
+- `RecruitmentApplication`의 생성자는 비공개로 두고 서비스는 신청 조건을 확인하는 `apply`를 호출합니다.
 - 외부 작업을 시작하기 전의 사전 확인처럼 협력에 필요한 도메인 검증은 공개할 수 있습니다. 공개 검증 메서드가 있다는 이유로 실제 생성·변경의 내부 검증을 제거하지 않습니다.
 - 서비스의 private 헬퍼는 조회·호출 순서·예외 변환을 묶습니다. 엔티티의 getter로 상태를 비교하는 코드를 private 헬퍼로 감추는 것만으로 도메인 캡슐화가 되지는 않습니다.
 - `findAccessibleForUpdate(...).orElseThrow(...)`처럼 조회 실패를 유스케이스 오류로 만드는 것은 서비스 책임입니다. 로딩한 엔티티의 상태·소유권 불변식은 도메인 업무 메서드가 책임집니다.
@@ -262,7 +258,7 @@ private void requireOwnedBy(long userId) {
 ### 엔티티 참조
 
 - 독립된 다른 도메인의 엔티티는 객체 대신 `Long userId`, `Long roomId` 같은 식별자로 참조합니다. DB FK 제약은 마이그레이션에 유지합니다.
-- 같은 도메인에서 생명주기를 함께 관리하는 관계는 객체 참조를 사용할 수 있습니다. 예: `TripPlace.trip`, `CompanionRequest`의 양쪽 모집, `ExpenseShare.expense`.
+- 같은 도메인에서 생명주기를 함께 관리하는 관계는 객체 참조를 사용할 수 있습니다. 예: `TripPlace.trip`, `RecruitmentApplication.chat`, `ExpenseShare.expense`.
 - 같은 도메인 객체의 상태 변경도 공개 업무 메서드 또는 도메인 내부 협력 경로로 제한합니다. 다른 도메인의 변경은 Service 경계를 거칩니다.
 
 ### 현재 시각
@@ -298,7 +294,7 @@ Swagger 애너테이션(`io.swagger.v3.oas.annotations.*`)은 `presentation/api`
 - INFO는 주요 처리 결과, WARN은 외부 연동 실패·재시도 등 복구 가능한 실패, ERROR는 예상하지 못한 서버 장애, DEBUG는 정상 반복 조회·구독·작업 완료에 사용합니다.
 - 예외 진단은 `SafeLog.atWarn(log, exception)`·`SafeLog.atError(log, exception)`를 사용합니다. 일반 `log`에 예외 객체·`getMessage()`·`toString()`을 넘기지 않습니다. `SafeLog`는 예외 메시지 대신 유형과 제한된 호출 위치를 기록합니다.
 - HTTP 완료는 `RequestLoggingFilter`에서 한 번 기록합니다. 서비스·컨트롤러에서 같은 요청 완료나 예외 진단을 중복 기록하지 않고, 응답 오류 코드와 최종 상태를 로그에도 유지합니다. 예상 가능한 업무 오류에 스택을 남기지 않습니다.
-- 새 비동기 실행기·스케줄러에는 `LoggingTaskDecorator`를 적용하고, 작업 범위는 `LogContext`로 관리해 종료 시 MDC를 복원합니다. 여러 요청을 묶는 작업에 최초 요청 ID를 공통으로 붙이지 않고 `taskId`·`jobId`로 구분합니다.
+- 새 비동기 실행기·스케줄러에는 `LoggingTaskDecorator`를 적용해 실행마다 새 `taskId`를 부여합니다. 작업 범위는 `LogContext`로 관리해 종료 시 MDC를 복원합니다.
 - WebSocket 이벤트는 `WebSocketLog`를 사용하며, 연결·해제·거절·종료 요청에 `sessionId`를 남깁니다. 수신 프레임 기록과 메시지 저장·전달 성공을 구분합니다.
 - 비밀번호·토큰·쿠키·인증 코드·이메일·외부 비밀값·채팅 본문을 기록하지 않습니다. DTO·요청/응답 본문·쿼리·헤더 전체와 원문 URI·목적지를 기록하지 않고 허용된 경로 템플릿만 사용합니다.
 
@@ -373,8 +369,8 @@ public interface OrderJpaRepository extends OrderRepository, JpaRepository<Order
 - SQL에 조인이나 서브쿼리가 있다는 이유만으로 모두 Query Repository로 옮기지 않습니다. 변경 대상 엔티티를 권한 조건과 함께 잠그는 `TripRepository.findAccessibleForUpdate`와 엔티티 연관을 로딩하는 fetch join은 도메인 Repository에 둘 수 있습니다.
 - 인터페이스(`OrderQueryRepository`)는 `application/port/out`에 두고, 구현(`OrderQueryRepositoryImpl`)은 `infrastructure/persistence`에 둡니다.
 - 조회 결과는 엔티티가 아니라 조회 전용 DTO로 반환합니다.
-- 다른 도메인의 데이터가 포함된 조합 조회도 필요한 필드만 Query Repository로 조회합니다. 다른 도메인의 규칙을 실행하거나 상태를 바꿀 때는 해당 Service를 호출합니다. 예: 후보의 공개 프로필은 Query Repository, 채팅방 생성·참여는 `RoomService`, 알림 생성은 `NotificationService`.
-- 여행지 이용 가능 여부처럼 다른 도메인이 관리하는 공통 판단은 해당 Service에 맡깁니다. Trip·Companion은 `DestinationService.isAvailable`을 사용하고, 기능별 오류 응답과 후속 처리는 각 호출자가 담당합니다. 서비스 호출은 기존 트랜잭션에 참여하며 잠금·재검증 시점을 유지합니다.
+- 다른 도메인의 데이터가 포함된 조합 조회도 필요한 필드만 Query Repository로 조회합니다. 다른 도메인의 규칙을 실행하거나 상태를 바꿀 때는 해당 Service를 호출합니다. 예: 방장의 공개 프로필은 Query Repository, 채팅방 생성·참여는 `RoomService`, 알림 생성은 `NotificationService`.
+- 여행지 이용 가능 여부처럼 다른 도메인이 관리하는 공통 판단은 해당 Service에 맡깁니다. Trip·Recruitment는 `DestinationService.isAvailable`을 사용하고, 기능별 오류 응답과 후속 처리는 각 호출자가 담당합니다. 서비스 호출은 기존 트랜잭션에 참여하며 잠금·재검증 시점을 유지합니다.
 - 조회는 업무 상태를 저장하거나 쓰기 잠금을 획득하지 않습니다. 시각에 따라 달라지는 표시 상태는 도메인에서 계산하고, 실제 상태 전환은 변경 작업 안에서 검증·저장합니다.
 
 ### Query Repository를 선택하는 기준
@@ -383,8 +379,8 @@ Query Repository는 화면 조회라는 이유로 만드는 별도 서비스가 
 
 | 필요한 작업 | 선택 | 예시 |
 | --- | --- | --- |
-| 소유 엔티티 조회·저장·변경·잠금 | 소유 도메인 Repository | 본인 모집 조회, 요청 수락 대상 잠금 |
-| 여러 테이블의 값을 조합한 결과·집계·매칭 조건 조회 | 소유 도메인의 Query Repository | Trip의 여행·여행지·멤버십 상세, Companion 후보·공개 프로필·상호 조건 |
+| 소유 엔티티 조회·저장·변경·잠금 | 소유 도메인 Repository | 본인 모집 조회, 신청 수락 대상 잠금 |
+| 여러 테이블의 값을 조합한 결과·집계·모집 조건 조회 | 소유 도메인의 Query Repository | Trip의 여행·여행지·멤버십 상세, Recruitment 모집글·방장 프로필·참여 상태 |
 | 다른 도메인이 관리하는 규칙이나 상태 변경 | 대상 도메인 Service | 여행지 활성 판단, 회원 잠금, 채팅방 생성·참여, 알림 생성 |
 | 변경 대상 엔티티의 권한 조건·연관 로딩 | 도메인 Repository에 유지 | `findAccessibleForUpdate`의 멤버십 조건, 같은 도메인 연관의 fetch join |
 
@@ -392,19 +388,19 @@ Query Repository는 화면 조회라는 이유로 만드는 별도 서비스가 
 - SQL에 JOIN·서브쿼리가 있다는 사실만으로 분리하지 않습니다. 엔티티를 받아 업무를 수행하는지, 읽기 전용 조합 결과가 필요한지로 판단합니다.
 - Query Repository는 업무 상태를 저장하거나 쓰기 잠금을 획득하지 않습니다. 존재 여부를 조회해도 도메인 정책을 대신 실행하지 않습니다.
 - 입력은 ID 또는 필요한 값만 담은 application Query DTO, 출력은 DTO·스칼라로 제한합니다. 엔티티와 지연 로딩 연관을 Query Repository의 입력·출력으로 전달하지 않습니다.
-- `CompanionCandidateMatchQuery.from(...)`처럼 엔티티를 조회 조건으로 변환하는 매핑은 application에서 수행할 수 있습니다. DTO에는 엔티티를 보관하지 않고 ID·불변 값 객체·기준일만 담습니다. 변환은 도메인 상태를 바꾸지 않습니다.
+- 엔티티에서 조회 조건을 추출할 때는 application에서 ID·불변 값 객체·기준일만 전달합니다. 변환은 도메인 상태를 바꾸지 않습니다.
 
 ```java
-// 자기 도메인의 업무 엔티티는 소유 Repository에서 조회한다.
-CompanionSearch search = companionSearchRepository.findAccessible(userId, searchId)
-        .orElseThrow(this::searchNotFound);
+// 변경할 모집글은 도메인 Repository에서 잠근다.
+Recruitment post = recruitmentRepository.findByIdForUpdate(recruitmentId)
+        .orElseThrow(this::notFound);
 
 // 다른 도메인의 정책은 해당 Service가 판단한다.
-boolean destinationAvailable = destinationService.isAvailable(search.getDestinationId());
+boolean destinationAvailable = destinationService.isAvailable(post.getDestinationId());
 
-// 사용자 프로필을 조합하는 읽기는 자기 Query Repository에 불변 조건을 전달한다.
-boolean candidateMatches = companionQueryRepository.isMatchingCandidate(
-        CompanionCandidateMatchQuery.from(search, today, candidateSearchId));
+// 상세 정보와 공개 프로필을 조합할 때는 식별자와 기준일을 전달한다.
+RecruitmentDetailResult detail = recruitmentQueryRepository.findDetail(userId, recruitmentId, today)
+        .orElseThrow(this::notFound);
 ```
 
 ### 일부 메서드를 직접 구현할 때

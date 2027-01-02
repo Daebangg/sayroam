@@ -14,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 
 @Tag(name = "Destination")
 public interface DestinationApi {
-    @Operation(operationId = "listDestinations", summary = "국내 매칭 여행지 목록·검색",
+    @Operation(operationId = "listDestinations", summary = "국내 여행지 목록·검색",
             description = "선택 가능한 국내 여행지를 이름순으로 조회합니다. 검색어가 있으면 공백을 제외하고 이름의 일부가 일치하는 여행지를 반환합니다.",
             security = @SecurityRequirement(name = "bearerAuth"))
     @ApiResponses({

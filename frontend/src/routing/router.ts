@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { createBrowserRouter, replace } from "react-router";
 import App from "@/App";
 import {
     NotFoundPage,
@@ -47,10 +47,8 @@ export const router = createBrowserRouter([
                         }),
                     },
                     {
-                        path: pagePaths.matching,
-                        lazy: async () => ({
-                            Component: (await import("@/pages/matching/MatchingPage")).MatchingPage,
-                        }),
+                        path: "/matching",
+                        loader: () => replace(pagePaths.recruitments),
                     },
                     {
                         path: pagePaths.rooms,

@@ -55,11 +55,11 @@ export function DetailsSidebar({
                 return;
             if (id === "home-details-panel" && target.closest(".home-planner__rail")) return;
             // 클릭 전에 패널을 닫으면 레이아웃이 바뀌어 이전 페이지 버튼이 포인터에서 벗어난다.
-            if (target.closest(".matching-back, .roam-discovery-back")) return;
+            if (target.closest(".matching-back")) return;
             // Let another recruitment card handle selection without closing its new panel.
             if (
                 target.closest(
-                    ".matching-registration__open, .matching-registration, .roam-match-card, .ui-dropdown__menu, .chat-sidebar, [aria-keyshortcuts='Alt+C']",
+                    ".matching-registration__open, .matching-registration, .ui-dropdown__menu, .chat-sidebar, [aria-keyshortcuts='Alt+C']",
                 )
             )
                 return;

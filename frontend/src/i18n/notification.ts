@@ -13,11 +13,6 @@ export const notificationMessageKeys = {
     RECRUITMENT_MEMBER_LEFT: "memberLeft",
     RECRUITMENT_MEMBER_REMOVED: "removed",
     RECRUITMENT_TRIP_CONFIRMED: "tripConfirmed",
-    COMPANION_MATCH_FOUND: "match",
-    COMPANION_REQUEST: "request",
-    COMPANION_ACCEPTED: "accepted",
-    COMPANION_REJECTED: "rejected",
-    COMPANION_CANCELLED: "cancelled",
 } as const satisfies Record<NotificationMessage["type"], string>;
 
 export function localizeNotificationContent(

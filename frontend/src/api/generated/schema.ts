@@ -380,196 +380,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/companion-candidates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 동행 등록 전 후보 조회
-         * @description 여행지와 기간, 선택한 상대 조건으로 동행 후보를 미리 조회합니다. 한국 시간 기준 겹치는 기간이 지난 후보는 제외합니다. 상대의 희망 조건은 로그인 회원의 프로필과 비교합니다. 만 나이와 성별은 해당 등록에서 공개한 값만 반환합니다. 전달한 4문항 점수를 상대 모집의 저장값과 비교합니다. 점수를 모두 생략하면 프로필을 초기값으로 사용합니다. STYLE 정렬은 저장값이 완성된 후보를 대상으로 합니다.
-         */
-        get: operations["previewCompanionCandidates"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/companion-requests/{requestId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 당사자의 동행 요청 상세 */
-        get: operations["getCompanionRequest"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * 받은 요청 수락 또는 거절
-         * @description 수락 시 양쪽 모집을 동행 확정으로 종료하고 두 사람이 참여하는 채팅방을 생성합니다. 나머지 대기 요청은 만료됩니다. 이미 만료된 요청에는 EXPIRED를 반환하며, 같은 응답을 반복해도 같은 결과와 채팅방을 반환합니다.
-         */
-        patch: operations["respondToCompanionRequest"];
-        trace?: never;
-    };
-    "/api/companion-requests/{requestId}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 확정된 동행 취소
-         * @description 두 당사자 모두 한국 시간 기준 함께하는 일정의 마지막 날까지 취소할 수 있습니다. 양쪽 모집은 종료되고 자동 재개되지 않습니다. 상대방에게만 알림을 보내며 기존 채팅방은 대화 조회와 읽음 처리만 가능합니다. 재시도해도 모집 상태와 알림은 변경되지 않습니다.
-         */
-        post: operations["cancelCompanionMatch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/companion-searches": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 동행 매칭 등록
-         * @description 활성 여행지와 여행 기간, 선택한 상대 조건, 제목, 소개글과 내 정보 공개 설정을 저장합니다. 회원당 활성 모집은 최대 3개입니다. 종료·확정·기간 만료된 모집은 개수에서 제외합니다. 모집에 저장할 여행 스타일 4문항 응답이 필요하며 프로필과 별도로 보관합니다.
-         */
-        post: operations["createCompanionSearch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/companion-searches/{searchId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * 동행 매칭 조건 수정
-         * @description 만료된 모집의 일정을 수정하면 CLOSED가 되어 직접 재개해야 합니다. 기존 종료 상태는 유지합니다. 종료한 기존 모집도 여행 스타일을 보완한 뒤 재개할 수 있습니다. 희망 성별과 나이 조건, 제목은 생략하면 해제합니다. 소개글과 내 정보 공개 설정, 여행 스타일은 생략하거나 null이면 유지합니다. 기존 모집에 여행 스타일 저장값이 없으면 4문항을 보내야 합니다. 동행 확정(CONFIRMED)된 모집은 수정할 수 없습니다.
-         */
-        put: operations["updateCompanionSearch"];
-        post?: never;
-        /**
-         * 종료된 모집 삭제
-         * @description 본인의 종료·기간 만료된 모집을 목록에서 삭제합니다. 수정과 재개는 불가능하며 신청 및 채팅 이력은 유지합니다.
-         */
-        delete: operations["deleteCompanionSearch"];
-        options?: never;
-        head?: never;
-        /**
-         * 동행 모집 종료 또는 재개
-         * @description CLOSED는 모집 종료, ACTIVE는 모집 재개입니다. 유효한 기간에는 같은 상태를 반복 요청할 수 있습니다. 재개하려면 활성 여행지와 해당 모집에 저장된 여행 스타일 4문항 응답이 필요하며, 활성 모집이 3개 미만이어야 합니다. 한국 시간 기준 종료일이 지나면 종료·재개할 수 없으며 일정을 먼저 수정해야 합니다. 유효한 ACTIVE 등록에 같은 요청을 반복하면 한도와 무관하게 성공합니다. CONFIRMED는 수락 처리로만 전환되며 직접 지정할 수 없고, 확정된 모집은 종료·재개할 수 없습니다.
-         */
-        patch: operations["closeCompanionSearch"];
-        trace?: never;
-    };
-    "/api/companion-searches/{searchId}/candidates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 동행 매칭 후보 조회
-         * @description 한국 시간 기준 오늘 이후(오늘 포함)에 두 여행 기간이 하루 이상 겹치고 양쪽의 희망 나이·성별 조건을 충족하는 후보를 조회합니다. 여행 기간의 시작일과 종료일을 포함해 겹치는 일수가 많은 순으로, 회원별 한 건을 반환합니다. 만 나이와 성별은 해당 등록에서 공개한 값만 반환합니다. STYLE 정렬과 비교는 양쪽 모집에 저장된 4문항 점수를 사용합니다. STYLE 정렬에서는 회원별로 점수가 가장 비슷한 모집 한 건을 선택합니다.
-         */
-        get: operations["listCompanionCandidates"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/companion-searches/{searchId}/matching-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 본인 모집의 후보 탐색 상태 조회
-         * @description 현재 모집 조건 버전과 상태를 조회합니다. 후보를 바로 조회할 수 있으면 NOT_REQUESTED, 종료·확정·만료·기존 자유 입력 지역이면 SKIPPED입니다.
-         */
-        get: operations["getCompanionMatchingStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/companion-searches/{searchId}/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 내 모집의 보낸·받은 요청 조회
-         * @description 최신 요청 순서로 반환합니다. 거절된 매칭 목록은 status=REJECTED로 조회합니다.
-         */
-        get: operations["listCompanionRequests"];
-        put?: never;
-        /** 두 모집 사이의 동행 요청 생성 또는 기존 요청 확인 */
-        post: operations["sendCompanionRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/companion-searches/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 본인의 동행 매칭 등록 목록
-         * @description 기간 만료와 직접 종료한 등록을 포함해 최신 등록순으로 조회합니다. travelStyle은 모집 저장값이며 기존 미설정 모집은 빈 객체입니다.
-         */
-        get: operations["listMyCompanionSearches"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/destinations": {
         parameters: {
             query?: never;
@@ -578,7 +388,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 국내 매칭 여행지 목록·검색
+         * 국내 여행지 목록·검색
          * @description 선택 가능한 국내 여행지를 이름순으로 조회합니다. 검색어가 있으면 공백을 제외하고 이름의 일부가 일치하는 여행지를 반환합니다.
          */
         get: operations["listDestinations"];
@@ -626,7 +436,7 @@ export interface paths {
         post?: never;
         /**
          * 알림 삭제
-         * @description 본인의 알림을 알림함에서 숨깁니다. 반복 삭제는 성공으로 응답하며 최초 삭제 시각을 유지합니다. 관련 여행·매칭 등 원래 데이터는 삭제하지 않습니다.
+         * @description 본인의 알림을 알림함에서 숨깁니다. 반복 삭제는 성공으로 응답하며 최초 삭제 시각을 유지합니다. 관련 여행·모집글 등 원래 데이터는 삭제하지 않습니다.
          */
         delete: operations["deleteNotification"];
         options?: never;
@@ -1555,19 +1365,6 @@ export interface components {
             | "CHAT_CONTENT_BLANK"
             | "CHAT_CONTENT_TOO_LONG"
             | "CHAT_MESSAGE_NOT_FOUND"
-            | "COMPANION_CANCELLATION_UNAVAILABLE"
-            | "COMPANION_CANDIDATE_UNAVAILABLE"
-            | "COMPANION_PERIOD_ENDED"
-            | "COMPANION_REQUEST_ALREADY_ANSWERED"
-            | "COMPANION_REQUEST_NOT_FOUND"
-            | "COMPANION_SEARCH_CLOSED"
-            | "COMPANION_SEARCH_CONFIRMED"
-            | "COMPANION_SEARCH_DESTINATION_REQUIRED"
-            | "COMPANION_SEARCH_EXPIRED"
-            | "COMPANION_SEARCH_LIMIT_EXCEEDED"
-            | "COMPANION_SEARCH_NOT_ENDED"
-            | "COMPANION_SEARCH_NOT_FOUND"
-            | "DESTINATION_UNAVAILABLE"
             | "EMAIL_ALREADY_REGISTERED"
             | "EMAIL_CODE_ALREADY_USED"
             | "EMAIL_CODE_ATTEMPTS_EXCEEDED"
@@ -1622,7 +1419,6 @@ export interface components {
             | "SOCIAL_RETURN_PATH_INVALID"
             | "SOCIAL_SIGNUP_INVALID"
             | "TRAVEL_PERIOD_END_BEFORE_START"
-            | "TRAVEL_STYLE_REQUIRED"
             | "TRIP_DAY_OUT_OF_RANGE"
             | "TRIP_DESTINATION_REQUIRED"
             | "TRIP_DESTINATION_UNAVAILABLE"
@@ -1683,45 +1479,6 @@ export interface components {
              * @description 생략하면 about:blank로 해석합니다.
              */
             type?: string;
-        };
-        Candidate: {
-            /**
-             * Format: int32
-             * @description 후보가 공개한 만 나이. 비공개 또는 프로필 미입력 시 null
-             */
-            age: number | null;
-            canRequest?: boolean;
-            direction?: components["schemas"]["Direction"] | null;
-            /** Format: date */
-            endDate: string;
-            expirationReason?: components["schemas"]["ExpirationReason"] | null;
-            /** @description 후보가 공개한 성별. 비공개 또는 프로필 미입력 시 null */
-            gender: components["schemas"]["Gender"] | null;
-            introduction: string | null;
-            nickname: string;
-            /** Format: int32 */
-            overlapDays: number;
-            /** Format: date */
-            overlapEndDate: string;
-            /** Format: date */
-            overlapStartDate: string;
-            profileImageUrl: string | null;
-            /** Format: int64 */
-            requestId?: number | null;
-            requestStatus?: components["schemas"]["CompanionRequestStatus"] | null;
-            /** Format: int64 */
-            searchId: number;
-            /** Format: date */
-            startDate: string;
-            title: string | null;
-            /** @description 4문항 비교 결과. 날짜순 조회에서 응답이 부족하면 null */
-            travelStyleMatch: components["schemas"]["TravelStyleMatchResponse"] | null;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        ChangeCompanionSearchStatusRequest: {
-            /** @description ACTIVE는 모집 재개, CLOSED는 모집 종료. CONFIRMED는 요청 수락으로만 전환되며 직접 지정할 수 없습니다. 동행 확정된 모집의 상태는 변경할 수 없습니다. */
-            status: components["schemas"]["CompanionSearchStatus"];
         };
         ChatMessageRequest: {
             /**
@@ -1785,98 +1542,6 @@ export interface components {
              */
             unreadCount: number;
         };
-        CompanionCandidateListResponse: {
-            candidates: components["schemas"]["Candidate"][];
-            hasNext: boolean;
-        };
-        /** @enum {string} */
-        CompanionMatchingStatus:
-            "NOT_REQUESTED" | "PENDING" | "PROCESSING" | "RETRY" | "SUCCEEDED" | "SKIPPED";
-        CompanionMatchingStatusResponse: {
-            /**
-             * Format: int64
-             * @description 현재 모집 조건 버전. 이전 버전의 완료 응답과 구분합니다.
-             */
-            matchingRevision: number;
-            /** Format: int64 */
-            searchId: number;
-            /**
-             * @description 탐색 상태와 구분되는 현재 모집 상태입니다. 기간이 만료된 모집은 EXPIRED입니다.
-             * @enum {string}
-             */
-            searchStatus: "ACTIVE" | "CLOSED" | "CONFIRMED" | "EXPIRED";
-            /** @description 최초 탐색 상태. SUCCEEDED는 탐색 완료이며 후보 존재나 동행 확정을 의미하지 않습니다. NOT_REQUESTED는 현재 조건의 작업 없음, SKIPPED는 종료·만료·기존 지역 등으로 탐색 불가입니다. */
-            status: components["schemas"]["CompanionMatchingStatus"];
-        };
-        CompanionRequestResponse: {
-            candidate: components["schemas"]["RequestCandidate"] | null;
-            /** Format: int64 */
-            candidateSearchId: number;
-            /** @enum {string} */
-            direction: "SENT" | "RECEIVED";
-            /** @description 만료된 요청의 사유. 그 외에는 null */
-            expirationReason: components["schemas"]["ExpirationReason"] | null;
-            /** Format: int64 */
-            requestId: number;
-            /**
-             * Format: int64
-             * @description 수락 시 생성된 채팅방 ID. 확정 취소 후에도 유지됩니다. 수락 전 또는 채팅 연결 전의 과거 요청은 null
-             */
-            roomId: number | null;
-            /** Format: int64 */
-            searchId: number;
-            /** @enum {string} */
-            status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELLED";
-        };
-        /** @enum {string} */
-        CompanionRequestStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELLED";
-        CompanionSearchListResponse: {
-            searches: components["schemas"]["CompanionSearchResponse"][];
-        };
-        CompanionSearchResponse: {
-            /**
-             * Format: int64
-             * @description 기존 자유 입력 등록이면 null
-             */
-            destinationId: number | null;
-            /** Format: date */
-            endDate: string;
-            /** Format: int64 */
-            id: number;
-            introduction: string | null;
-            /** @description 기존 자유 입력 등록의 지역명 */
-            legacyRegion: string | null;
-            /**
-             * Format: int64
-             * @description 현재 모집 조건 버전
-             */
-            matchingRevision?: number;
-            /** @description 현재 조건의 최초 탐색 상태. 후보 목록은 별도 조회합니다. */
-            matchingStatus?: components["schemas"]["CompanionMatchingStatus"];
-            preferredGender: components["schemas"]["Gender"] | null;
-            /** Format: int32 */
-            preferredMaxAge: number | null;
-            /** Format: int32 */
-            preferredMinAge: number | null;
-            showAge: boolean;
-            showGender: boolean;
-            /** Format: date */
-            startDate: string;
-            /**
-             * @description 한국 시간 기준 종료일 다음 날부터 ACTIVE와 CLOSED는 EXPIRED로 표시합니다. 동행 확정된 CONFIRMED는 유지합니다.
-             * @enum {string}
-             */
-            status: "ACTIVE" | "CLOSED" | "CONFIRMED" | "EXPIRED";
-            title: string | null;
-            /** @description 모집에 저장된 4문항 점수. 기존 미설정 모집은 빈 객체이며 수정으로 보완해야 합니다. */
-            travelStyle: {
-                [key: string]: number;
-            };
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        /** @enum {string} */
-        CompanionSearchStatus: "ACTIVE" | "CLOSED" | "CONFIRMED";
         ConfirmRecruitmentResponse: {
             /**
              * Format: int64
@@ -1966,8 +1631,6 @@ export interface components {
             id: number;
             name: string;
         };
-        /** @enum {string} */
-        Direction: "SENT" | "RECEIVED";
         EmailRequest: {
             /**
              * Format: email
@@ -2003,14 +1666,6 @@ export interface components {
             /** @description 이 이메일의 가입에만 한 번 사용할 난수 증명. JWT·로그인 토큰이 아님 */
             signupProof: string;
         };
-        /** @enum {string} */
-        ExpirationReason:
-            | "PERIOD_EXPIRED"
-            | "RECRUITMENT_CLOSED"
-            | "MATCH_CONFIRMED"
-            | "CONDITIONS_CHANGED"
-            | "DESTINATION_UNAVAILABLE"
-            | "UNKNOWN";
         FieldError: {
             field: string;
             reason: string;
@@ -2130,7 +1785,7 @@ export interface components {
         NotificationResponse: {
             /**
              * @description 알림 생성 시 저장한 문구
-             * @example New travel companion candidates were found for your recruitment.
+             * @example Someone started a conversation about your recruitment.
              */
             content: string;
             /**
@@ -2177,20 +1832,10 @@ export interface components {
         };
         /** @enum {string} */
         NotificationTargetType:
-            | "COMPANION_SEARCH"
-            | "COMPANION_REQUEST"
-            | "RECRUITMENT_CHAT"
-            | "RECRUITMENT_APPLICATION"
-            | "RECRUITMENT"
-            | "TRIP";
+            "RECRUITMENT_CHAT" | "RECRUITMENT_APPLICATION" | "RECRUITMENT" | "TRIP";
         /** @enum {string} */
         NotificationType:
             | "WELCOME"
-            | "COMPANION_MATCH_FOUND"
-            | "COMPANION_REQUEST"
-            | "COMPANION_ACCEPTED"
-            | "COMPANION_REJECTED"
-            | "COMPANION_CANCELLED"
             | "RECRUITMENT_CHAT_OPENED"
             | "RECRUITMENT_APPLIED"
             | "RECRUITMENT_ACCEPTED"
@@ -2428,35 +2073,6 @@ export interface components {
                 [key: string]: number;
             };
         };
-        /** @description 모집에만 저장하는 4문항 점수. 각 점수는 1~5의 정수입니다. */
-        RecruitmentTravelStyleRequest: {
-            /** Format: int32 */
-            "daily-pace": number | null;
-            /** Format: int32 */
-            planning: number | null;
-            /** Format: int32 */
-            spending: number | null;
-            /** Format: int32 */
-            "time-together": number | null;
-        };
-        RequestCandidate: {
-            /** Format: int32 */
-            age: number | null;
-            /** Format: date */
-            endDate: string;
-            gender: components["schemas"]["Gender"] | null;
-            introduction: string | null;
-            nickname: string;
-            profileImageUrl: string | null;
-            /** Format: date */
-            startDate: string;
-            title: string | null;
-            travelStyleMatch: components["schemas"]["TravelStyleMatchResponse"] | null;
-        };
-        RespondCompanionRequest: {
-            /** @enum {string} */
-            status: "ACCEPTED" | "REJECTED";
-        };
         RespondRecruitmentApplicationRequest: {
             /**
              * @description 방장의 수락 또는 거절
@@ -2522,36 +2138,6 @@ export interface components {
         };
         /** @enum {string} */
         RoomType: "TRIP" | "COMPANION";
-        SaveCompanionSearchRequest: {
-            /** Format: int64 */
-            destinationId: number;
-            /** Format: date */
-            endDate: string;
-            /** @description 동행 소개글. 앞뒤 공백 제거 후 최대 200자. 수정 시 생략 또는 null이면 유지, 공백만 입력하면 삭제 */
-            introduction?: string | null;
-            /** @description 생략하거나 null이면 성별 무관 */
-            preferredGender?: components["schemas"]["Gender"] | null;
-            /**
-             * Format: int32
-             * @description 생략하거나 null이면 최대 나이 제한 없음
-             */
-            preferredMaxAge?: number | null;
-            /**
-             * Format: int32
-             * @description 생략하거나 null이면 최소 나이 제한 없음
-             */
-            preferredMinAge?: number | null;
-            /** @description 내 만 나이 공개 여부. 생략 또는 null이면 신규 등록은 비공개, 수정은 기존 설정 유지 */
-            showAge?: boolean | null;
-            /** @description 내 성별 공개 여부. 생략 또는 null이면 신규 등록은 비공개, 수정은 기존 설정 유지 */
-            showGender?: boolean | null;
-            /** Format: date */
-            startDate: string;
-            /** @description 동행 제목. 앞뒤 공백 제거 후 최대 80자. 생략하거나 비어 있으면 제목 없음 */
-            title?: string | null;
-            /** @description 모집에만 저장할 4문항 점수(1~5). 신규 등록에서 생략하면 프로필을 복사하고 수정에서 생략하면 모집 저장값을 유지합니다. */
-            travelStyle?: components["schemas"]["RecruitmentTravelStyleRequest"] | null;
-        };
         SaveRecruitmentRequest: {
             /**
              * Format: int32
@@ -2575,10 +2161,6 @@ export interface components {
             travelStyle?: {
                 [key: string]: number;
             } | null;
-        };
-        SendCompanionRequest: {
-            /** Format: int64 */
-            candidateSearchId: number;
         };
         Signup: {
             /** @description 항상 false. 소셜 가입에 별도 인증 메일을 발송하지 않음 */
@@ -2662,24 +2244,6 @@ export interface components {
         SocialSignupRequest: {
             /** @description 결과 교환에서 받은 가입 티켓 */
             signupTicket: string;
-        };
-        StyleItem: {
-            /** Format: int32 */
-            candidateScore: number;
-            code: string;
-            /** Format: int32 */
-            difference: number;
-            /** Format: int32 */
-            myScore: number;
-            /** @enum {string} */
-            similarity: "SAME" | "SIMILAR" | "SOMEWHAT_DIFFERENT" | "DIFFERENT";
-        };
-        TravelStyleMatchResponse: {
-            /** @enum {string} */
-            category: "SIMILAR" | "NEEDS_DISCUSSION";
-            items: components["schemas"]["StyleItem"][];
-            /** Format: double */
-            score: number;
         };
         TravelStyleResponse: {
             items: components["schemas"]["Item"][];
@@ -2984,123 +2548,6 @@ export interface components {
         };
         /** @description 404: CHAT_MESSAGE_NOT_FOUND. 없는 메시지이거나 다른 방의 메시지. 둘을 구분하지 않음 */
         ChatMessageNotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_CANCELLATION_UNAVAILABLE(확정된 동행이 아님), COMPANION_PERIOD_ENDED(함께하는 일정 종료) */
-        CompanionCancellationConflict: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), COMPANION_SEARCH_CLOSED(종료), COMPANION_SEARCH_CONFIRMED(동행 확정), COMPANION_SEARCH_DESTINATION_REQUIRED(기준 여행지 선택 필요), TRAVEL_STYLE_REQUIRED(STYLE 정렬에 4문항 응답 필요) */
-        CompanionCandidateSearchUnavailable: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_CANDIDATE_UNAVAILABLE. 현재 두 모집 간에 동행 요청을 보낼 수 없음 */
-        CompanionCandidateUnavailable: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_REQUEST_ALREADY_ANSWERED. 기존 응답과 다른 결정으로 변경할 수 없음 */
-        CompanionRequestAlreadyAnswered: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 404: COMPANION_REQUEST_NOT_FOUND. 요청이 없거나 당사자가 아님 */
-        CompanionRequestNotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_SEARCH_CLOSED. 종료된 등록으로 후보를 조회할 수 없음 */
-        CompanionSearchClosed: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), COMPANION_SEARCH_LIMIT_EXCEEDED(활성 모집 최대 3개 초과), TRAVEL_STYLE_REQUIRED(모집에 저장할 여행 스타일 4문항 응답 필요) */
-        CompanionSearchCreateConflict: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_SEARCH_DESTINATION_REQUIRED. 재개할 등록에 기준 여행지가 없음 */
-        CompanionSearchDestinationRequired: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_SEARCH_LIMIT_EXCEEDED. 활성 모집은 최대 3개. 기존 모집 종료 후 등록·재개 가능 */
-        CompanionSearchLimitExceeded: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_SEARCH_NOT_ENDED. 종료 또는 만료된 모집만 삭제할 수 있음 */
-        CompanionSearchNotEnded: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 404: COMPANION_SEARCH_NOT_FOUND. 등록이 없거나 다른 회원의 등록 */
-        CompanionSearchNotFound: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), COMPANION_SEARCH_DESTINATION_REQUIRED(재개할 등록에 여행지가 없음), COMPANION_SEARCH_CONFIRMED(동행 확정된 모집은 변경 불가), COMPANION_SEARCH_LIMIT_EXCEEDED(활성 모집 최대 3개 초과), TRAVEL_STYLE_REQUIRED(모집에 저장할 여행 스타일 4문항 응답 필요) */
-        CompanionSearchStatusConflict: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), COMPANION_SEARCH_CONFIRMED(동행 확정된 모집은 수정 불가), TRAVEL_STYLE_REQUIRED(모집에 저장할 여행 스타일 4문항 응답 필요) */
-        CompanionSearchUpdateConflict: {
             headers: {
                 [name: string]: unknown;
             };
@@ -3473,15 +2920,6 @@ export interface components {
         };
         /** @description 503: SOCIAL_AUTH_UNAVAILABLE, AUTHENTICATION_UNAVAILABLE 또는 EMAIL_VERIFICATION_UNAVAILABLE. 상태·증명 소비나 가입 커밋 결과가 불확실할 수 있음. 자동 재시도 없이 소셜 인증부터 다시 시작 */
         SocialUnavailable: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/problem+json": components["schemas"]["ApiProblem"];
-            };
-        };
-        /** @description 409: TRAVEL_STYLE_REQUIRED. 모집 수정에서 여행 스타일 4문항을 저장한 뒤 다시 요청. 등록 전 조회는 4문항 점수를 전달 */
-        TravelStyleRequired: {
             headers: {
                 [name: string]: unknown;
             };
@@ -4176,379 +3614,6 @@ export interface operations {
             409: components["responses"]["SocialConflict"];
             500: components["responses"]["InternalServerError"];
             503: components["responses"]["SocialUnavailable"];
-        };
-    };
-    previewCompanionCandidates: {
-        parameters: {
-            query: {
-                dailyPace?: number;
-                destinationId: number;
-                endDate: string;
-                /** @description 0부터 시작하는 페이지 */
-                page?: number;
-                /** @description 등록 전 4문항 점수. 하나라도 전달하면 네 점수 모두 필요하며 프로필 대신 사용 */
-                planning?: number;
-                preferredGender?: "MALE" | "FEMALE";
-                preferredMaxAge?: number;
-                preferredMinAge?: number;
-                /** @description 등록 제목에 포함된 검색어. 앞뒤 공백은 제외 */
-                q?: string;
-                /** @description 페이지당 후보 수 */
-                size?: number;
-                /** @description OVERLAP는 겹치는 일수순, STYLE은 여행 스타일 점수순. STYLE은 4문항 응답 필수 */
-                sort?: "OVERLAP" | "STYLE";
-                spending?: number;
-                startDate: string;
-                timeTogether?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 후보 목록. 조건에 맞는 후보가 없으면 빈 배열 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionCandidateListResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            409: components["responses"]["TravelStyleRequired"];
-        };
-    };
-    getCompanionRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                requestId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 처리 결과 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionRequestResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["CompanionRequestNotFound"];
-        };
-    };
-    respondToCompanionRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                requestId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RespondCompanionRequest"];
-            };
-        };
-        responses: {
-            /** @description 처리 결과 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionRequestResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["CompanionRequestNotFound"];
-            409: components["responses"]["CompanionRequestAlreadyAnswered"];
-        };
-    };
-    cancelCompanionMatch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                requestId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 취소된 요청(CANCELLED). 이미 취소된 경우에도 현재 요청을 반환 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionRequestResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["CompanionRequestNotFound"];
-            409: components["responses"]["CompanionCancellationConflict"];
-        };
-    };
-    createCompanionSearch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveCompanionSearchRequest"];
-            };
-        };
-        responses: {
-            /** @description 등록 완료 */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionSearchResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            409: components["responses"]["CompanionSearchCreateConflict"];
-        };
-    };
-    updateCompanionSearch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                searchId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SaveCompanionSearchRequest"];
-            };
-        };
-        responses: {
-            /** @description 수정 완료 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionSearchResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["CompanionSearchNotFound"];
-            409: components["responses"]["CompanionSearchUpdateConflict"];
-        };
-    };
-    deleteCompanionSearch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                searchId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 삭제 완료 */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["CompanionSearchNotFound"];
-            409: components["responses"]["CompanionSearchNotEnded"];
-        };
-    };
-    closeCompanionSearch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                searchId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeCompanionSearchStatusRequest"];
-            };
-        };
-        responses: {
-            /** @description 상태 변경 완료 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionSearchResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["CompanionSearchNotFound"];
-            409: components["responses"]["CompanionSearchStatusConflict"];
-        };
-    };
-    listCompanionCandidates: {
-        parameters: {
-            query?: {
-                /** @description 0부터 시작하는 페이지 */
-                page?: number;
-                /** @description 등록 제목에 포함된 검색어. 앞뒤 공백은 제외 */
-                q?: string;
-                /** @description 페이지당 후보 수 */
-                size?: number;
-                /** @description OVERLAP는 겹치는 일수순, STYLE은 여행 스타일 점수순. STYLE은 4문항 응답 필수 */
-                sort?: "OVERLAP" | "STYLE";
-            };
-            header?: never;
-            path: {
-                searchId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 후보 목록. 조건에 맞는 후보가 없으면 빈 배열 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionCandidateListResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["CompanionSearchNotFound"];
-            409: components["responses"]["CompanionCandidateSearchUnavailable"];
-        };
-    };
-    getCompanionMatchingStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                searchId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 현재 조건 버전과 탐색 상태 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionMatchingStatusResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["CompanionSearchNotFound"];
-        };
-    };
-    listCompanionRequests: {
-        parameters: {
-            query?: {
-                status?: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELLED";
-            };
-            header?: never;
-            path: {
-                searchId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 처리 결과 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionRequestResponse"][];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["CompanionSearchNotFound"];
-        };
-    };
-    sendCompanionRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                searchId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SendCompanionRequest"];
-            };
-        };
-        responses: {
-            /** @description 처리 결과 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionRequestResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["CompanionSearchNotFound"];
-            409: components["responses"]["CompanionCandidateUnavailable"];
-        };
-    };
-    listMyCompanionSearches: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 본인 등록 목록 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CompanionSearchListResponse"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
         };
     };
     listDestinations: {
@@ -6327,26 +5392,12 @@ export const apiRoutes = {
         csrf: false,
         responses: { "201": true },
     },
-    cancelCompanionMatch: {
-        method: "post",
-        path: "/api/companion-requests/{requestId}/cancel",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
-    },
     change: {
         method: "patch",
         path: "/api/auth/password",
         auth: "required",
         csrf: true,
         responses: { "204": false },
-    },
-    closeCompanionSearch: {
-        method: "patch",
-        path: "/api/companion-searches/{searchId}",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
     },
     completeSocialSignup: {
         method: "post",
@@ -6383,13 +5434,6 @@ export const apiRoutes = {
         csrf: false,
         responses: { "201": true },
     },
-    createCompanionSearch: {
-        method: "post",
-        path: "/api/companion-searches",
-        auth: "required",
-        csrf: false,
-        responses: { "201": true },
-    },
     createRecruitment: {
         method: "post",
         path: "/api/recruitments",
@@ -6416,13 +5460,6 @@ export const apiRoutes = {
         path: "/api/auth/account-deletion",
         auth: "required",
         csrf: true,
-        responses: { "204": false },
-    },
-    deleteCompanionSearch: {
-        method: "delete",
-        path: "/api/companion-searches/{searchId}",
-        auth: "required",
-        csrf: false,
         responses: { "204": false },
     },
     deleteNotification: {
@@ -6470,20 +5507,6 @@ export const apiRoutes = {
     getChatMessageSummary: {
         method: "get",
         path: "/api/rooms/{roomId}/messages/summary",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
-    },
-    getCompanionMatchingStatus: {
-        method: "get",
-        path: "/api/companion-searches/{searchId}/matching-status",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
-    },
-    getCompanionRequest: {
-        method: "get",
-        path: "/api/companion-requests/{requestId}",
         auth: "required",
         csrf: false,
         responses: { "200": true },
@@ -6565,20 +5588,6 @@ export const apiRoutes = {
         csrf: false,
         responses: { "204": false },
     },
-    listCompanionCandidates: {
-        method: "get",
-        path: "/api/companion-searches/{searchId}/candidates",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
-    },
-    listCompanionRequests: {
-        method: "get",
-        path: "/api/companion-searches/{searchId}/requests",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
-    },
     listDestinations: {
         method: "get",
         path: "/api/destinations",
@@ -6589,13 +5598,6 @@ export const apiRoutes = {
     listJoinedRecruitments: {
         method: "get",
         path: "/api/recruitments/joined",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
-    },
-    listMyCompanionSearches: {
-        method: "get",
-        path: "/api/companion-searches/me",
         auth: "required",
         csrf: false,
         responses: { "200": true },
@@ -6726,13 +5728,6 @@ export const apiRoutes = {
         csrf: false,
         responses: { "200": true },
     },
-    previewCompanionCandidates: {
-        method: "get",
-        path: "/api/companion-candidates",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
-    },
     readAllMyNotifications: {
         method: "patch",
         path: "/api/notifications",
@@ -6789,13 +5784,6 @@ export const apiRoutes = {
         csrf: true,
         responses: { "204": false },
     },
-    respondToCompanionRequest: {
-        method: "patch",
-        path: "/api/companion-requests/{requestId}",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
-    },
     respondToRecruitmentApplication: {
         method: "patch",
         path: "/api/recruitment-applications/{applicationId}",
@@ -6817,13 +5805,6 @@ export const apiRoutes = {
         csrf: false,
         responses: { "201": true },
     },
-    sendCompanionRequest: {
-        method: "post",
-        path: "/api/companion-searches/{searchId}/requests",
-        auth: "required",
-        csrf: false,
-        responses: { "200": true },
-    },
     signup: {
         method: "post",
         path: "/api/auth/signup",
@@ -6836,13 +5817,6 @@ export const apiRoutes = {
         path: "/api/auth/social/{provider}/authorizations",
         auth: "none",
         csrf: true,
-        responses: { "200": true },
-    },
-    updateCompanionSearch: {
-        method: "put",
-        path: "/api/companion-searches/{searchId}",
-        auth: "required",
-        csrf: false,
         responses: { "200": true },
     },
     updateMyTravelStyle: {

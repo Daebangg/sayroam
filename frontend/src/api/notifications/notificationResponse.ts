@@ -21,11 +21,6 @@ function notification(value: unknown): value is Notification {
         value.createdAt.endsWith("Z") &&
         Number.isFinite(Date.parse(value.createdAt)) &&
         (value.type === "WELCOME" ||
-            value.type === "COMPANION_MATCH_FOUND" ||
-            value.type === "COMPANION_REQUEST" ||
-            value.type === "COMPANION_ACCEPTED" ||
-            value.type === "COMPANION_REJECTED" ||
-            value.type === "COMPANION_CANCELLED" ||
             value.type === "RECRUITMENT_CHAT_OPENED" ||
             value.type === "RECRUITMENT_APPLIED" ||
             value.type === "RECRUITMENT_ACCEPTED" ||
@@ -35,8 +30,6 @@ function notification(value: unknown): value is Notification {
             value.type === "RECRUITMENT_MEMBER_REMOVED" ||
             value.type === "RECRUITMENT_TRIP_CONFIRMED") &&
         (value.targetType === null ||
-            value.targetType === "COMPANION_SEARCH" ||
-            value.targetType === "COMPANION_REQUEST" ||
             value.targetType === "RECRUITMENT_CHAT" ||
             value.targetType === "RECRUITMENT_APPLICATION" ||
             value.targetType === "RECRUITMENT" ||

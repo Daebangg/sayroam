@@ -117,7 +117,7 @@ export function ChatRoomList({
                         onClick={() => setFilter(value)}
                     >
                         <Icon name={filterIcons[value]} />
-                        {t("roamMatePreview.found.filterCount", {
+                        {t("rooms.filterCount", {
                             label: t(`mockup.chat.${value}`),
                             count: groups[value].length,
                         })}
@@ -160,9 +160,7 @@ function RoomRows({
                 )}
                 <span className="room-preview-row__body">
                     <strong className="preview-chat-name">{title(room)}</strong>
-                    {cancelled && (
-                        <span className="visually-hidden">{t("mockup.cancelledMatch")}</span>
-                    )}
+                    {cancelled && <span className="visually-hidden">{t("rooms.closed")}</span>}
                     <span>
                         {room.lastMessage ??
                             t(cancelled ? "mockup.noMessages" : "mockup.firstMessage")}

@@ -1,14 +1,9 @@
 import { LivingCoast } from "@/components/ui";
 
-type RoamDiscoveryLandscapeProps = { subtle?: boolean };
-
-export function RoamDiscoveryLandscape({ subtle = false }: RoamDiscoveryLandscapeProps) {
+export function RoamDiscoveryLandscape() {
     return (
-        <div
-            className={`roam-landscape${subtle ? " roam-landscape--subtle" : ""}`}
-            aria-hidden="true"
-        >
-            <LivingCoast initialIntensity={1.15} animated={!subtle} />
+        <div className="roam-landscape" aria-hidden="true">
+            <LivingCoast initialIntensity={1.15} animated={false} />
         </div>
     );
 }

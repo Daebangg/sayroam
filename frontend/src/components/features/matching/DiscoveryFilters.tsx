@@ -24,8 +24,6 @@ export function DiscoveryFilters<T extends string>({
                         key={option.value}
                         variant="plain"
                         className="ui-filter-chip roam-status-chip"
-                        data-request-status={option.value === "SENT" ? "PENDING" : option.value}
-                        data-request-action={option.value === "RECEIVED" ? "respond" : undefined}
                         aria-pressed={value === option.value}
                         onClick={() => {
                             if (option.value !== value) onChange(option.value);

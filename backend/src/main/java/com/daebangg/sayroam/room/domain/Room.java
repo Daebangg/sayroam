@@ -43,12 +43,8 @@ public class Room extends BaseTimeEntity {
         return new Room(RoomType.TRIP);
     }
 
-    public static Room createForCompanion() {
+    public static Room createForRecruitment() {
         return new Room(RoomType.COMPANION);
-    }
-
-    public void close() {
-        status = RoomStatus.CLOSED;
     }
 
     public void ensureWritable() {

@@ -227,33 +227,6 @@ test("본문 없는 성공 계약은 빈 200도 허용하고 예상하지 않은
     await assert.rejects(router.call("logout"), invalidResponse);
 });
 
-test("동행 취소는 확정 요청 ID로 전송하고 취소 후 이전 대화방 ID를 유지한다", async (t) => {
-    setAccessToken(token);
-    const fetch = t.mock.method(
-        globalThis,
-        "fetch",
-        async (path: unknown, options?: RequestInit) => {
-            assert.equal(path, "/api/companion-requests/73/cancel");
-            assert.equal(options?.method, "POST");
-            assert.equal(new Headers(options?.headers).get("Authorization"), "Bearer router-token");
-            return Response.json({
-                requestId: 73,
-                searchId: 3,
-                candidateSearchId: 40,
-                direction: "RECEIVED",
-                status: "CANCELLED",
-                expirationReason: null,
-                candidate: null,
-                roomId: 99,
-            });
-        },
-    );
-    const request = await api.call("cancelCompanionMatch", { params: { path: { requestId: 73 } } });
-    assert.equal(fetch.mock.callCount(), 1);
-    assert.equal(request.status, "CANCELLED");
-    assert.equal(request.roomId, 99);
-});
-
 test("동행 공개 상세는 로그인한 경우에만 토큰을 쓰고 목록은 공개로 요청한다", async (t) => {
     const calls: Array<[string, string | null]> = [];
     const recruitment = {

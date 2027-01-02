@@ -3,41 +3,30 @@ import { Icon, Tag } from "@/components/ui";
 import { profileStyleCodes, type StyleComparison } from "@/data/profileStyle";
 
 type RecruitmentStyleDetailsProps = {
-    travelStyle?: Record<string, number> | undefined;
+    travelStyle: Record<string, number>;
     match?: StyleComparison | null | undefined;
-    showTitle?: boolean;
 };
 
-export function RecruitmentStyleDetails({
-    travelStyle,
-    match,
-    showTitle = true,
-}: RecruitmentStyleDetailsProps) {
+export function RecruitmentStyleDetails({ travelStyle, match }: RecruitmentStyleDetailsProps) {
     const { t, i18n } = useTranslation();
-    if (!match && !travelStyle)
-        return (
-            <p className="matching-details-style-summary">{t("matchingFlow.styleUnavailable")}</p>
-        );
     return (
         <>
-            {showTitle && (
-                <p className="matching-details-style-summary">
-                    <strong>{t("profileSetup.styleTitle")}</strong>
-                    {match && (
-                        <span title={t("matchingFlow.styleMatchLabel")}>
-                            <Tag
-                                tone="primary"
-                                label={t("matchingFlow.styleMatchScore", {
-                                    score: new Intl.NumberFormat(i18n.resolvedLanguage, {
-                                        style: "percent",
-                                        maximumFractionDigits: 2,
-                                    }).format(match.score / 100),
-                                })}
-                            />
-                        </span>
-                    )}
-                </p>
-            )}
+            <p className="matching-details-style-summary">
+                <strong>{t("profileSetup.styleTitle")}</strong>
+                {match && (
+                    <span title={t("matchingFlow.styleMatchLabel")}>
+                        <Tag
+                            tone="primary"
+                            label={t("matchingFlow.styleMatchScore", {
+                                score: new Intl.NumberFormat(i18n.resolvedLanguage, {
+                                    style: "percent",
+                                    maximumFractionDigits: 2,
+                                }).format(match.score / 100),
+                            })}
+                        />
+                    </span>
+                )}
+            </p>
             <dl className="matching-conditions-summary matching-details-panel__styles">
                 {(
                     [
@@ -49,7 +38,7 @@ export function RecruitmentStyleDetails({
                 ).map(([name, icon]) => {
                     const code = profileStyleCodes[name];
                     const item = match?.items.find((entry) => entry.code === code);
-                    const score = travelStyle?.[code] ?? item?.candidateScore;
+                    const score = travelStyle[code];
                     const level = ([1, 2, 3, 4, 5] as const).find((value) => value === score);
                     const myLevel = ([1, 2, 3, 4, 5] as const).find(
                         (value) => value === item?.myScore,

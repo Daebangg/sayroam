@@ -10,7 +10,7 @@ import { NotificationInboxPreview } from "@/components/features/notifications/No
 import { mockupUrl, type MockupScreen } from "@/routing/mockups";
 import { primaryNavigation } from "@/data/preview";
 import { pagePaths } from "@/routing/paths";
-import { Link, NavLink, useNavigate, useLocation, useMatch, useNavigation } from "react-router";
+import { Link, NavLink, useNavigate, useLocation, useNavigation } from "react-router";
 import type { ResolvedTheme } from "@/hooks/useTheme";
 
 type AppShellProps = {
@@ -101,13 +101,7 @@ export function AppShell({
     const navigate = useNavigate();
     const navigation = useNavigation();
     const { t, i18n } = useTranslation();
-    const { pathname, search } = useLocation();
-    const matchingRoute = useMatch(pagePaths.matching);
-    const discoveryActive =
-        matchingRoute &&
-        (member || authBusy) &&
-        !setupActive &&
-        new URLSearchParams(search).has("searchId");
+    const { pathname } = useLocation();
     const inSettings = /^\/settings(?:\/|$)/i.test(pathname);
     const activeMockupScreen =
         mockupScreen === "recruitments"
@@ -165,10 +159,10 @@ export function AppShell({
                 {t("navigation.skip")}
             </a>
             <div
-                className={`app-shell ${discoveryActive ? "app-shell--discovery" : ""} ${isHome ? "app-shell--home" : ""} ${mockupScreen === "welcome" || mockupScreen === "onboarding" ? "app-shell--intro" : ""}`}
+                className={`app-shell ${isHome ? "app-shell--home" : ""} ${mockupScreen === "welcome" || mockupScreen === "onboarding" ? "app-shell--intro" : ""}`}
             >
                 {(setupActive || (!isHome && mockupScreen !== "home")) && (
-                    <RoamDiscoveryLandscape subtle={!discoveryActive} />
+                    <RoamDiscoveryLandscape />
                 )}
                 {(loading || navigation.state !== "idle") && <RouteProgress />}
                 <header

@@ -117,7 +117,7 @@ test("복귀 경로는 로컬 화면만 허용하고 결과 중복·만료·다�
     );
     assert.equal(safeSocialReturn("/trips/42#itinerary"), "/trips/42#itinerary");
     assert.equal(safeSocialReturn("/join#code=example"), "/join#code=example");
-    assert.equal(safeSocialReturn("/matching?requestId=8"), "/matching?requestId=8");
+    assert.equal(safeSocialReturn("/recruitments?application=8"), "/recruitments?application=8");
     for (const path of [
         "/trips/invalid",
         "https://evil.test",

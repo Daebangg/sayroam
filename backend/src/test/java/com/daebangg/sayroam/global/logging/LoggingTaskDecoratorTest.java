@@ -53,15 +53,4 @@ class LoggingTaskDecoratorTest {
         assertThat(taskId.get()).isNotEqualTo(first);
         assertThat(MDC.getCopyOfContextMap()).isNullOrEmpty();
     }
-
-    @Test
-    void aDurableJobUsesItsOwnContextInsteadOfTheTriggeringRequest() {
-        MDC.put("requestId", "different-request");
-        try (LogContext ignored = LogContext.job(219)) {
-            assertThat(MDC.get("requestId")).isNull();
-            assertThat(MDC.get("jobId")).isEqualTo("219");
-            assertThat(MDC.get("taskId")).isNotBlank();
-        }
-        assertThat(MDC.get("requestId")).isEqualTo("different-request");
-    }
 }

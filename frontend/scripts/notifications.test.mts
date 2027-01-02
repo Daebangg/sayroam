@@ -310,22 +310,6 @@ test("인증 무효화 후 늦은 조회 응답이 다른 계정 상태를 복�
     assert.deepEqual(controller.getSnapshot().notifications, []);
 });
 
-test("요청·수락·거절·확정 취소 알림이 포함된 목록에서 요청 상세 대상을 보존한다", () => {
-    const types = [
-        "COMPANION_REQUEST",
-        "COMPANION_ACCEPTED",
-        "COMPANION_REJECTED",
-        "COMPANION_CANCELLED",
-    ] as const;
-    const notifications = types.map((type, index) => ({
-        ...notification(4 - index),
-        type,
-        targetId: 37,
-        targetType: "COMPANION_REQUEST",
-    }));
-    assert.deepEqual(validateNotificationList({ notifications }, 200).notifications, notifications);
-});
-
 test("잘못된 알림 ID·정렬·개수·날짜 응답을 화면 상태에 넣지 않음", () => {
     const invalid = (error: unknown): boolean =>
         error instanceof ApiError && error.kind === "invalid-response";
@@ -333,6 +317,8 @@ test("잘못된 알림 ID·정렬·개수·날짜 응답을 화면 상태에 넣
         [notification(1), notification(2)],
         [notification(1), notification(1)],
         [{ ...notification(1), id: 1.5 }],
+        [{ ...notification(1), type: "COMPANION_MATCH_FOUND" }],
+        [{ ...notification(1), targetType: "COMPANION_REQUEST", targetId: 7 }],
         [{ ...notification(1), createdAt: "invalid" }],
     ]) {
         assert.throws(() => validateNotificationList({ notifications: records }, 200), invalid);
@@ -471,17 +457,16 @@ test("변경 없는 폴링에서는 펼친 100개 목록과 마지막 서버 커
     assert.equal(controller.getSnapshot().hasMore, false);
 });
 
-test("기존 매칭 알림과 동행 신청, 멤버, 확정 알림이 함께 도착해도 목록을 읽는다", () => {
+test("동행 신청, 멤버, 확정 알림이 함께 도착해도 목록을 읽는다", () => {
     const targets = [
         ["RECRUITMENT_CHAT_OPENED", "RECRUITMENT_CHAT"],
         ["RECRUITMENT_APPLIED", "RECRUITMENT_APPLICATION"],
         ["RECRUITMENT_ACCEPTED", "RECRUITMENT_APPLICATION"],
         ["RECRUITMENT_REJECTED", "RECRUITMENT_APPLICATION"],
-        ["RECRUITMENT_PLAN_CHANGED", "RECRUITMENT"],
+        ["RECRUITMENT_PLAN_CHANGED", "RECRUITMENT_APPLICATION"],
         ["RECRUITMENT_MEMBER_LEFT", "RECRUITMENT"],
         ["RECRUITMENT_MEMBER_REMOVED", "RECRUITMENT"],
         ["RECRUITMENT_TRIP_CONFIRMED", "TRIP"],
-        ["COMPANION_REQUEST", "COMPANION_REQUEST"],
     ] as const;
     const notifications = targets.map(([type, targetType], index) => ({
         ...notification(targets.length - index),
