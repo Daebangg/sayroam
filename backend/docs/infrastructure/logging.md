@@ -27,14 +27,14 @@
 스레드·로거 이름·이벤트 키·추적 ID는 정상 요청 줄에서 숨깁니다. 요청 ID·작업 ID 등 원본 MDC와 검색 필드는
 유지되며 운영 JSON에 포함됩니다. 예상하지 못한 서버 장애는 다음 상세 줄에 요청 ID와 안전한 호출 위치를 표시합니다.
 업무 오류는 결과 줄 뒤에 오류 코드만 추가합니다. 로컬 요청 표시 형식은 `logging.pattern.request-console`로 조정할 수 있습니다.
-필요할 때 패턴에 `%X{requestId}`·`%X{taskId}`·`%X{jobId}`를 추가해 전체 추적 ID를 표시할 수 있습니다.
+필요할 때 패턴에 `%X{requestId}`·`%X{taskId}`를 추가해 전체 추적 ID를 표시할 수 있습니다.
 
 일반 앱 로그는 시간·수준·로거·메시지·검색 필드를 표시합니다. Gradle·IDE 콘솔의 자동 감지 차이를
 피하기 위해 `local`에서 ANSI 출력을 켭니다. 색이 필요 없으면 `SPRING_OUTPUT_ANSI_ENABLED=never`로 끌 수 있습니다.
 
 ```bash
 # 특정 기능만 일시적으로 상세 로그 확인
-LOGGING_LEVEL_COM_DAEBANGG_SAYROAM_COMPANION=DEBUG make backend-run
+LOGGING_LEVEL_COM_DAEBANGG_SAYROAM_RECRUITMENT=DEBUG make backend-run
 # HTTP 완료 로그만 일시적으로 DEBUG까지 확인
 make backend-run APP_ARGS='--spring.profiles.active=local --logging.level.com.daebangg.sayroam.global.web.RequestLoggingFilter=DEBUG'
 # 반복 조회·정적 자원도 500ms 이상 걸리면 INFO

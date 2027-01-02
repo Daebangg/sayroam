@@ -21,7 +21,7 @@ export type InboxItem = {
     section: "today" | "earlier";
     icon: IconName;
     isRead: boolean;
-    action?: { to: string; replace?: boolean; state?: unknown };
+    action?: { to: string };
 };
 
 type NotificationInboxProps = {
@@ -436,15 +436,6 @@ export function NotificationInbox({
                                                                                 variant="plain"
                                                                                 className="notification-inbox__action notification-inbox__go"
                                                                                 to={item.action.to}
-                                                                                replace={
-                                                                                    item.action
-                                                                                        .replace ??
-                                                                                    false
-                                                                                }
-                                                                                state={
-                                                                                    item.action
-                                                                                        .state
-                                                                                }
                                                                                 aria-label={t(
                                                                                     "inbox.goToRecruitment",
                                                                                     {

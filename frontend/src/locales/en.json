@@ -298,7 +298,6 @@
         "failed": "Couldn't join. Please try again."
     },
     "matching": {
-        "heading": "Find your people",
         "people": "{{current}} / {{total}}"
     },
     "rooms": {
@@ -308,9 +307,6 @@
         "loading": "Loading chats",
         "loadError": "Could not load chats.",
         "empty": "You have no chats yet.",
-        "confirmedHint": "Your match is confirmed. New requests and reopening are disabled.",
-        "unlinked": "No linked chat was found.",
-        "history": "View requests",
         "heading": "My rooms",
         "create": "Create a room",
         "swiss": "Mount Fuji hiking team",
@@ -323,7 +319,10 @@
         "parisMessage": "Let me check those flights again!",
         "justNow": "10:24",
         "yesterday": "Yesterday",
-        "twoDaysAgo": "2 days ago"
+        "twoDaysAgo": "2 days ago",
+        "filterCount": "{{label}} {{count}}",
+        "closed": "Closed chat",
+        "closedChat": "This chat is closed. You can still read previous messages."
     },
     "brand": {
         "guide": "Explore the brand",
@@ -455,7 +454,8 @@
             "list": "List · read status · delete",
             "empty": "Empty inbox"
         },
-        "livingCoast": "Living Coast"
+        "livingCoast": "Living Coast",
+        "closeRecruitment": "Close recruitment"
     },
     "profile": {
         "settings": "Settings",
@@ -508,11 +508,6 @@
             "empty": "No matching chats.",
             "caughtUp": "No unread chats."
         },
-        "viewHistory": "View chat history",
-        "roomReady": "Your chat with {{name}} is ready",
-        "openChat": "Open chat",
-        "cancelledMatch": "Cancelled",
-        "cancelledChat": "This match was cancelled. You can still read previous messages.",
         "noMessages": "No messages were exchanged.",
         "firstMessage": "Send your first message.",
         "toolbar": "Design preview",
@@ -851,45 +846,13 @@
         "invalid": "Please check your input."
     },
     "matchingFlow": {
-        "confirmedMate": "Confirmed Roam Mate",
-        "sharedDates": "Dates together",
-        "lastUpdated": "Last updated",
-        "searchMyPosts": "Search title or destination",
-        "statusFilter": "Recruitment status",
-        "allPosts": "All",
-        "noFilteredPosts": "No posts match your filters.",
-        "myPosts": "My posts",
-        "myPostsCount": "Recruiting {{count}}/{{limit}}",
         "moreActions": "More actions",
         "signature": "Matching",
-        "intro": "Find a travel companion.\nShare your style.\nExplore together.",
-        "find": "Find companions",
-        "mine": "My posts",
-        "progress": "Matching steps",
-        "conditions": "Trip details",
         "style": "Travel style",
-        "results": "Matches",
-        "register": "Find a Roam Mate",
-        "heading0": "Tell us about your trip",
-        "description0": "Choose where and when you want to travel to find companions with overlapping dates.",
-        "heading1": "How do you like to travel?",
-        "description1": "Picture your ideal trip and choose what feels right.",
-        "heading2": "Travelers heading your way",
-        "description2": "Candidates are sorted by the number of overlapping days.",
-        "heading3": "Invite someone along",
-        "description3": "Review your details and add a title for your travel companions.",
-        "loginHint": "Sign in to choose a destination, find companions and register your trip.",
-        "login": "Sign in to continue",
-        "catalogError": "Could not load destinations and registrations. Please try again.",
-        "retry": "Reload",
-        "requestError": "Could not complete the request. Check your session and conditions. If saving or closing failed, reload your registrations to check whether it took effect before trying again.",
         "destination": "Destination",
         "destinationSearch": "Search Korean destinations",
         "destinationPlaceholder": "e.g. Jeju, Busan, Gangneung",
-        "choose": "Choose a destination",
         "period": "Travel dates",
-        "start": "Departure",
-        "end": "Return",
         "gender": "Preferred gender (optional)",
         "any": "Any",
         "male": "Male",
@@ -899,78 +862,17 @@
         "noMaxAge": "No maximum age",
         "minAge": "Minimum age",
         "maxAge": "Maximum age",
-        "registrationTitle": "Registration title (optional)",
-        "keyword": "Search titles (optional)",
         "titlePlaceholder": "e.g. A relaxed walk around Jeju",
-        "keywordPlaceholder": "Search for a trip by title",
-        "validation": "Choose a destination and valid travel dates. Ages must be whole numbers from 1 to 120, with the minimum no greater than the maximum.",
         "previous": "Back",
-        "nextStyle": "Next: travel style",
-        "save": "Find Roam Mates",
-        "stylePreview": "Travel style preview only. Your choices are not saved or used to find or sort candidates.",
-        "showResults": "Next: matches",
-        "untitled": "Looking for a travel companion",
-        "overlap_one": "{{count}} day together",
-        "overlap_other": "{{count}} days together",
-        "empty": "No companions with matching dates yet",
-        "emptyHint": "Try different dates or preferences, or register your own trip to find companions.",
-        "previousPage": "Previous candidates",
-        "nextPage": "Next candidates",
-        "change": "Edit conditions",
-        "mineHint": "Edit your companion preferences or close a registration.",
-        "endedPosts": "Ended posts {{count}}",
-        "noEndedPosts": "No closed or expired posts",
-        "noRegistrations": "No open posts",
-        "deletePost": "Delete",
-        "deleteConfirmation": "Delete this recruitment post?",
-        "deleteHint": "You will no longer be able to edit or reopen <postTitle/>. Requests and chats will be kept.",
-        "deletedNotice": "Post deleted.",
-        "deleteFailed": "Could not delete the post. Check its status and try again.",
-        "renewDates": "The travel dates have passed. Update the dates and save before reopening this post.",
-        "active": "Open",
-        "closed": "Closed",
-        "expired": "Expired",
-        "expiredHint": "Please select new travel dates.",
         "edit": "Edit",
-        "close": "Close recruitment",
         "styleLabels": {
             "planning": "Planning",
             "pace": "Daily pace",
             "together": "Time together",
             "spending": "Travel budget"
         },
-        "styleOptions": {
-            "planning": {
-                "first": "A plan is a must",
-                "either": "It depends",
-                "last": "See where I end up"
-            },
-            "pace": {
-                "first": "Take it slow",
-                "either": "A balanced pace",
-                "last": "Always on the go"
-            },
-            "together": {
-                "first": "Do our own thing",
-                "either": "Half and half",
-                "last": "Everything together"
-            },
-            "spending": {
-                "first": "Save wherever I can",
-                "either": "Spend moderately",
-                "last": "Experiences come first"
-            }
-        },
         "loading": "Loading trip information",
-        "preferences": "Preferences",
-        "required": "Required",
-        "optional": "Optional",
         "next": "Next",
-        "singleHint": "Choose one thing, then move on.",
-        "stylePreviewShort": "Style preview only. Your choices are not saved with your registration.",
-        "confirmHint": "Review your trip and register to find a companion.",
-        "ageError": "Enter whole numbers from 1 to 120, with the minimum no greater than the maximum.",
-        "saveError": "Could not complete the request. Reload your registrations to check whether it took effect.",
         "questions": {
             "destination": "Where are you headed?",
             "dates": "When are you traveling?",
@@ -980,69 +882,16 @@
             "pace": "What is your travel pace?",
             "together": "How much time would you spend together?",
             "spending": "How do you budget for travel?",
-            "title": "Tell Roam Mates about your trip.",
-            "privacy": "Review your profile details."
+            "title": "Tell Roam Mates about your trip."
         },
         "noDestinations": "No matching destinations",
         "anyAge": "Any age",
         "ageValue": "Age {{count}}",
-        "defaultTitle": "{{destination}} companions · {{start}} ~ {{end}}",
-        "genderSummary": "Preferred gender",
-        "ageSummary": "Preferred age",
-        "completed": "Trip completed",
-        "detailsOpen": "Looking for someone to travel with.",
-        "detailsClosed": "This trip is no longer accepting companions.",
-        "pagination": "Recruitment pages",
-        "editMatchedConfirmation": "Edit this recruitment with candidates?",
-        "editMatchedWarning": "Changing the criteria for <postTitle/> may change its candidates.",
-        "endMatchedWarning": "Closing <postTitle/> stops the candidate search and removes the post from your list.",
-        "cancellationUnavailable": "The match has changed or the trip has ended. You can no longer cancel it.",
-        "cancelFailed": "Could not confirm the cancellation. Please try again.",
-        "cancelMatch": "Cancel match",
-        "cancelMatchTitle": "Cancel this match?",
-        "cancelMatchHint": "{{name}} will be notified and both listings will close. You can still read your chat, but you can’t send new messages. Each of you can reopen your own listing.",
-        "keepMatch": "Keep match",
-        "cancelledNotice": "Match cancelled.",
-        "endConfirmation": "Close this recruitment?",
-        "endFailed": "Could not close the recruitment. Check its status in your listings before trying again.",
-        "placeFilter": "All destinations",
-        "genderFilter": "All genders",
-        "ageFilter": "All ages",
-        "ageDecade": "{{age}}s",
+        "completed": "Step completed",
         "resetFilters": "Reset",
-        "adjustFilters": "Try changing your search or filters.",
         "organizer": "Organizer",
-        "chooseSearchConditions": "Choose a destination and dates to search.",
-        "titleSearchPlaceholder": "Search post titles",
-        "editMode": "Edit recruitment post",
-        "editReview": "Review changes",
-        "saveChanges": "Save changes",
-        "resume": "Reopen recruitment",
-        "resumeLimitHint": "You can have up to {{limit}} active posts at a time",
-        "resumeConfirmation": "Reopen this recruitment post?",
-        "resumedNotice": "Recruitment reopened.",
-        "alreadyConfirmed": "A Roam Mate has already been confirmed for this listing.",
-        "closedNotice": "Recruitment closed.",
-        "activeLimit": "You can have up to 3 active recruitments.\nClose an existing recruitment before creating or reopening one.",
-        "travelStyleRequired": "Select all four travel style preferences in the recruitment form.\nThen you can create or reopen the recruitment.",
-        "resumeDestinationRequired": "Posts without a destination cannot be reopened.",
-        "resumeDestinationUnavailable": "This destination is unavailable. The post cannot be reopened.",
-        "dateRange": "{{start}} ~ {{end}}",
-        "dateRangeStart": "{{start}} ~",
-        "pagePosition": "{{page}} / {{total}}",
-        "privacy": "My details",
-        "privacyHint": "Choose which details to share with other Roam Mates. Unchecked details stay private.",
-        "genderVisibilityLabel": "My gender",
-        "ageVisibilityLabel": "My age",
-        "shareGender": "Share my gender",
-        "shareAge": "Share my age",
-        "public": "Public",
-        "private": "Private",
-        "privacySummary": "Gender: {{gender}} · Age: {{age}}",
         "introduction": "Introduction (optional)",
         "introductionPlaceholder": "Describe your plans or what you would like your Roam Mate to know.",
-        "introductionCount": "{{count}} / {{max}} characters",
-        "reviewConditions": "Review recruitment preferences",
         "styleDegrees": {
             "planning": {
                 "1": "A plan is a must",
@@ -1074,62 +923,21 @@
             }
         },
         "profileMissing": "Not set",
-        "myAge": "Age",
         "styleEditHint": "These preferences belong to this recruitment. Changes only apply to this recruitment.",
         "styleSelectionHint": "Your profile preferences are preselected. Adjust them for this trip if needed.",
         "styleMine": "Your style · {{value}}",
         "styleMatchScore": "{{score}} match",
-        "styleUnavailable": "Travel style comparison unavailable",
         "styleSimilarity": {
             "SAME": "same",
             "SIMILAR": "similar",
             "SOMEWHAT_DIFFERENT": "somewhat different",
             "DIFFERENT": "different"
         },
-        "styleMatchLabel": "Travel style match",
-        "styleNoData": "Style info unavailable",
-        "styleDifference": {
-            "planning": "Planning styles differ a little",
-            "pace": "Daily pace differs a little",
-            "together": "Time together differs a little",
-            "spending": "Travel budgets differ a little"
-        },
-        "discardTitle": "Leave this recruitment form?",
-        "discardHint": "If you leave now, the details and preferences you entered in this form will be discarded.",
-        "keepEditing": "Keep editing",
-        "resultsUnavailable": "Match results are unavailable",
-        "resultsOffline": "You’re offline. We’ll check your matches when you reconnect.",
-        "resultsRetryHint": "We couldn’t load the candidates. Please try again shortly.",
-        "loadingResults": "Loading Roam Mates."
+        "styleMatchLabel": "Travel style match"
     },
     "matchingEntry": {
-        "heading": "How would you like to find companions?",
-        "registerTitle": "Find a Roam Mate",
-        "registerDescription": "Share your destination and travel dates.",
-        "searchTitle": "Search companions",
-        "searchDescription": "Search posted trips by destination and dates.",
-        "mineTitle": "My posts",
-        "newMatches": "New matches",
         "people": "{{count}}",
-        "requests": "{{count}}",
-        "available": "Available",
-        "full": "Post limit reached",
-        "mineDescription": "View your posts and matches.",
-        "back": "Back to previous page",
-        "moreFilters": "Gender and age filters",
-        "searchAction": "Search companions",
-        "searchError": "Could not find companions. Check your conditions and try again.",
-        "eyebrow": "Roam Mate · Travel together",
-        "missingTrip": "Trip details are unavailable",
-        "myMates": "My Roam Mates",
-        "nicknamePlaceholder": "Nickname",
-        "searchNickname": "Search by nickname",
-        "sort": "Sort Roam Mates",
-        "byName": "Name",
-        "byRecent": "Recent chats",
-        "noResults": "No Roam Mates match your search",
-        "noMates": "No Roam Mates yet",
-        "openChat": "Open chat"
+        "back": "Back to previous page"
     },
     "profileSetup": {
         "visitError": "We couldn’t save that you’ve seen this introduction.",
@@ -1188,26 +996,6 @@
                 "title": "Welcome to SayRoam!",
                 "content": "Welcome to SayRoam! Your next adventure starts here."
             },
-            "match": {
-                "title": "New Roam Mate candidates found",
-                "content": "New candidates match your post. Take a look at your latest results."
-            },
-            "request": {
-                "title": "New Roam Mate request",
-                "content": "Someone requested to travel with you. View their recruitment to respond."
-            },
-            "accepted": {
-                "title": "Roam Mate request accepted",
-                "content": "Your Roam Mate accepted your request. View your matching results."
-            },
-            "cancelled": {
-                "title": "Your Roam Mate cancelled the match",
-                "content": "Recruitment has closed. If your trip hasn’t ended, you can reopen it from My Recruitments."
-            },
-            "rejected": {
-                "title": "Roam Mate request declined",
-                "content": "You can review this request in the Sent tab."
-            },
             "chatOpened": {
                 "title": "New conversation",
                 "content": "Someone started a chat about your post."
@@ -1246,96 +1034,6 @@
         "retry": "Refresh",
         "loading": "Loading",
         "loadMore": "Load more"
-    },
-    "roamMatePreview": {
-        "delayed": {
-            "title": "Taking a Little Longer",
-            "description": "We’re still looking for a Roam Mate.\nKeep recruiting and we’ll let you know when we find a match."
-        },
-        "searching": {
-            "title": "Finding Roam Mates…",
-            "description": "Finding Roam Mates to share your journey.",
-            "leaveTitle": "View your matches later?",
-            "leaveHint": "If you leave now, you’ll miss the results on this screen. You can find them later under <strong>My posts</strong> in Roam Mate.",
-            "stay": "Stay for results"
-        },
-        "found": {
-            "title": "Roam Mate candidates",
-            "description": "Meet travelers whose dates overlap with yours",
-            "similar": "Similar travel styles",
-            "discussion": "Travel styles differ a little",
-            "region": "Destination",
-            "jeju": "Jeju",
-            "filterLabel": "Filter matches by travel style",
-            "filterSimilar": "Similar styles",
-            "filterDiscussion": "Worth discussing",
-            "filterCount": "{{label}} {{count}}"
-        },
-        "empty": {
-            "title": "No matches yet",
-            "description": "Keep your post open and we’ll let you know when we find a Roam Mate",
-            "edit": "Edit matching preferences?",
-            "close": "Close recruitment",
-            "keep": "Keep recruiting"
-        },
-        "matchCount": "Roam Mates matched: {{count}}",
-        "viewResults": "View matches",
-        "openMatches": "{{title}} · View matches ({{count}})",
-        "matched": "Potential Roam Mates"
-    },
-    "companionRequests": {
-        "adjustFilters": "Try a different tab or reset your filters",
-        "noFilterResults": "No Roam Mates match these filters",
-        "resultFilters": {
-            "ACCEPTED": "Confirmed",
-            "RECEIVED": "Received",
-            "SENT": "Sent",
-            "UNSENT": "Recommended",
-            "REJECTED": "Declined requests",
-            "EXPIRED": "Expired requests"
-        },
-        "send": "Send Roam Mate request",
-        "respond": "Accept",
-        "decline": "Decline",
-        "confirmAccept": "Accept this Roam Mate request?",
-        "confirmReject": "Decline this Roam Mate request?",
-        "acceptedNotice": "Roam Mate request accepted.",
-        "rejectedNotice": "Roam Mate request declined.",
-        "confirmSend": "Send a Roam Mate request to {{nickname}}?",
-        "sentNotice": "Roam Mate request sent",
-        "sent": "Request sent",
-        "waiting": "Awaiting response",
-        "deleteSent": "Delete",
-        "sentRejected": "Declined",
-        "incoming": "Incoming request",
-        "ACCEPTED": "Roam Mate confirmed",
-        "REJECTED": "Declined",
-        "CANCELLED": "Cancelled match",
-        "EXPIRED": "Expired",
-        "missingProfile": "The other recruitment is unavailable.",
-        "uncertain": "The result is unknown. Check the current status.",
-        "recheck": "Check current status",
-        "unavailable": "This request history is unavailable.",
-        "loadError": "Could not load requests.",
-        "statusLabel": "Request status",
-        "expirationReasons": {
-            "PERIOD_EXPIRED": "The overlapping travel dates have passed.",
-            "RECRUITMENT_CLOSED": "Recruitment has closed.",
-            "MATCH_CONFIRMED": "Another match was confirmed.",
-            "CONDITIONS_CHANGED": "The updated preferences no longer match.",
-            "DESTINATION_UNAVAILABLE": "This destination is no longer available.",
-            "UNKNOWN": "This request has expired."
-        },
-        "hints": {
-            "sent": "Waiting for the other person to respond",
-            "incoming": "You can accept or decline the incoming Roam Mate request",
-            "ACCEPTED": "The Roam Mate request has been accepted",
-            "REJECTED_SENT": "The other person declined your request",
-            "REJECTED_RECEIVED": "You declined this Roam Mate request",
-            "CANCELLED": "This match was cancelled.",
-            "EXPIRED": "This request has expired and can no longer receive a response"
-        },
-        "historyUnavailable": "Request status is unavailable. Check the current status to continue."
     },
     "recruit": {
         "progress": "Post creation steps",
@@ -1494,7 +1192,6 @@
         "missingMember": "One or more members are unavailable. Check the group.",
         "missingPlace": "This destination is unavailable.",
         "full": "Check the group capacity.",
-        "needStyle": "Select all four travel preferences.",
         "missing": "Recruitment information unavailable.",
         "failed": "Could not load the information.",
         "conflict": "The status has changed. Review the latest details.",
@@ -1511,6 +1208,7 @@
             "REJECTED": "Declined",
             "WITHDRAWN": "Withdrawn",
             "CONDITIONS_CHANGED": "Travel plans changed. Review the post and apply again."
-        }
+        },
+        "adjustFilters": "Try a different tab or reset your filters"
     }
 }

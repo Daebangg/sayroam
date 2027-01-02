@@ -1,16 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-    isMemberPath,
-    legacyPageUrl,
-    matchingNotificationNavigation,
-} from "../src/routing/paths.ts";
+import { isMemberPath, legacyPageUrl } from "../src/routing/paths.ts";
 
-test("여행·여행 상세·여행 메이트·내 방·계정·프로필은 보호하고 대소문자·끝 슬래시를 처리", () => {
+test("여행·여행 상세·내 방·계정·프로필은 보호하고 대소문자·끝 슬래시를 처리", () => {
     for (const path of [
         "/trips",
-        "/matching",
-        "/MATCHING/",
         "/rooms",
         "/TRIPS/",
         "/Rooms///",
@@ -25,6 +19,8 @@ test("여행·여행 상세·여행 메이트·내 방·계정·프로필은 보
     for (const path of [
         "/",
         "/brand",
+        "/matching",
+        "/recruitments",
         "/rooms/unknown",
         "/trips/0",
         "/trips/abc",
@@ -47,7 +43,7 @@ test("초대 링크는 코드를 해시에 담고 해시에서 다시 읽음", a
 });
 
 test("기존 화면 미리보기 URL을 동일한 화면 경로로 바꾸고 설정·해시 유지", () => {
-    for (const page of ["trips", "matching", "rooms", "brand"]) {
+    for (const page of ["trips", "rooms", "brand"]) {
         const url = new URL(`https://sayroam.test/?view=${page}&lang=en&theme=dark#section`);
         assert.equal(legacyPageUrl(url), `/${page}?lang=en&theme=dark#section`);
         assert.equal(url.pathname, "/");
@@ -94,8 +90,6 @@ test("목업 쿼리로 실제 회원 전용 경로를 공개 화면으로 바꾸
     const { getMockupScreen } = await import("../src/routing/mockups.ts");
     for (const path of [
         "/trips",
-        "/matching",
-        "/MATCHING/",
         "/rooms",
         "/TRIPS/",
         "/Rooms///",
@@ -107,43 +101,7 @@ test("목업 쿼리로 실제 회원 전용 경로를 공개 화면으로 바꾸
     }
 });
 
-test("매칭 알림 이동은 모집 목록과 결과만 교체하고 진입 화면과 작성 화면은 유지한다", () => {
-    const pathname = "/matching";
-    const search = "";
-    const move = (matchingView?: string) =>
-        matchingNotificationNavigation({ pathname, search, state: { matchingView } });
-    assert.equal(move("mine").replace, true);
-    assert.equal(move("find").replace, false);
-    assert.equal(move().replace, false);
-    assert.equal(
-        matchingNotificationNavigation({ pathname, search: "?searchId=3", state: null }).replace,
-        true,
-    );
-    assert.equal(
-        matchingNotificationNavigation({
-            pathname: "/matching",
-            search: "?view=requests&searchId=3",
-            state: null,
-        }).replace,
-        false,
-    );
-});
-
-test("취소 알림은 목록에서 연 결과만 복원하고 반복 이동해도 이전 결과를 중첩하지 않는다", () => {
-    const pathname = "/matching";
-    const search = "?searchId=7";
-    const results = { pathname, search };
-    const first = matchingNotificationNavigation({
-        ...results,
-        state: { hasMineParent: true, searchId: 7 },
-    });
-    assert.equal(first.state.previousResult?.to, pathname + search);
-    assert.equal(first.state.previousResult?.state.searchId, 7);
-    const repeat = matchingNotificationNavigation({ ...results, state: first.state });
-    assert.equal(repeat.state.previousResult?.to, pathname + search);
-    assert.ok(!("previousResult" in (repeat.state.previousResult?.state ?? {})));
-    assert.equal(
-        matchingNotificationNavigation({ ...results, state: null }).state.previousResult,
-        undefined,
-    );
+test("이전 동행 미리보기 링크의 요청·모집 ID를 현재 모집글에 전달하지 않는다", () => {
+    const url = new URL("https://sayroam.test/?view=matching&searchId=7&requestId=8&chat=2");
+    assert.equal(legacyPageUrl(url), "/recruitments");
 });

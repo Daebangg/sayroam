@@ -45,17 +45,16 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
     void schemaMatchesEntitiesAndRepeatedMigrationDoesNotReapply() {
         assertThat(environment.getProperty("spring.flyway.enabled")).isEqualTo("false");
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
-        // 이전 후보 탐색 작업과 발견 이력 테이블은 보존하되 엔티티로 매핑하지 않는다.
-        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(22);
+        assertThat(entityManagerFactory.getMetamodel().getEntities()).hasSize(20);
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM information_schema.tables
                 WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
-                """, Integer.class)).isEqualTo(26);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("44");
+                """, Integer.class)).isEqualTo(22);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("45");
         flyway.validate();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1",
-                Integer.class)).isEqualTo(44);
+                Integer.class)).isEqualTo(45);
     }
 
     @Test
@@ -125,6 +124,25 @@ class SayroamApplicationTests extends DatabaseIntegrationTest {
             assertThat(db.queryForList("SELECT status FROM room ORDER BY id", String.class))
                     .containsExactly("ACTIVE", "ACTIVE", "ACTIVE", "ACTIVE");
             db.update("UPDATE room SET status = 'CLOSED' WHERE id = 2");
+            Flyway.configure().dataSource(source).target("44").load().migrate();
+            db.update("""
+                    INSERT INTO notification (receiver_id, type, target_type, target_id, event_key, content, created_at, updated_at)
+                    VALUES (10, 'COMPANION_ACCEPTED', 'COMPANION_REQUEST', 1, 'companion-request:1:accepted',
+                            '기존 수락 알림', NOW(), NOW())
+                    """);
+
+            Flyway retired = Flyway.configure().dataSource(source).target("45").load();
+            assertThat(retired.migrate().migrationsExecuted).isOne();
+            assertThat(db.queryForObject("""
+                    SELECT COUNT(*) FROM information_schema.tables
+                    WHERE table_schema = DATABASE()
+                      AND table_name IN ('companion_request', 'companion_search', 'companion_discovery', 'companion_matching_job')
+                    """, Integer.class)).isZero();
+            assertThat(db.queryForObject("SELECT status FROM room WHERE id = 2", String.class)).isEqualTo("CLOSED");
+            assertThat(db.queryForList("SELECT room_id FROM trip ORDER BY room_id", Long.class))
+                    .containsExactly(1L, 3L);
+            assertThat(db.queryForObject("SELECT content FROM notification WHERE receiver_id = 10", String.class))
+                    .isEqualTo("기존 수락 알림");
             assertThat(db.queryForObject("SELECT content FROM chat_message WHERE room_id = 2", String.class))
                     .isEqualTo("기존 대화");
             assertThat(db.queryForObject("SELECT COUNT(*) FROM room_member WHERE room_id = 2", Integer.class))

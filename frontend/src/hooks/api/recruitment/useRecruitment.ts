@@ -31,7 +31,6 @@ const problems = {
     RECRUITMENT_DESTINATION_UNAVAILABLE: "missingPlace",
     RECRUITMENT_FULL: "full",
     RECRUITMENT_MEMBER_REMOVED: "REMOVED",
-    TRAVEL_STYLE_REQUIRED: "needStyle",
 } as const;
 type Problem =
     | (typeof problems)[keyof typeof problems]

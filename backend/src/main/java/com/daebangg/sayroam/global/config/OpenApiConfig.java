@@ -3,7 +3,6 @@ package com.daebangg.sayroam.global.config;
 import com.daebangg.sayroam.auth.domain.error.AuthErrorCode;
 import com.daebangg.sayroam.chat.domain.error.ChatErrorCode;
 import com.daebangg.sayroam.common.domain.error.TravelPeriodErrorCode;
-import com.daebangg.sayroam.companion.domain.error.CompanionSearchErrorCode;
 import com.daebangg.sayroam.global.exception.CommonErrorCode;
 import com.daebangg.sayroam.global.exception.ErrorCode;
 import com.daebangg.sayroam.notification.domain.error.NotificationErrorCode;
@@ -62,7 +61,7 @@ public class OpenApiConfig {
         StringSchema errorCode = new StringSchema();
         errorCode.setEnum(Stream.of(CommonErrorCode.values(), AuthErrorCode.values(),
                         RoomErrorCode.values(), UserErrorCode.values(),
-                        TravelPeriodErrorCode.values(), TripErrorCode.values(), CompanionSearchErrorCode.values(),
+                        TravelPeriodErrorCode.values(), TripErrorCode.values(),
                         PlaceErrorCode.values(), NotificationErrorCode.values(), ChatErrorCode.values())
                 .flatMap(Arrays::stream).map(ErrorCode::getCode).distinct().sorted().toList());
         errorCode.setDescription("백엔드에 정의된 업무·공통 오류 코드. Spring 기본 요청 오류와 향후 추가 코드는 별도 문자열로 받을 수 있습니다.");
@@ -212,39 +211,7 @@ public class OpenApiConfig {
                 .addResponses("TripNotFound", problemResponse("404: TRIP_NOT_FOUND. 없는 여행이거나 접근할 수 없는 여행. 둘을 구분하지 않음"))
                 .addResponses("NotificationNotFound", problemResponse("404: NOTIFICATION_NOT_FOUND. 없는 알림이거나 다른 회원의 알림. 둘을 구분하지 않음"))
                 .addResponses("NotificationDeleted", problemResponse("409: NOTIFICATION_DELETED. 삭제한 알림은 읽음 상태를 변경할 수 없음"))
-                .addResponses("CompanionSearchNotEnded", problemResponse("409: COMPANION_SEARCH_NOT_ENDED. 종료 또는 만료된 모집만 삭제할 수 있음"))
-                .addResponses("CompanionSearchNotFound", problemResponse("404: COMPANION_SEARCH_NOT_FOUND. 등록이 없거나 다른 회원의 등록"))
-                .addResponses("TravelStyleRequired", problemResponse(
-                        "409: TRAVEL_STYLE_REQUIRED. 모집 수정에서 여행 스타일 4문항을 저장한 뒤 다시 요청. 등록 전 조회는 4문항 점수를 전달"))
-                .addResponses("CompanionCandidateUnavailable", problemResponse("409: COMPANION_CANDIDATE_UNAVAILABLE. 현재 두 모집 간에 동행 요청을 보낼 수 없음"))
-                .addResponses("CompanionRequestNotFound", problemResponse("404: COMPANION_REQUEST_NOT_FOUND. 요청이 없거나 당사자가 아님"))
-                .addResponses("CompanionCancellationConflict", problemResponse(
-                        "409: COMPANION_CANCELLATION_UNAVAILABLE(확정된 동행이 아님), COMPANION_PERIOD_ENDED(함께하는 일정 종료)"))
                 .addResponses("RoomClosed", problemResponse("409: ROOM_CLOSED. 종료된 방에는 새 메시지를 보낼 수 없음"))
-                .addResponses("CompanionRequestAlreadyAnswered", problemResponse("409: COMPANION_REQUEST_ALREADY_ANSWERED. 기존 응답과 다른 결정으로 변경할 수 없음"))
-                .addResponses("CompanionSearchClosed", problemResponse("409: COMPANION_SEARCH_CLOSED. 종료된 등록으로 후보를 조회할 수 없음"))
-                .addResponses("CompanionSearchDestinationRequired", problemResponse(
-                        "409: COMPANION_SEARCH_DESTINATION_REQUIRED. 재개할 등록에 기준 여행지가 없음"))
-                .addResponses("CompanionSearchLimitExceeded", problemResponse(
-                        "409: COMPANION_SEARCH_LIMIT_EXCEEDED. 활성 모집은 최대 3개. 기존 모집 종료 후 등록·재개 가능"))
-                .addResponses("CompanionSearchCreateConflict", problemResponse(
-                        "409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), "
-                                + "COMPANION_SEARCH_LIMIT_EXCEEDED(활성 모집 최대 3개 초과), "
-                                + "TRAVEL_STYLE_REQUIRED(모집에 저장할 여행 스타일 4문항 응답 필요)"))
-                .addResponses("CompanionSearchStatusConflict", problemResponse(
-                        "409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), "
-                                + "COMPANION_SEARCH_DESTINATION_REQUIRED(재개할 등록에 여행지가 없음), "
-                                + "COMPANION_SEARCH_CONFIRMED(동행 확정된 모집은 변경 불가), "
-                                + "COMPANION_SEARCH_LIMIT_EXCEEDED(활성 모집 최대 3개 초과), "
-                                + "TRAVEL_STYLE_REQUIRED(모집에 저장할 여행 스타일 4문항 응답 필요)"))
-                .addResponses("CompanionSearchUpdateConflict", problemResponse(
-                        "409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), "
-                                + "COMPANION_SEARCH_CONFIRMED(동행 확정된 모집은 수정 불가), "
-                                + "TRAVEL_STYLE_REQUIRED(모집에 저장할 여행 스타일 4문항 응답 필요)"))
-                .addResponses("CompanionCandidateSearchUnavailable", problemResponse(
-                        "409: COMPANION_SEARCH_EXPIRED(여행 기간 만료), "
-                                + "COMPANION_SEARCH_CLOSED(종료), COMPANION_SEARCH_CONFIRMED(동행 확정), "
-                                + "COMPANION_SEARCH_DESTINATION_REQUIRED(기준 여행지 선택 필요), TRAVEL_STYLE_REQUIRED(STYLE 정렬에 4문항 응답 필요)"))
                 .addResponses("TripPlaceBadRequest", problemResponse("400: INVALID_INPUT(장소 ID 누락, TOUR·STORE가 아닌 출처, 1보다 작은 일차, 255자 초과 메모, errors 포함), TRIP_DAY_OUT_OF_RANGE(여행 기간을 벗어난 일차) 또는 Spring 요청 오류"))
                 .addResponses("TripCustomPlaceBadRequest", problemResponse("400: INVALID_INPUT(이름 누락·100자 초과, 위도·경도 누락 또는 범위 초과, 1보다 작은 일차, 255자 초과 메모, errors 포함), TRIP_DAY_OUT_OF_RANGE(여행 기간을 벗어난 일차) 또는 Spring 요청 오류"))
                 .addResponses("TripPlacePositionBadRequest", problemResponse("400: INVALID_INPUT(순서 누락, 1보다 작은 일차 또는 순서, errors 포함), TRIP_DAY_OUT_OF_RANGE(여행 기간을 벗어난 일차) 또는 BAD_REQUEST(일차 누락 등 읽을 수 없는 본문)"))

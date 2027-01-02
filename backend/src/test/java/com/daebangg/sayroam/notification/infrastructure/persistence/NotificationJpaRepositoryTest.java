@@ -10,6 +10,8 @@ import com.daebangg.sayroam.user.domain.User;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,8 +25,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Transactional
 class NotificationJpaRepositoryTest extends DatabaseIntegrationTest {
-    private static final String EVENT_KEY = "matching-found:42";
-    private static final String CONTENT = "조건에 맞는 동행 후보를 발견했어요.";
+    private static final String EVENT_KEY = "recruitment-chat:42";
+    private static final String CONTENT = "내 모집글에 새 대화가 시작됐어요.";
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 11, 20, 9, 0);
 
     @Autowired
@@ -44,8 +46,8 @@ class NotificationJpaRepositoryTest extends DatabaseIntegrationTest {
         Notification found = notifications.findByIdAndReceiverId(id, receiverId).orElseThrow();
 
         assertThat(found).extracting("receiverId", "type", "targetType", "targetId", "eventKey", "content")
-                .containsExactly(receiverId, NotificationType.COMPANION_MATCH_FOUND,
-                        NotificationTargetType.COMPANION_SEARCH, 42L, EVENT_KEY, CONTENT);
+                .containsExactly(receiverId, NotificationType.RECRUITMENT_CHAT_OPENED,
+                        NotificationTargetType.RECRUITMENT_CHAT, 42L, EVENT_KEY, CONTENT);
         assertThat(found.isRead()).isFalse();
         assertThat(found.isDeleted()).isFalse();
         assertThat(found.getCreatedAt()).isNotNull();
@@ -162,15 +164,15 @@ class NotificationJpaRepositoryTest extends DatabaseIntegrationTest {
     void 본인의_미삭제_알림_전체와_미읽음_개수만_집계한다() {
         Long receiverId = createUser("수신자");
         Long otherId = createUser("다른 회원");
-        Notification read = notifications.save(Notification.create(receiverId, NotificationType.COMPANION_MATCH_FOUND,
-                NotificationTargetType.COMPANION_SEARCH, 42L, "matching-found:read", CONTENT));
+        Notification read = notifications.save(Notification.create(receiverId, NotificationType.RECRUITMENT_CHAT_OPENED,
+                NotificationTargetType.RECRUITMENT_CHAT, 42L, "recruitment-chat:read", CONTENT));
         read.read(NOW);
         saveNotification(receiverId);
-        Notification deletedUnread = notifications.save(Notification.create(receiverId, NotificationType.COMPANION_MATCH_FOUND,
-                NotificationTargetType.COMPANION_SEARCH, 42L, "matching-found:deleted-unread", CONTENT));
+        Notification deletedUnread = notifications.save(Notification.create(receiverId, NotificationType.RECRUITMENT_CHAT_OPENED,
+                NotificationTargetType.RECRUITMENT_CHAT, 42L, "recruitment-chat:deleted-unread", CONTENT));
         deletedUnread.delete(NOW);
-        Notification deletedRead = notifications.save(Notification.create(receiverId, NotificationType.COMPANION_MATCH_FOUND,
-                NotificationTargetType.COMPANION_SEARCH, 42L, "matching-found:deleted-read", CONTENT));
+        Notification deletedRead = notifications.save(Notification.create(receiverId, NotificationType.RECRUITMENT_CHAT_OPENED,
+                NotificationTargetType.RECRUITMENT_CHAT, 42L, "recruitment-chat:deleted-read", CONTENT));
         deletedRead.read(NOW);
         deletedRead.delete(NOW);
         saveNotification(otherId);
@@ -213,8 +215,8 @@ class NotificationJpaRepositoryTest extends DatabaseIntegrationTest {
         saved.read(NOW.plusMinutes(1));
         saved.delete(NOW.plusMinutes(2));
         flushAndClear();
-        Notification duplicate = Notification.create(receiverId, NotificationType.COMPANION_MATCH_FOUND,
-                NotificationTargetType.COMPANION_SEARCH, 42L, "account-signup:idempotent", "변경된 안내");
+        Notification duplicate = Notification.create(receiverId, NotificationType.RECRUITMENT_CHAT_OPENED,
+                NotificationTargetType.RECRUITMENT_CHAT, 42L, "account-signup:idempotent", "변경된 안내");
         notifications.saveIfAbsent(duplicate, NOW.plusDays(1));
         entityManager.clear();
         assertThat(notifications.findByIdAndReceiverId(saved.getId(), receiverId).orElseThrow())
@@ -234,16 +236,24 @@ class NotificationJpaRepositoryTest extends DatabaseIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
-    @Test
-    void 미사용_과거_유형은_보존하되_목록_개수_상태변경에서_제외한다() {
+    @ParameterizedTest
+    @CsvSource({
+            "TRIP_INVITE, TRIP, retired:trip:7",
+            "COMPANION_MATCH_FOUND, COMPANION_SEARCH, companion-discovery:7:8",
+            "COMPANION_REQUEST, COMPANION_REQUEST, companion-request:7:requested",
+            "COMPANION_ACCEPTED, COMPANION_REQUEST, companion-request:7:accepted",
+            "COMPANION_REJECTED, COMPANION_REQUEST, companion-request:7:rejected",
+            "COMPANION_CANCELLED, COMPANION_REQUEST, companion-request:7:cancelled"
+    })
+    void 미사용_과거_유형은_보존하되_목록_개수_상태변경에서_제외한다(String type, String target, String eventKey) {
         Long receiverId = createUser("과거 유형 수신자");
         Long currentId = saveNotification(receiverId);
         jdbc.update("""
                 INSERT INTO notification
                     (receiver_id, type, target_type, target_id, event_key, content, created_at, updated_at)
-                VALUES (?, 'TRIP_INVITE', 'TRIP', 7, 'retired:trip:7', '기존 안내', NOW(), NOW())
-                """, receiverId);
-        Long retiredId = jdbc.queryForObject("SELECT id FROM notification WHERE event_key = 'retired:trip:7'", Long.class);
+                VALUES (?, ?, ?, 7, ?, '기존 안내', NOW(), NOW())
+                """, receiverId, type, target, eventKey);
+        Long retiredId = jdbc.queryForObject("SELECT id FROM notification WHERE event_key = ?", Long.class, eventKey);
         flushAndClear();
         assertThat(notifications.findVisibleBefore(receiverId, null, 20, false))
                 .extracting(Notification::getId).containsExactly(currentId);
@@ -254,7 +264,7 @@ class NotificationJpaRepositoryTest extends DatabaseIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE id = ? AND read_at IS NULL",
                 Long.class, retiredId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT type FROM notification WHERE id = ?", String.class, retiredId))
-                .isEqualTo("TRIP_INVITE");
+                .isEqualTo(type);
     }
 
     private Long createUser(String nickname) {
@@ -271,8 +281,8 @@ class NotificationJpaRepositoryTest extends DatabaseIntegrationTest {
     }
 
     private Notification newNotification(Long receiverId) {
-        return Notification.create(receiverId, NotificationType.COMPANION_MATCH_FOUND,
-                NotificationTargetType.COMPANION_SEARCH, 42L, EVENT_KEY, CONTENT);
+        return Notification.create(receiverId, NotificationType.RECRUITMENT_CHAT_OPENED,
+                NotificationTargetType.RECRUITMENT_CHAT, 42L, EVENT_KEY, CONTENT);
     }
 
     private void flushAndClear() {

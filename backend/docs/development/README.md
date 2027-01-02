@@ -27,7 +27,7 @@ cp -n backend/config/application-local.properties.example backend/config/applica
 내 정보 조회·닉네임·선택 정보의 부분 수정과 null 처리 기준은 [프로필 문서](../domain/user/README.md)를 따릅니다.
 Google·Kakao·Naver OAuth의 클라이언트 발급·개인 설정과 단계별 구현 범위는 [소셜 인증 문서](../domain/auth/social-auth.md)를 참고합니다.
 운영 Refresh 쿠키는 기본 Secure=true이고, HTTP `local` 프로필에서만 false를 사용합니다.
-동행 요청·수락·거절 API와 만료·알림 정책은 [동행 요청](../domain/companion/requests.md)을 참고하세요.
+모집글의 채팅·참여 신청·여행 확정 정책은 [동행 모집](../domain/recruitment/README.md)을 참고하세요.
 알림함의 목록 조회·읽음 상태 변경·삭제 API는 [알림함 기본 API](../domain/notification/README.md)를 참고하세요.
 
 ```properties
@@ -109,7 +109,7 @@ JS·CSS·브랜드·폰트·이미지를 같은 출처로 제공합니다. 프�
 않습니다. 운영은 `local` 없이 기존 환경변수·외부 설정으로 실행합니다.
 
 화면의 GET·HEAD와 정적 자원만 공개하고 `/api/**`의 Bearer 인증·관리자 권한·auth CSRF 검사는
-유지합니다. `/trips`, `/matching`, `/rooms`와 그 하위 경로, `/brand`는 직접 접속·새로고침 시 앱 셸을
+유지합니다. `/trips`, `/recruitments`, `/rooms`와 그 하위 경로, `/brand`는 직접 접속·새로고침 시 앱 셸을
 제공합니다. 화면 경로 아래라도 파일 이름에 점이 있으면 404로 처리하며, 없는 정적 자원·API 오류를
 HTML 200으로 바꾸지 않습니다. 앱 셸은 `Cache-Control: no-store`로 전달합니다.
 루트는 Spring Boot의 기본 welcome page를 사용하고, SPA 화면 주소만 `/index.html`로 내부 forward합니다.
@@ -375,7 +375,7 @@ API 변경 시 버전을 관리하고 전달 파일과 소스 커밋을 함께 �
 
 ### 화면 URL과 404
 
-화면 주소는 `/`, `/trips`, `/matching`, `/rooms`, `/brand`입니다. 그 외 일반 화면 URL은
+화면 주소는 `/`, `/trips`, `/recruitments`, `/rooms`, `/brand` 등입니다. 이전 `/matching` 주소는 화면에서 `/recruitments`로 이동합니다. 그 외 미등록 화면 URL은
 HTTP 404 상태로 앱 셸을 제공하고 프론트엔드에서 공통 404 화면을 표시합니다. 이동 후 새로고침해도
 같은 화면이 표시됩니다. `/brand`의 페이지 상태 예시에서 404·오류·로딩을 확인할 수 있습니다.
 
@@ -385,5 +385,4 @@ Swagger, actuator/error 및 login/logout/oauth2 예약 경로는 기존 서버 �
 
 ## 모집별 여행 스타일
 
-프로필과 독립적인 모집 점수의 저장·수정·재개·후보 비교 계약과 V16 배포 조건은
-[모집별 여행 스타일 안내](../domain/companion/travel-style.md)를 참고하세요.
+모집글에 저장하는 점수와 프로필의 관계는 [모집글과 여행 스타일](../domain/recruitment/README.md#모집글과-여행-스타일)을 참고하세요.

@@ -38,24 +38,14 @@ public class RoomService {
     }
 
     @Transactional
-    public Long createForCompanion() {
-        return roomRepository.save(Room.createForCompanion()).getId();
-    }
-
-    @Transactional
     public Long createForRecruitment(Long hostId, Long guestId) {
         if (hostId.equals(guestId)) {
             throw new BusinessException(RoomErrorCode.ROOM_ACCESS_DENIED);
         }
-        Long roomId = createForCompanion();
+        Long roomId = roomRepository.save(Room.createForRecruitment()).getId();
         join(roomId, hostId);
         join(roomId, guestId);
         return roomId;
-    }
-
-    @Transactional
-    public void close(Long roomId) {
-        lockRoom(roomId).close();
     }
 
     @Transactional

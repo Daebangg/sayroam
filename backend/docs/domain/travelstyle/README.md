@@ -1,6 +1,6 @@
 # 여행 스타일 (`travelstyle`)
 
-활성 질문과 본인의 프로필 여행 스타일 응답을 관리합니다. 모집에 복사한 스타일은 Companion이 별도로 보관합니다.
+활성 질문과 본인의 프로필 여행 스타일 응답을 관리합니다. 모집에 복사한 스타일은 Recruitment가 별도로 보관합니다.
 
 ## 라우터
 
@@ -22,11 +22,11 @@
 
 ## 검증
 
-인증·프로필 통합 테스트에서 질문 조회·전체 저장·코드·점수 오류와 동시 변경을 확인하고, Companion 테스트에서 모집 스타일의 독립성을 확인합니다.
+인증·프로필 통합 테스트에서 질문 조회·전체 저장·코드·점수 오류와 동시 변경을 확인하고, Recruitment 테스트에서 모집 스타일의 독립성을 확인합니다.
 
 ## 관련 문서
 
-- [모집별 스타일](../companion/travel-style.md)
+- [모집별 스타일](../recruitment/README.md#모집글과-여행-스타일)
 - [회원](../user/README.md)
 - [TravelStyleService](../../../src/main/java/com/daebangg/sayroam/travelstyle/application/service/TravelStyleService.java)
 - [도메인 목록](../README.md)

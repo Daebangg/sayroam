@@ -26,11 +26,6 @@ public final class LogContext implements AutoCloseable {
         return new LogContext(context);
     }
 
-    /** 여러 요청의 작업을 묶어 처리하는 워커에서는 시작 신호의 요청 ID를 다른 작업에 붙이지 않는다. */
-    public static LogContext job(long jobId) {
-        return new LogContext(Map.of("taskId", UUID.randomUUID().toString(), "jobId", Long.toString(jobId)));
-    }
-
     @Override
     public void close() {
         if (previous == null) MDC.clear();

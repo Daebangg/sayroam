@@ -251,9 +251,7 @@ class RecruitmentRepositoryTest extends DatabaseIntegrationTest {
     }
 
     private long chat(long id) {
-        long roomId = roomService.createForCompanion();
-        roomService.join(roomId, host);
-        roomService.join(roomId, guest);
+        long roomId = roomService.createForRecruitment(host, guest);
         jdbc.update("insert into recruitment_chat (room_id, recruitment_id, guest_id) values (?, ?, ?)",
                 roomId, id, guest);
         return roomId;

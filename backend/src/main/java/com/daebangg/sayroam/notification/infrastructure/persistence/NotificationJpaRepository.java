@@ -21,9 +21,7 @@ public interface NotificationJpaRepository extends NotificationRepository, JpaRe
     void deleteByReceiverId(@Param("userId") long userId);
 
     // 이전 DB ENUM 값은 보존하되 현재 서비스에서 지원하는 알림만 노출한다.
-    String CURRENT_TYPES = " (n.type in (WELCOME, COMPANION_MATCH_FOUND) or ("
-            + "n.type in (COMPANION_REQUEST, COMPANION_ACCEPTED, COMPANION_REJECTED, COMPANION_CANCELLED) "
-            + "and n.targetType = COMPANION_REQUEST and n.eventKey like 'companion-request:%') "
+    String CURRENT_TYPES = " (n.type = WELCOME "
             + "or (n.type = RECRUITMENT_CHAT_OPENED and n.targetType = RECRUITMENT_CHAT) "
             + "or (n.type in (RECRUITMENT_APPLIED, RECRUITMENT_ACCEPTED, RECRUITMENT_REJECTED, "
             + "RECRUITMENT_PLAN_CHANGED) and n.targetType = RECRUITMENT_APPLICATION) "

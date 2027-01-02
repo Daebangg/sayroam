@@ -267,7 +267,7 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
                             <Icon name="search" />
                         </div>
                         <h3>{t("recruit.empty")}</h3>
-                        <p>{t("companionRequests.adjustFilters")}</p>
+                        <p>{t("recruit.adjustFilters")}</p>
                     </div>
                 ) : (
                     <ul

@@ -512,9 +512,7 @@ export function BrandPage() {
                         <div className="component-example__row">
                             <Button variant="outline">{t("brand.secondaryButton")}</Button>
                             <Button variant="soft">{t("common.join")}</Button>
-                            <Button variant="danger-soft">
-                                {t("roamMatePreview.empty.close")}
-                            </Button>
+                            <Button variant="danger-soft">{t("brand.closeRecruitment")}</Button>
                             <Button disabled>{t("common.disabled")}</Button>
                             <Button
                                 variant="outline"

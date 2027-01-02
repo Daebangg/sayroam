@@ -77,7 +77,7 @@ public interface NotificationApi {
 
     @Operation(operationId = "deleteNotification", summary = "알림 삭제",
             description = "본인의 알림을 알림함에서 숨깁니다. 반복 삭제는 성공으로 응답하며 최초 삭제 시각을 유지합니다. "
-                    + "관련 여행·매칭 등 원래 데이터는 삭제하지 않습니다.")
+                    + "관련 여행·모집글 등 원래 데이터는 삭제하지 않습니다.")
     @ApiResponse(responseCode = "204", description = "알림 삭제 완료")
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
