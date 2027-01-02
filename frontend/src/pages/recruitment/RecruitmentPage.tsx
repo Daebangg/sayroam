@@ -209,7 +209,7 @@ type BoardProps = {
 function Board({ tab, signed, list, result, positionRef }: BoardProps) {
     const { t } = useTranslation();
     const [params, setParams] = useSearchParams();
-    const { onOpenAuth } = useOutletContext<PageContext>();
+    const { onRequireLogin } = useOutletContext<PageContext>();
     const destination = params.get("destination") ?? "";
     const catalog = useCatalog();
     const posts = result.posts;
@@ -253,6 +253,10 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
             if (value) copy.set(key, value);
             else copy.delete(key);
         }
+        if (!signed && updates.tab && updates.tab !== "all") {
+            onRequireLogin(`${pagePaths.recruitments}?${copy}`);
+            return;
+        }
         setParams(copy);
     };
     const icons = {
@@ -270,9 +274,7 @@ function Board({ tab, signed, list, result, positionRef }: BoardProps) {
                     icon: icons[value],
                     label: t(`recruit.tabs.${value}`),
                 }))}
-                onChange={(value) =>
-                    !signed && value !== "all" ? onOpenAuth() : change({ tab: value })
-                }
+                onChange={(value) => change({ tab: value })}
             >
                 <FilterFields key={list} places={places} change={change} />
             </DiscoveryFilters>
